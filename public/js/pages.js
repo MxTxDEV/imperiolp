@@ -150,16 +150,31 @@ PAGES.obras = () => {
   return header('Obras', 'Acompanhe andamento, orçamento, equipe e consumo de cada obra. O gasto é calculado sozinho a partir do estoque consumido e das contas da obra.', `<button class="btn ghost" data-act="obrasLista">☰ Lista e arquivadas</button><button class="btn ghost" data-ls="csv:obras">⬇ CSV</button>${can('obras:criar') ? '<button class="btn" data-act="new" data-k="obras">+ Nova obra</button>' : ''}`) + `
   <div class="grid g-kpi">${kpi('🏗️', 'blue', ativas.length, 'Em andamento')}${kpi('⏰', 'red', S.obras.filter(isLate).length, 'Atrasadas')}${kpi('✅', 'green', S.obras.filter(o => o.status === 'Concluída').length, 'Concluídas')}${kpi('💰', 'gold', brlS(S.obras.reduce((s, o) => s + o.gasto, 0)), 'Custo apropriado')}</div>
   ${chips('obras', ['Todos', 'Em andamento', 'Planejamento', 'Pausada', 'Concluída', 'Atrasadas'])}
-  <div class="ob-grid">${rows.map(o => {
-    const p = prog(o), g = pct(o.gasto, o.orcamento), eq = S.funcionarios.filter(x => x.obraId === o.id && x.status !== 'Desligado').length;
-    return `<div class="card ocard oc" data-act="obra" data-id="${o.id}" role="button" tabindex="0" aria-label="Abrir ${esc(o.nome)}">
-    <div class="oc-h"><h4 title="${esc(o.nome)}">${esc(o.nome)}</h4>${isLate(o) ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</div>
-    <small class="oc-s mut" title="${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.resp || 'sem responsável')} · equipe: ${eq} pessoa(s)">${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.resp || 'sem responsável')} · 👷 ${eq}</small>
-    <div class="oc-b"><span>Avanço</span><b>${p}%</b></div>${bar(p, isLate(o) ? 'r' : '')}
-    <div class="oc-b"><span>Orçamento usado</span><b>${g}%</b></div>${bar(g, g > p + 20 ? 'r' : 'b')}
-    <div class="oc-m"><div><small>Orçamento</small><b>${brlS(o.orcamento)}</b></div><div><small>Custo</small><b>${brlS(o.gasto)}</b></div><div><small>Previsão</small><b>${dt(o.previsao)}</b></div></div></div>`;
-  }).join('') || `<div class="card empty" style="grid-column:1/-1">${S.obras.length ? 'Nenhuma obra encontrada.' : 'Nenhuma obra cadastrada ainda.' + (can('obras:criar') ? '<br><br><button class="btn sm" data-act="new" data-k="obras">+ Cadastrar a primeira obra</button>' : '')}</div>`}</div>`;
+  ${obrasTabela(rows)}`;
 };
+const OB_COLS = [['nome', 'Obra'], ['status', 'Situação'], ['prog', 'Avanço'], ['uso', 'Orçamento usado'], ['orcamento', 'Orçamento'], ['gasto', 'Custo'], ['previsao', 'Previsão'], ['resp', 'Responsável'], ['eq', 'Equipe']];
+function obrasTabela(rows) {
+  if (!rows.length) return `<div class="card empty">${S.obras.length ? 'Nenhuma obra encontrada.' : 'Nenhuma obra cadastrada ainda.' + (can('obras:criar') ? '<br><br><button class="btn sm" data-act="new" data-k="obras">+ Cadastrar a primeira obra</button>' : '')}</div>`;
+  const eqDe = o => S.funcionarios.filter(x => x.obraId === o.id && x.status !== 'Desligado').length;
+  const val = (o, k) => k === 'prog' ? prog(o) : k === 'uso' ? pct(o.gasto, o.orcamento) : k === 'eq' ? eqDe(o) : k === 'status' ? (isLate(o) ? 'Atrasada' : o.status) : k === 'resp' ? (o.resp || '') : o[k];
+  const ord = state.f.obOrd || 'nome', dir = state.f.obDir === 'desc' ? -1 : 1, TAM = 50;
+  const lista = rows.slice().sort((a, b) => { const x = val(a, ord), y = val(b, ord); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x || '').localeCompare(String(y || ''), 'pt-BR', { numeric: true })) * dir; });
+  const pags = Math.max(1, Math.ceil(lista.length / TAM)), pag = Math.min(pags, Math.max(1, +state.f.obPag || 1)), vis = lista.slice((pag - 1) * TAM, pag * TAM);
+  const th = ([k, h]) => `<th class="ob-th ${ord === k ? 'on' : ''}" data-act="obSort" data-v="${k}" role="button" tabindex="0" aria-sort="${ord === k ? (dir > 0 ? 'ascending' : 'descending') : 'none'}">${h}${ord === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  const mini = (p, cls) => `<div class="ob-mb"><div class="bar ${cls}"><i style="width:${Math.min(100, Math.max(0, p))}%"></i></div><b>${p}%</b></div>`;
+  const linhas = vis.map(o => {
+    const p = prog(o), g = pct(o.gasto, o.orcamento), late = isLate(o), atraso = late ? daysTo(o.previsao) : 0;
+    return `<tr class="ob-tr ${late ? 'late' : ''}" data-act="obra" data-id="${o.id}" role="button" tabindex="0" aria-label="Abrir ${esc(o.nome)}">
+      <td class="ob-n"><b>${esc(o.nome)}</b><small>${esc(nm(S.empreendimentos, o.empId))}</small></td>
+      <td>${late ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</td>
+      <td>${mini(p, late ? 'r' : '')}</td><td>${mini(g, g > p + 20 ? 'r' : 'b')}</td>
+      <td class="num">${brlS(o.orcamento)}</td><td class="num">${brlS(o.gasto)}</td>
+      <td class="num">${dt(o.previsao)}${late ? `<small class="down">${-atraso}d de atraso</small>` : ''}</td>
+      <td class="ob-r">${esc(o.resp || '—')}</td><td class="num">${eqDe(o)}</td></tr>`;
+  }).join('');
+  const nav = pags > 1 ? `<div class="ob-pag"><span class="mut sm">${(pag - 1) * TAM + 1}–${Math.min(pag * TAM, lista.length)} de ${lista.length} obras</span><div class="acts"><button class="btn ghost sm" data-act="obPag" data-v="${pag - 1}" ${pag === 1 ? 'disabled' : ''}>◀ Anterior</button><button class="btn ghost sm" data-act="obPag" data-v="${pag + 1}" ${pag === pags ? 'disabled' : ''}>Próxima ▶</button></div></div>` : `<div class="ob-pag"><span class="mut sm">${lista.length} obra(s)</span></div>`;
+  return `<div class="tw ob-tw"><table class="ob-t"><thead><tr>${OB_COLS.map(th).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>${nav}`;
+}
 function openObra(id) {
   const o = by(S.obras, id); if (!o) return;
   const eq = S.funcionarios.filter(f => f.obraId === id && f.status !== 'Desligado'), consumo = S.movs.filter(v => v.obraId === id && v.tipo === 'Saída' && !v.estornada), tf = S.tarefas.filter(t => t.obraId === id && t.status !== 'Resolvida');
@@ -290,7 +305,9 @@ Object.assign(ACT, {
   del: (id, b) => APP.excluirRegistro(b.dataset.k, id, (by(S[b.dataset.k], id) || {}).nome || (by(S[b.dataset.k], id) || {}).titulo || 'este registro'),
   arq: (id, b) => { const r = by(S[b.dataset.k], id) || {}; confirmBox(`Arquivar <b>${esc(r.nome || r.titulo || 'este registro')}</b>? Ele sai das listas e o histórico é preservado.`, () => agir(() => API.post(`/api/${b.dataset.k}/${id}/arquivar`), 'Arquivado.'), 'Arquivar', false); },
   filter: (id, b) => { state.f[b.dataset.k] = b.dataset.v; render(); }, tab: (id, b) => { state.tab[b.dataset.k] = b.dataset.v; render(); },
-  obrasLista: () => { state.tab.obrasLista = true; render(); }, obrasCards: () => { state.tab.obrasLista = false; render(); },
+  obrasLista: () => { state.tab.obrasLista = true; render(); },
+  obSort: (id, b) => { const k = b.dataset.v; if (state.f.obOrd === k) state.f.obDir = state.f.obDir === 'desc' ? 'asc' : 'desc'; else { state.f.obOrd = k; state.f.obDir = ['prog', 'uso', 'orcamento', 'gasto', 'eq'].includes(k) ? 'desc' : 'asc'; } state.f.obPag = 1; render(); },
+  obPag: (id, b) => { state.f.obPag = Math.max(1, +b.dataset.v); render(); window.scrollTo(0, 0); }, obrasCards: () => { state.tab.obrasLista = false; render(); },
   verUnid: id => { state.f.vendasEmp = id; state.tab.vendas = 'Unidades'; location.hash = '#/vendas'; },
   move: (id, b) => { const t = by(S.tarefas, id); agir(() => API.put('/api/tarefas/' + id, { versao: t.versao, status: b.dataset.v }), 'Tarefa movida para "' + b.dataset.v + '".'); },
   selObra: id => { state.f.andObra = id; render(); }, pOpen: id => { state.open[id] = !state.open[id]; render(); },

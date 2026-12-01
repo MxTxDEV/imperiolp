@@ -355,17 +355,21 @@ tbody tr:hover{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
   .app:not(.pinned) .side:not(:hover):not(:has(:focus-visible)) nav::-webkit-scrollbar{display:none}
 }
 
-/* ---- cartões de obra compactos ---- */
-.ob-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.oc{padding:12px 14px}
-.oc-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.oc-h h4{font-size:.9rem;line-height:1.25;margin:0;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.oc-h .pill{font-size:.64rem;padding:2px 8px;flex:none}
-.oc-s{display:block;font-size:.72rem;margin:2px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.oc-b{display:flex;justify-content:space-between;font-size:.72rem;color:var(--mut);margin:6px 0 3px}
-.oc-b b{color:var(--txt)}
-.oc .bar{height:6px}
-.oc-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
-.oc-m small{display:block;color:var(--mut);font-size:.6rem;text-transform:uppercase;letter-spacing:.04em}
-.oc-m b{font-size:.78rem;white-space:nowrap}
-@media(max-width:560px){.ob-grid{grid-template-columns:1fr}}
+/* ---- obras em tabela ---- */
+.ob-t{min-width:900px;font-size:.82rem}
+.ob-t th,.ob-t td{padding:6px 12px}
+.ob-th{cursor:pointer;user-select:none;white-space:nowrap}
+.ob-th:hover,.ob-th:focus-visible,.ob-th.on{color:var(--gold2);outline:0}
+.ob-tr{cursor:pointer}
+.ob-tr:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.ob-tr.late{box-shadow:inset 3px 0 0 var(--red)}
+.ob-n b{display:block;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-n small,.ob-t td small{display:block;color:var(--mut);font-size:.68rem;line-height:1.2;white-space:nowrap}
+.ob-t td small.down{color:var(--red)}
+.ob-r{white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.ob-t .num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ob-mb{display:flex;align-items:center;gap:8px;min-width:120px}
+.ob-mb .bar{flex:1;height:6px}
+.ob-mb b{font-size:.76rem;width:34px;text-align:right}
+.ob-t .pill{font-size:.66rem;padding:2px 8px}
+.ob-pag{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
