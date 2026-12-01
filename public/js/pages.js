@@ -150,13 +150,14 @@ PAGES.obras = () => {
   return header('Obras', 'Acompanhe andamento, orçamento, equipe e consumo de cada obra. O gasto é calculado sozinho a partir do estoque consumido e das contas da obra.', `<button class="btn ghost" data-act="obrasLista">☰ Lista e arquivadas</button><button class="btn ghost" data-ls="csv:obras">⬇ CSV</button>${can('obras:criar') ? '<button class="btn" data-act="new" data-k="obras">+ Nova obra</button>' : ''}`) + `
   <div class="grid g-kpi">${kpi('🏗️', 'blue', ativas.length, 'Em andamento')}${kpi('⏰', 'red', S.obras.filter(isLate).length, 'Atrasadas')}${kpi('✅', 'green', S.obras.filter(o => o.status === 'Concluída').length, 'Concluídas')}${kpi('💰', 'gold', brlS(S.obras.reduce((s, o) => s + o.gasto, 0)), 'Custo apropriado')}</div>
   ${chips('obras', ['Todos', 'Em andamento', 'Planejamento', 'Pausada', 'Concluída', 'Atrasadas'])}
-  <div class="grid g-3">${rows.map(o => {
+  <div class="ob-grid">${rows.map(o => {
     const p = prog(o), g = pct(o.gasto, o.orcamento), eq = S.funcionarios.filter(x => x.obraId === o.id && x.status !== 'Desligado').length;
-    return `<div class="card ocard" data-act="obra" data-id="${o.id}" role="button" tabindex="0" aria-label="Abrir ${esc(o.nome)}"><div class="row" style="align-items:flex-start"><div><h4>${esc(o.nome)}</h4><small class="mut">${esc(nm(S.empreendimentos, o.empId))}</small></div>${isLate(o) ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</div>
-    <div style="margin-top:16px"><div class="row sm"><span class="mut">Avanço físico</span><b>${p}%</b></div>${bar(p, isLate(o) ? 'r' : '')}</div>
-    <div style="margin-top:12px"><div class="row sm"><span class="mut">Orçamento usado</span><b>${g}%</b></div>${bar(g, g > p + 20 ? 'r' : 'b')}</div>
-    <div class="meta"><div><small>Orçamento</small><b>${brlS(o.orcamento)}</b></div><div><small>Custo</small><b>${brlS(o.gasto)}</b></div><div><small>Previsão</small><b>${dt(o.previsao)}</b></div><div><small>Equipe</small><b>${eq} pessoa(s)</b></div></div>
-    <small class="mut">👷 ${esc(o.resp || '—')}</small></div>`;
+    return `<div class="card ocard oc" data-act="obra" data-id="${o.id}" role="button" tabindex="0" aria-label="Abrir ${esc(o.nome)}">
+    <div class="oc-h"><h4 title="${esc(o.nome)}">${esc(o.nome)}</h4>${isLate(o) ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</div>
+    <small class="oc-s mut" title="${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.resp || 'sem responsável')} · equipe: ${eq} pessoa(s)">${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.resp || 'sem responsável')} · 👷 ${eq}</small>
+    <div class="oc-b"><span>Avanço</span><b>${p}%</b></div>${bar(p, isLate(o) ? 'r' : '')}
+    <div class="oc-b"><span>Orçamento usado</span><b>${g}%</b></div>${bar(g, g > p + 20 ? 'r' : 'b')}
+    <div class="oc-m"><div><small>Orçamento</small><b>${brlS(o.orcamento)}</b></div><div><small>Custo</small><b>${brlS(o.gasto)}</b></div><div><small>Previsão</small><b>${dt(o.previsao)}</b></div></div></div>`;
   }).join('') || `<div class="card empty" style="grid-column:1/-1">${S.obras.length ? 'Nenhuma obra encontrada.' : 'Nenhuma obra cadastrada ainda.' + (can('obras:criar') ? '<br><br><button class="btn sm" data-act="new" data-k="obras">+ Cadastrar a primeira obra</button>' : '')}</div>`}</div>`;
 };
 function openObra(id) {
