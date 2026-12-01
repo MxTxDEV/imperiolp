@@ -23,7 +23,14 @@ const db = require('../../server/db');
     assert.ok(await p.evaluate(() => !document.querySelector('#fl button.btn').disabled && document.activeElement.name === 'senha'), 'credencial errada: botão destravado e foco na senha');
     await p.fill('input[name=senha]', 'SenhaE2E12345'); await p.click('#fl button.btn'); await p.waitForSelector('#nav a');
     const ir = async h => { await p.evaluate(h => { location.hash = '#/' + h; }, h); await p.waitForTimeout(700); };
-    for (const h of ['dashboard', 'obras', 'andamento', 'empreendimentos', 'vendas', 'estoque', 'compras', 'contratos', 'contas', 'financeiro', 'folha', 'funcionarios', 'fornecedores', 'tarefas', 'diario', 'documentos', 'admin']) { await ir(h); assert.ok((await p.locator('#view').innerText()).length > 40, 'tela vazia: ' + h); }
+    for (const h of ['dashboard', 'obras', 'empreendimentos', 'vendas', 'estoque', 'compras', 'contratos', 'contas', 'financeiro', 'folha', 'funcionarios', 'fornecedores', 'tarefas', 'diario', 'documentos', 'admin']) { await ir(h); assert.ok((await p.locator('#view').innerText()).length > 40, 'tela vazia: ' + h); }
+    /* andamento fica dentro de Obras: o link antigo leva para Obras e a linha da tabela abre a obra */
+    await ir('andamento'); assert.ok(/^#\/obras/.test(await p.evaluate(() => location.hash)), 'link antigo do andamento vai para Obras');
+    assert.ok(!(await p.locator('#nav a[href="#/andamento"]').count()), 'Andamento não está mais no menu');
+    await p.locator('.ob-tr').first().click(); await p.waitForTimeout(700);
+    assert.ok(/\?id=/.test(await p.evaluate(() => location.hash)) && await p.locator('.an-head').count() && await p.locator('[data-act=tab][data-k=and]').count() >= 5, 'clicar na obra abre o andamento dela');
+    await p.click('[data-act=tab][data-v="Equipe e tarefas"]'); await p.waitForTimeout(300); assert.match(await p.locator('#view').innerText(), /Equipe alocada/);
+    await p.click('[data-act=obVoltar]'); await p.waitForTimeout(500); assert.ok(await p.locator('.ob-t').count(), 'voltar mostra a tabela de obras');
     await ir('obras'); await p.click('[data-act=new][data-k=obras]'); await p.fill('input[name=nome]', 'Obra E2E'); await p.fill('input[name=inicio]', '2026-12-01'); await p.fill('input[name=previsao]', '2026-01-01'); await p.click('#frmOk'); await p.waitForTimeout(500);
     assert.ok((await p.locator('[data-err=previsao]').innerText()).length > 5, 'erro inline de data'); await p.keyboard.press('Escape');
     await ir('estoque'); await p.click('[data-act=mov][data-v=Entrada] >> nth=0'); await p.fill('input[name=qtd]', '5'); await p.fill('input[name=precoUnit]', ''); await p.click('#frmOk'); await p.waitForTimeout(400);

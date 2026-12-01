@@ -8,7 +8,8 @@ const fil = (k, d = 'Todos') => state.f[k] || d;
 const render = () => APP.render();
 const chips = (k, opts) => `<div class="chips">${opts.map(o => `<button class="chip ${fil(k) === o ? 'on' : ''}" data-act="filter" data-k="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
 const matCost = p => p.custoMateriais, passoCost = p => p.custoPrevisto, passoReal = p => p.realizado;
-const curObraId = () => { if (state.f.andObra && by(S.obras, state.f.andObra)) return state.f.andObra; const o = S.obras.find(x => x.status !== 'Concluída') || S.obras[0]; return o ? o.id : null; };
+const hashObra = () => new URLSearchParams(location.hash.split('?')[1] || '').get('id');
+const curObraId = () => { const h = hashObra(); if (h && by(S.obras, h)) return h; if (state.f.andObra && by(S.obras, state.f.andObra)) return state.f.andObra; const o = S.obras.find(x => x.status !== 'Concluída') || S.obras[0]; return o ? o.id : null; };
 const obraAtual = () => by(S.obras, curObraId());
 const csvSeguro = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
 function baixarCsv(nome, linhas) { const b = new Blob(['﻿' + linhas.map(l => l.map(csvSeguro).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Arquivo gerado.'); }
@@ -23,24 +24,32 @@ const toT = s => new Date(s + 'T12:00:00').getTime();
 const stat = (l, v, cls = '', sub = '') => `<div class="an-stat"><small>${l}</small><b class="${cls}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
 const ring = (p, size = 92) => { const r = size / 2 - 7, c = 2 * Math.PI * r, len = c * p / 100; return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="an-ring"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="8" style="stroke:var(--panel2)"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="8" stroke-linecap="round" style="stroke:${p === 100 ? 'var(--green)' : 'var(--gold)'}" stroke-dasharray="${len} ${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" style="fill:var(--txt);font:700 ${size / 4.6}px Sora,sans-serif">${p}%</text></svg>`; };
 
-PAGES.andamento = () => {
-  const id = curObraId();
-  if (!id) return header('Andamento das Obras', 'Passos, prazos, materiais, custos e contratos de cada obra.') + '<div class="card empty">Cadastre uma obra primeiro.</div>';
+/* Detalhe da obra (antigo módulo Andamento): abre pela tabela de Obras em #/obras?id=... */
+function obraDetalhe(id) {
   const o = by(S.obras, id), ps = o.passos || [], p = prog(o);
-  const tabs = (o.tipoObra === 'Placas' ? ['Holograma'] : []).concat(['Passos', 'Materiais e custos', 'Contratos', 'Cronograma']), tab = tabs.includes(state.tab.and) ? state.tab.and : tabs[0];
+  const tabs = can('andamento:ver') ? (o.tipoObra === 'Placas' ? ['Holograma'] : []).concat(['Passos', 'Materiais e custos', 'Contratos', 'Cronograma', 'Equipe e tarefas']) : ['Equipe e tarefas'], tab = tabs.includes(state.tab.and) ? state.tab.and : tabs[0];
   const done = ps.filter(x => x.status === 'Concluído').length, late = ps.filter(passoLate).length;
   const prevT = ps.reduce((s, x) => s + passoCost(x), 0), cts = S.contratos.filter(c => c.obraId === id);
   const cVal = cts.reduce((s, c) => s + c.valor, 0), cPago = cts.reduce((s, c) => s + c.pago, 0), dias = daysTo(o.previsao);
-  const strip = `<div class="an-strip" role="tablist" aria-label="Obras">${S.obras.map(x => { const px = prog(x); return `<button class="an-o ${x.id === id ? 'on' : ''}" data-act="selObra" data-id="${x.id}" role="tab" aria-selected="${x.id === id}"><span class="an-o-n">${esc(x.nome)}</span><span class="an-o-p">${px}%</span><i style="--w:${px}%" class="${px === 100 ? 'ok' : (x.passos || []).some(passoLate) && x.status === 'Em andamento' ? 'late' : ''}"></i></button>`; }).join('')}</div>`;
   const head = `<div class="card an-head">
-    <div class="an-title"><div><h2>${esc(o.nome)}</h2><p>${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.resp || '—')} · ${dt(o.inicio)} → ${dt(o.previsao)}</p></div>${pill(o.status)}</div>
+    <div class="an-title"><p>${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.endereco || 'sem endereço')} · Resp.: ${esc(o.resp || '—')} · ${dt(o.inicio)} → ${dt(o.previsao)}</p>${isLate(o) ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</div>
     <div class="an-bar ${p === 100 ? 'ok' : ''}"><i style="width:${p}%"></i></div>
     <div class="an-stats">${stat('Avanço', p + '%', '', `${done} de ${ps.length} passos`)}${stat('Atrasados', late, late ? 'down' : '', late ? 'passo(s) fora do prazo' : 'nenhum')}${stat('Prazo final', dias >= 0 ? dias + ' dias' : -dias + ' dias', dias < 0 ? 'down' : '', dias >= 0 ? 'restantes' : 'de atraso')}${stat('Previsto', brlS(prevT), prevT > o.orcamento ? 'down' : '', 'de ' + brlS(o.orcamento) + ' orçados')}${stat('Contratos', brlS(cVal), '', cts.length + ' · pago ' + brlS(cPago))}</div></div>`;
   const tb = `<div class="an-tabs"><div class="seg-g" role="tablist">${tabs.map(t => `<button class="seg ${tab === t ? 'on' : ''}" role="tab" aria-selected="${tab === t}" data-act="tab" data-k="and" data-v="${t}">${t}</button>`).join('')}</div>
     <div class="acts">${tab === 'Holograma' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button><button class="btn ghost sm" data-act="hgFull">⛶ Tela cheia</button>' : tab === 'Passos' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button><button class="btn ghost sm" data-act="pCsv">⬇ CSV</button>' : tab === 'Contratos' ? (can('contratos:criar') ? '<button class="btn sm" data-act="new" data-k="contratos">+ Novo contrato</button>' : '') : ''}</div></div>`;
-  const body = tab === 'Holograma' ? tabHolo(o) : tab === 'Passos' ? tabPassos(o) : tab === 'Materiais e custos' ? tabMat(o) : tab === 'Contratos' ? tabCont(o, cts) : tabCron(o);
-  return header('Andamento das Obras', 'Passos, prazos, materiais, custos e contratos de cada obra.') + strip + head + tb + body;
-};
+  const body = tab === 'Equipe e tarefas' ? tabEquipe(o) : tab === 'Holograma' ? tabHolo(o) : tab === 'Passos' ? tabPassos(o) : tab === 'Materiais e custos' ? tabMat(o) : tab === 'Contratos' ? tabCont(o, cts) : tabCron(o);
+  const acts = `<button class="btn ghost" data-act="obVoltar">← Obras</button>${can('obras:editar') ? `<button class="btn ghost" data-act="edit" data-k="obras" data-id="${o.id}">✏️ Editar dados</button><button class="btn ghost" data-act="obArq" data-id="${o.id}">🗄 Arquivar</button>` : ''}${can('obras:excluir') ? `<button class="btn red" data-act="obDel" data-id="${o.id}">Excluir</button>` : ''}`;
+  return `<div class="ob-crumb"><a href="#/obras">Obras</a> / ${esc(o.nome)}</div>` + header(esc(o.nome), 'Andamento, passos, materiais, custos, contratos e equipe da obra.', acts) + head + tb + body;
+}
+function tabEquipe(o) {
+  const id = o.id, eq = S.funcionarios.filter(f => f.obraId === id && f.status !== 'Desligado'), consumo = S.movs.filter(v => v.obraId === id && v.tipo === 'Saída' && !v.estornada), tf = S.tarefas.filter(t => t.obraId === id && t.status !== 'Resolvida');
+  return `<p class="sm mut" style="margin-bottom:14px">Custo da obra ${brl(o.gasto)} = material consumido ${brl(o.custoMaterial)} + contas que entram no custo da obra ${brl(o.custoContas)}.</p>
+  <div class="grid g-3">
+    <div class="card"><h3>👷 Equipe alocada <small>${eq.length}</small></h3><div class="list">${eq.map(f => `<div class="li"><span class="avatar" style="margin:0">${initials(f.nome)}</span><div><b>${esc(f.nome)}</b><small>${esc(f.cargo)}</small></div></div>`).join('') || '<p class="mut sm">Ninguém alocado.</p>'}</div></div>
+    <div class="card"><h3>📤 Materiais consumidos <small>últimos ${Math.min(10, consumo.length)}</small></h3><div class="list">${consumo.slice(0, 10).map(v => { const m = by(S.materiais, v.matId); return `<div class="li"><div><b>${esc(m ? m.nome : '—')}</b><small>${dt(v.data)}</small></div><div class="end">${num(v.qtd)} ${esc(m ? m.un : '')}</div></div>`; }).join('') || '<p class="mut sm">Sem consumo registrado.</p>'}</div></div>
+    <div class="card"><h3>✅ Tarefas abertas <small>${tf.length}</small></h3><div class="list">${tf.map(t => `<div class="li"><div><b>${esc(t.titulo)}</b><small>prazo ${dt(t.prazo)}</small></div><div class="end">${pill(t.prio)}</div></div>`).join('') || '<p class="mut sm">Nenhuma.</p>'}</div></div>
+  </div>`;
+}
 
 const hgS = () => (state.hg = state.hg || { ang: 0, z: 1, x: 0, y: 0 });
 // zoom e deslocamento mexem só no viewBox do desenho; o giro refaz o desenho (sem refazer a página)
@@ -144,6 +153,7 @@ function tabCron(o) {
 
 /* ============ OBRAS ============ */
 PAGES.obras = () => {
+  const oid = hashObra(); if (oid && by(S.obras, oid)) return obraDetalhe(oid);
   if (state.tab.obrasLista) return APP.listPage({ ent: 'obras', titulo: 'Obras (lista completa)', cols: [{ k: 'nome', h: 'Obra', o: 'nome', f: r => `<b>${esc(r.nome)}</b>` }, { h: 'Situação', f: r => pill(r.status) }, 'empId', 'orcamento', { h: 'Gasto', f: r => brl(r.gasto) }, { h: 'Avanço', f: r => r.prog + '%' }, 'previsao', 'resp'], acoesTopo: '<button class="btn ghost" data-act="obrasCards">▦ Ver em cartões</button>' });
   const f = fil('obras'), qq = state.q.toLowerCase(), rows = S.obras.filter(o => (f === 'Todos' || o.status === f || (f === 'Atrasadas' && isLate(o))) && (!qq || (o.nome + ' ' + o.resp + ' ' + nm(S.empreendimentos, o.empId)).toLowerCase().includes(qq)));
   const ativas = S.obras.filter(o => o.status === 'Em andamento');
@@ -175,23 +185,7 @@ function obrasTabela(rows) {
   const nav = pags > 1 ? `<div class="ob-pag"><span class="mut sm">${(pag - 1) * TAM + 1}–${Math.min(pag * TAM, lista.length)} de ${lista.length} obras</span><div class="acts"><button class="btn ghost sm" data-act="obPag" data-v="${pag - 1}" ${pag === 1 ? 'disabled' : ''}>◀ Anterior</button><button class="btn ghost sm" data-act="obPag" data-v="${pag + 1}" ${pag === pags ? 'disabled' : ''}>Próxima ▶</button></div></div>` : `<div class="ob-pag"><span class="mut sm">${lista.length} obra(s)</span></div>`;
   return `<div class="tw ob-tw"><table class="ob-t"><thead><tr>${OB_COLS.map(th).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>${nav}`;
 }
-function openObra(id) {
-  const o = by(S.obras, id); if (!o) return;
-  const eq = S.funcionarios.filter(f => f.obraId === id && f.status !== 'Desligado'), consumo = S.movs.filter(v => v.obraId === id && v.tipo === 'Saída' && !v.estornada), tf = S.tarefas.filter(t => t.obraId === id && t.status !== 'Resolvida');
-  modal(esc(o.nome), `
-  <div class="grid g-kpi" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${kpi('📈', 'blue', prog(o) + '%', 'Avanço físico')}${kpi('💰', 'gold', brlS(o.gasto), 'de ' + brlS(o.orcamento))}${kpi('📅', isLate(o) ? 'red' : 'green', dt(o.previsao), 'Previsão', isLate(o) ? '<span class="down">Atrasada</span>' : '')}</div>
-  <p class="mut sm" style="margin-bottom:18px">${pill(o.status)} &nbsp; ${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.endereco || 'Sem endereço')} · Resp.: ${esc(o.resp || '—')}<br>Custo = material consumido ${brl(o.custoMaterial)} + contas que entram no custo da obra ${brl(o.custoContas)}</p>
-  <div class="card" style="margin-bottom:16px;box-shadow:none"><h3>Passos da obra <small>${prog(o)}% concluído</small></h3>${(o.passos || []).map(p => `<div class="row sm" style="padding:5px 0"><span>${p.status === 'Concluído' ? '✅' : p.status === 'Em andamento' ? '🔵' : '⬜'} ${esc(p.nome)}</span><span class="mut">até ${dt(p.fim)}</span></div>`).join('') || '<p class="mut sm">Sem passos. Abra o andamento para criar.</p>'}</div>
-  <div class="grid g-2" style="grid-template-columns:1fr 1fr">
-    <div><h3 style="font-size:.95rem;margin-bottom:8px">👷 Equipe alocada (${eq.length})</h3><div class="list">${eq.map(f => `<div class="li"><span class="avatar" style="margin:0">${initials(f.nome)}</span><div><b>${esc(f.nome)}</b><small>${esc(f.cargo)}</small></div></div>`).join('') || '<p class="mut sm">Ninguém alocado.</p>'}</div></div>
-    <div><h3 style="font-size:.95rem;margin-bottom:8px">📤 Materiais consumidos</h3><div class="list">${consumo.slice(0, 6).map(v => { const m = by(S.materiais, v.matId); return `<div class="li"><div><b>${esc(m ? m.nome : '—')}</b><small>${dt(v.data)}</small></div><div class="end">${num(v.qtd)} ${esc(m ? m.un : '')}</div></div>`; }).join('') || '<p class="mut sm">Sem consumo registrado.</p>'}</div>
-    <h3 style="font-size:.95rem;margin:14px 0 8px">✅ Tarefas abertas (${tf.length})</h3>${tf.map(t => `<div class="sm" style="padding:4px 0">• ${esc(t.titulo)} ${pill(t.prio)}</div>`).join('') || '<p class="mut sm">Nenhuma.</p>'}</div>
-  </div>`,
-  `${can('obras:excluir') ? '<button class="btn red" id="oDel">Excluir</button>' : ''}${can('obras:editar') ? '<button class="btn ghost" id="oArq">🗄 Arquivar</button><button class="btn ghost" id="oEdit">✏️ Editar dados</button>' : ''}<button class="btn" id="oAnd">📈 Abrir andamento</button>`, true);
-  $('#oAnd').onclick = () => { state.f.andObra = id; closeModal(); location.hash = '#/andamento'; };
-  const e = $('#oEdit'); if (e) e.onclick = () => openForm('obras', id); const d = $('#oDel'); if (d) d.onclick = () => { closeModal(); APP.excluirRegistro('obras', id, o.nome); };
-  const a = $('#oArq'); if (a) a.onclick = () => { closeModal(); confirmBox(`Arquivar <b>${esc(o.nome)}</b>? Ela sai das listas, mas todo o histórico (estoque, contas, diário) é preservado.`, () => agir(() => API.post(`/api/obras/${id}/arquivar`), 'Obra arquivada.'), 'Arquivar', false); };
-}
+function openObra(id) { closeModal(); location.hash = '#/obras?id=' + encodeURIComponent(id); }
 APP.openObra = openObra;
 
 /* ============ CONDOMÍNIOS ============ */
@@ -310,7 +304,9 @@ Object.assign(ACT, {
   obPag: (id, b) => { state.f.obPag = Math.max(1, +b.dataset.v); render(); window.scrollTo(0, 0); }, obrasCards: () => { state.tab.obrasLista = false; render(); },
   verUnid: id => { state.f.vendasEmp = id; state.tab.vendas = 'Unidades'; location.hash = '#/vendas'; },
   move: (id, b) => { const t = by(S.tarefas, id); agir(() => API.put('/api/tarefas/' + id, { versao: t.versao, status: b.dataset.v }), 'Tarefa movida para "' + b.dataset.v + '".'); },
-  selObra: id => { state.f.andObra = id; render(); }, pOpen: id => { state.open[id] = !state.open[id]; render(); },
+  selObra: id => openObra(id), obVoltar: () => { location.hash = '#/obras'; },
+  obArq: id => { const o = by(S.obras, id); confirmBox(`Arquivar <b>${esc(o.nome)}</b>? Ela sai das listas, mas todo o histórico (estoque, contas, diário) é preservado.`, () => agir(async () => { await API.post(`/api/obras/${id}/arquivar`); location.hash = '#/obras'; }, 'Obra arquivada.'), 'Arquivar', false); },
+  obDel: id => { const o = by(S.obras, id); APP.excluirRegistro('obras', id, o.nome); }, pOpen: id => { state.open[id] = !state.open[id]; render(); },
   pNew: () => openPasso(curObraId()), pEdit: id => openPasso(curObraId(), id), pToggle: id => togglePasso(id), pBaixa: id => baixarPasso(id), pEstorno: id => estornarBaixa(id), pDel: id => excluirPasso(id),
   pUp: id => agir(() => API.post(`/api/passos/${id}/mover`, { dir: -1 })), pDown: id => agir(() => API.post(`/api/passos/${id}/mover`, { dir: 1 })),
   pTpl: () => agir(() => API.post(`/api/obras/${curObraId()}/passos/modelo`), 'Modelo padrão aplicado: edite os passos como quiser.'),
@@ -318,7 +314,6 @@ Object.assign(ACT, {
   hgRot: (id, b) => girar(90 * +b.dataset.d), hgZoom: (id, b) => zoomEm(hgS().z * (+b.dataset.d > 0 ? 1.4 : 1 / 1.4), .5, .5), hgReset: () => { const g = hgS(); Object.assign(g, { z: 1, x: 0, y: 0 }); girar(((540 - g.ang) % 360) - 180 || 0); },
   hgFull: () => { const el = $('#hgBox'); if (el && el.requestFullscreen) el.requestFullscreen().catch(() => toast('Tela cheia indisponível neste navegador', 'erro')); else toast('Tela cheia indisponível neste navegador', 'erro'); },
 });
-PAGES.andamento = PAGES.andamento;
 APP.curObraId = curObraId; APP.hooks.push(() => aplicarHg());
 $('#view').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) { e.stopPropagation(); ACT[b.dataset.act](b.dataset.id, b); } });
 $('#view').addEventListener('keydown', e => { const b = e.target.closest('[role=button][data-act]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); } });
