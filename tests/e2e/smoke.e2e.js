@@ -21,12 +21,12 @@ const db = require('../../server/db');
     assert.equal(await p.getAttribute('input[name=senha]', 'type'), 'password'); await p.click('.pw-t'); assert.equal(await p.getAttribute('input[name=senha]', 'type'), 'text'); await p.click('.pw-t');
     await p.click('#fl button.btn'); await p.waitForFunction(() => document.querySelector('#fe') && document.querySelector('#fe').textContent.length > 0);
     assert.ok(await p.evaluate(() => !document.querySelector('#fl button.btn').disabled && document.activeElement.name === 'senha'), 'credencial errada: botão destravado e foco na senha');
-    await p.fill('input[name=senha]', 'SenhaE2E12345'); await p.click('#fl button.btn'); await p.waitForSelector('#nav a');
+    await p.fill('input[name=senha]', 'SenhaE2E12345'); await p.click('#fl button.btn'); await p.waitForSelector('.mod-tile');
     const ir = async h => { await p.evaluate(h => { location.hash = '#/' + h; }, h); await p.waitForTimeout(700); };
     for (const h of ['modulos', 'dashboard', 'obras', 'empreendimentos', 'vendas', 'estoque', 'compras', 'contratos', 'contas', 'financeiro', 'fiscal', 'folha', 'funcionarios', 'fornecedores', 'tarefas', 'diario', 'documentos', 'admin']) { await ir(h); assert.ok((await p.locator('#view').innerText()).length > 40, 'tela vazia: ' + h); }
     /* andamento fica dentro de Obras: o link antigo leva para Obras e a linha da tabela abre a obra */
     await ir('andamento'); assert.ok(/^#\/obras/.test(await p.evaluate(() => location.hash)), 'link antigo do andamento vai para Obras');
-    assert.ok(!(await p.locator('#nav a[href="#/andamento"]').count()), 'Andamento não está mais no menu');
+    assert.ok(!(await p.locator('.mod-tile[href="#/andamento"]').count()), 'Andamento não está mais no menu');
     await p.locator('.ob-tr').first().click(); await p.waitForTimeout(700);
     assert.ok(/\?id=/.test(await p.evaluate(() => location.hash)) && await p.locator('.an-head').count() && await p.locator('[data-act=tab][data-k=and]').count() >= 5, 'clicar na obra abre o andamento dela');
     await p.click('[data-act=tab][data-v="Equipe e tarefas"]'); await p.waitForTimeout(300); assert.match(await p.locator('#view').innerText(), /Equipe alocada/);
@@ -36,24 +36,19 @@ const db = require('../../server/db');
     await ir('estoque'); await p.click('[data-act=mov][data-v=Entrada] >> nth=0'); await p.fill('input[name=qtd]', '5'); await p.fill('input[name=precoUnit]', ''); await p.click('#frmOk'); await p.waitForTimeout(400);
     assert.ok((await p.locator('[data-err=precoUnit]').innerText()).length > 5, 'entrada exige preço'); await p.keyboard.press('Escape');
     await ir('contas'); await p.locator('[data-act=cBaixa]').first().click(); await p.click('#frmOk'); await p.waitForTimeout(700); assert.match(await p.locator('#toast').innerText(), /Baixa registrada/);
-    /* sidebar: rolagem própria sem horizontal, posição preservada, dourado na página ativa, foco visível e menu do celular */
-    await p.setViewportSize({ width: 1280, height: 460 }); await ir('obras');
-    const sb = await p.evaluate(() => { const n = document.querySelector('#nav'), a = n.querySelector('a.on'); return { v: n.scrollHeight > n.clientHeight, h: n.scrollWidth <= n.clientWidth, ouro: /212, 168, 75/.test(getComputedStyle(a).boxShadow) }; });
-    assert.ok(sb.v && sb.h && sb.ouro, 'sidebar: rolagem vertical, sem horizontal e página ativa dourada ' + JSON.stringify(sb));
-    await p.evaluate(() => { document.querySelector('#nav').scrollTop = 80; window.scrollTo(0, 60); }); await p.mouse.move(60, 250); await p.mouse.wheel(0, 2000); await p.waitForTimeout(150);
-    assert.equal(await p.evaluate(() => scrollY), 60, 'rolar o menu não pode mover a página');
-    await p.evaluate(() => { document.querySelector('#nav').scrollTop = 90; APP.render(); }); await p.waitForTimeout(200);
-    assert.equal(await p.evaluate(() => document.querySelector('#nav').scrollTop), 90, 'a posição do menu sobrevive à atualização da tela');
-    await p.focus('#btnPin'); await p.keyboard.press('Tab');
-    assert.ok(await p.evaluate(() => { const c = getComputedStyle(document.activeElement); return document.activeElement.matches('#nav a') && c.outlineStyle === 'solid' && parseFloat(c.outlineWidth) >= 2; }), 'foco do teclado visível no menu');
-    await p.evaluate(() => document.activeElement.blur()); await p.mouse.move(900, 300); await p.waitForTimeout(500);
-    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#nav')).scrollbarWidth), 'none', 'menu recolhido não mostra barra de rolagem');
-    assert.ok(await p.evaluate(() => { const i = document.querySelector('.brand img.logo'); return i.complete && i.naturalWidth > 0; }), 'logo da marca carregada');
-    await p.setViewportSize({ width: 390, height: 700 }); await p.waitForTimeout(300);
-    await p.click('#btnMenu'); await p.waitForTimeout(400); assert.ok(await p.evaluate(() => document.querySelector('#side').classList.contains('open')), 'menu abre no celular');
-    await p.keyboard.press('Escape'); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => !document.querySelector('#side').classList.contains('open')), 'Esc fecha o menu');
-    await p.click('#btnMenu'); await p.waitForTimeout(400); await p.mouse.click(380, 300); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => !document.querySelector('#side').classList.contains('open')), 'tocar fora fecha o menu');
-    await p.click('#btnMenu'); await p.waitForTimeout(400); await p.click('#nav a[href="#/estoque"]'); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => !document.querySelector('#side').classList.contains('open')), 'escolher a página fecha o menu');
-    assert.equal(erros.length, 0, 'erros de JS: ' + erros.join(' | ')); console.log('E2E ok: 18 telas, validação inline, estoque, baixa de conta e sidebar.');
+    for (const width of [1440,390,320]) {
+      await p.setViewportSize({width,height:800});
+      await p.click('#modulesLink');
+      await p.waitForSelector('#modulesLink[aria-current=page]');
+      assert.equal(await p.locator('#side,#btnMenu,#scrim,#btnPin').count(),0);
+      assert.ok(await p.locator('#btnUser').isVisible());
+      assert.ok(await p.evaluate(()=>document.querySelector('.top').scrollWidth<=innerWidth));
+      if(process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/modulos-'+width+'.png'});
+      await p.click('.mod-tile[href="#/estoque"]');
+      await p.waitForSelector('#view[data-page=estoque]');
+      assert.ok(await p.locator('#q').isVisible());
+      assert.ok(await p.evaluate(()=>document.querySelector('.top').scrollWidth<=innerWidth));
+    }
+    assert.equal(erros.length, 0, 'erros de JS: ' + erros.join(' | ')); console.log('E2E ok: 18 telas, validação inline, estoque, baixa de conta e navegação por Módulos.');
   } finally { await b.close(); await srv.close(); require('fs').rmSync(process.env.DATA_DIR, { recursive: true, force: true }); }
 })().catch(e => { console.error('E2E falhou:', e.message); process.exit(1); });

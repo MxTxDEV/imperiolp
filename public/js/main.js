@@ -16,21 +16,13 @@ FIN.init({ S: () => APP.S, can, nm, esc, brl, brlS, dt, daysTo, header, pill, ta
 BI.init({ S: () => APP.S, by, nm, esc, brl, brlS, num, dt, daysTo, prog, isLate, low, pill, COLOR, header, modal, closeModal, toast, render: () => APP.render(), openObra: APP.openObra, can, alertas: () => APP.alertas });
 /* alertas (sino) */
 $('#btnBell').onclick = () => modal('🔔 Alertas e pendências', APP.alertas.length ? `<div class="list">${APP.alertas.map(x => `<a class="li" href="${x.h}" style="text-decoration:none;color:inherit" data-close><span class="dot c-${x.c}">${x.ic}</span><div><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div></a>`).join('')}</div>` : '<p class="empty">✅ Nenhuma pendência!</p>');
-/* ação rápida e menu */
+/* ação rápida */
 function quick() {
   const itens = [['🏗️', 'Nova obra', () => APP.openForm('obras'), 'obras:criar'], ['🏢', 'Novo empreendimento', () => APP.openForm('empreendimentos'), 'empreendimentos:criar'], ['📥', 'Entrada de material', () => APP.openEntrada(), 'estoque:criar'], ['📤', 'Saída de material', () => APP.openSaida(), 'estoque:criar'], ['🧾', 'Conta a pagar', () => APP.novaConta('Pagar'), 'financeiro:criar'], ['💵', 'Conta a receber', () => APP.novaConta('Receber'), 'financeiro:criar'], ['🛒', 'Novo pedido de compra', () => APP.openPedido(), 'compras:criar'], ['✅', 'Nova tarefa', () => APP.openForm('tarefas'), 'tarefas:criar'], ['📓', 'Registro no diário', () => APP.openForm('diario', null, { valores: { data: APP.todayISO() } }), 'diario:criar']].filter(i => can(i[3]));
   modal('⚡ Ação rápida', `<div class="grid" style="grid-template-columns:1fr 1fr">${itens.map((x, i) => `<button class="btn ghost" data-q="${i}" style="padding:16px;text-align:left">${x[0]} ${x[1]}</button>`).join('')}</div>`);
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { closeModal(); itens[+b.dataset.q][2](); });
 }
 $('#btnQuick').onclick = quick; $('#fab').onclick = quick;
-$('#btnMenu').onclick = () => APP.menu();
-$('#scrim').onclick = () => APP.menu(false);   // tocar fora fecha
-$('#nav').addEventListener('click', e => { if (e.target.closest('a')) APP.menu(false); });   // escolher a página (mesmo a atual) fecha
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open')) { APP.menu(false); $('#btnMenu').focus(); } });
-window.matchMedia('(min-width:981px)').addEventListener('change', e => { if (e.matches) APP.menu(false); });
-let pinned = false; try { pinned = localStorage.getItem('imperio_pin') === '1'; } catch (e) { /* sem armazenamento */ }
-const setPin = v => { pinned = v; document.querySelector('.app').classList.toggle('pinned', v); $('#btnPin').setAttribute('aria-pressed', v); $('#btnPin').title = v ? 'Recolher menu' : 'Fixar menu aberto'; try { localStorage.setItem('imperio_pin', v ? '1' : '0'); } catch (e) { /* ignora */ } };
-setPin(pinned); $('#btnPin').onclick = () => setPin(!pinned);
 let theme = 'dark'; try { theme = localStorage.getItem('imperio_theme') || 'dark'; } catch (e) { /* ignora */ }
 document.documentElement.dataset.theme = theme;
 $('#btnTheme').onclick = () => { theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = theme; try { localStorage.setItem('imperio_theme', theme); } catch (e) { /* ignora */ } };

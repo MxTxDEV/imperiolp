@@ -11,20 +11,20 @@ body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--txt
 h1,h2,h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.01em}
 button,input,select,textarea{font:inherit;color:inherit}
 .app{display:flex;min-height:100vh}
-/* sidebar */
-.side{width:250px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:20px 14px;z-index:30}
-.brand{display:flex;gap:12px;align-items:center;padding:0 8px 22px}
 .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2a1d00;display:grid;place-items:center;font-family:Sora,Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;font-weight:800;font-size:1.3rem}
-.brand b{font-family:Sora,Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;font-size:1.1rem;display:block;line-height:1.1}
-.brand small{color:var(--mut);font-size:.7rem}
-nav{flex:1;overflow:auto;display:flex;flex-direction:column;gap:3px}
-nav a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:var(--mut);text-decoration:none;font-weight:500;transition:.15s}
-nav a:hover{background:var(--panel2);color:var(--txt)}
-nav a.on{background:linear-gradient(90deg,rgba(212,168,75,.2),rgba(212,168,75,.04));color:var(--gold2);box-shadow:inset 3px 0 0 var(--gold)}
-nav a i{font-style:normal;width:22px;text-align:center}
-nav a em{margin-left:auto;font-style:normal;font-size:.7rem;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-weight:700}
-.side-foot{padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
-.side-foot small{color:var(--mut);font-size:.7rem;text-align:center}
+/* A marca volta ao painel de módulos em todas as telas. */
+.top .brand{display:inline-flex;align-items:center;gap:10px;flex:none;font-weight:650;font-size:.94rem;color:var(--txt);text-decoration:none;min-height:40px;border-radius:10px}
+.top .brand:hover,.top .brand[aria-current]{color:var(--gold)}
+.top .brand:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.top .search[hidden]{display:none}
+@media(max-width:620px){
+  .app .top{gap:8px;padding:10px 12px;flex-wrap:wrap}
+  .top .brand{gap:6px;font-size:.86rem}
+  .top .brand img.logo{width:34px}
+  .top .search{order:3;flex:1 0 100%;max-width:none}
+  .top .top-r{gap:3px}
+  .top .user{padding:0}
+}
 /* main */
 .main{flex:1;min-width:0}
 .top{display:flex;align-items:center;gap:14px;padding:14px 28px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:20;backdrop-filter:blur(10px)}
@@ -32,7 +32,6 @@ nav a em{margin-left:auto;font-style:normal;font-size:.7rem;background:var(--red
 .search input{flex:1;min-width:0;background:none;border:0;outline:0;padding:11px 0}
 .top-r{margin-left:auto;display:flex;align-items:center;gap:10px}
 .icon-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:1rem}
-.icon-btn.menu{display:none}
 .badge{position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;border-radius:99px;font-size:.65rem;font-style:normal;font-weight:700;min-width:18px;height:18px;display:grid;place-items:center}
 .user{display:flex;align-items:center;gap:10px;padding-left:6px}
 .user span{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));display:grid;place-items:center;font-weight:700;color:#fff;font-size:.8rem}
@@ -136,10 +135,7 @@ td .acts{justify-content:flex-end;flex-wrap:nowrap}
 .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,120px);background:var(--panel);border:1px solid var(--gold);padding:12px 20px;border-radius:12px;box-shadow:var(--shadow);transition:.3s;z-index:200;font-weight:600}
 .toast.show{transform:translate(-50%,0)}
 @media(max-width:980px){
-  .side{position:fixed;left:-270px;transition:.25s;width:260px}
-  .side.open{left:0;box-shadow:0 0 0 100vmax rgba(0,0,0,.5)}
-  .icon-btn.menu{display:block}
-  .user{display:none}.search{min-width:0}.top-r{gap:6px}
+  .user{display:flex}.search{min-width:0}.top-r{gap:6px}
   .top{padding:12px 16px}main{padding:18px 16px}
   .kan{grid-template-columns:1fr}
   .g-2{grid-template-columns:1fr}
@@ -257,29 +253,6 @@ aside.card.an-side{gap:0}
 }
 [data-theme=light] .an-o-p,[data-theme=light] .ord,[data-theme=light] .lnk{color:#8a5d0b}
 
-/* ---- menu lateral recolhível (cresce ao passar o mouse) ---- */
-:root{--sw:74px;--sw-open:250px}
-@media(min-width:981px){
-  .side{position:fixed;left:0;top:0;bottom:0;width:var(--sw);padding:18px 12px;overflow:hidden;z-index:60;transition:width .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
-  .side:hover,.side:has(:focus-visible),.app.pinned .side{width:var(--sw-open)}
-  .side:hover,.side:has(:focus-visible){box-shadow:18px 0 50px rgba(0,0,0,.35)}
-  .app.pinned .side{box-shadow:none}
-  .main{margin-left:var(--sw);transition:margin-left .25s cubic-bezier(.2,.8,.2,1)}
-  .app.pinned .main{margin-left:var(--sw-open)}
-  .side .lbl{opacity:0;transition:opacity .15s;white-space:nowrap}
-  .side:hover .lbl,.side:has(:focus-visible) .lbl,.app.pinned .side .lbl{opacity:1;transition-delay:.06s}
-  .brand{padding:0 4px 22px;min-width:226px}
-  .brand .logo{flex:none}
-  nav a{white-space:nowrap;position:relative;padding:11px 14px;min-width:226px}
-  nav a i{flex:none}
-  .side:not(:hover):not(:has(:focus-visible)) nav a em{position:absolute;left:30px;top:4px;font-size:.6rem;padding:0 5px;margin:0;line-height:15px}
-  .app.pinned .side nav a em{position:static;font-size:.7rem;padding:1px 7px;margin-left:auto}
-  .side-foot .btn{white-space:nowrap;overflow:hidden;text-overflow:clip;text-align:left}
-}
-.pin{margin-left:auto;background:none;border:1px solid var(--line);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:.8rem;flex:none}
-.pin[aria-pressed=true]{background:rgba(212,168,75,.2);border-color:var(--gold)}
-@media(max-width:980px){.pin{display:none}}
-
 /* ---- visual moderno em todas as telas (mesmo do Painel geral e do Financeiro) ---- */
 .kpi.kf{position:relative;padding:6px 10px 8px 16px;border-radius:12px;min-width:0;transition:background .2s}
 .kpi.kf::before{content:"";position:absolute;left:0;top:8px;bottom:10px;width:2px;border-radius:2px;background:linear-gradient(180deg,var(--gold),transparent)}
@@ -313,48 +286,8 @@ tbody tr:hover{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
 .chips .chip:hover{border-color:var(--gold);color:var(--txt)}
 .avatar{background:linear-gradient(135deg,rgba(212,168,75,.25),var(--panel2))}
 
-/* ---- sidebar moderna: rolagem própria, dourado na página ativa, foco visível ---- */
-.side{overflow:hidden;height:100vh;height:100dvh;overscroll-behavior:contain}
-.side .brand{flex:none;position:relative;z-index:1;background:var(--panel);padding-bottom:16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
-.side nav{flex:1 1 auto;min-height:0;position:relative;gap:4px;padding:2px 2px 12px;margin:0 -2px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
-  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--mut) 40%,transparent) transparent}
-.side nav:hover,.side nav:focus-within,.side:hover nav{scrollbar-color:var(--gold) transparent}
-.side nav::-webkit-scrollbar{width:6px}
-.side nav::-webkit-scrollbar-track{background:transparent}
-.side nav::-webkit-scrollbar-thumb{border-radius:99px;background:color-mix(in srgb,var(--mut) 40%,transparent)}
-.side nav:hover::-webkit-scrollbar-thumb,.side nav:focus-within::-webkit-scrollbar-thumb,.side:hover nav::-webkit-scrollbar-thumb{background:var(--gold)}
-.side nav a{flex:none;min-width:0;min-height:44px;padding:10px 12px;gap:12px;line-height:1.25;border-radius:12px}
-.side nav a i{flex:none;width:22px;font-size:1.05rem}
-.side nav a .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side nav a.on{color:var(--gold2);font-weight:600;background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 24%,transparent),color-mix(in srgb,var(--gold) 5%,transparent));box-shadow:inset 3px 0 0 var(--gold)}
-[data-theme=light] .side nav a.on{color:#7a5500;background:linear-gradient(90deg,rgba(212,168,75,.26),rgba(212,168,75,.06))}
-.side nav a:focus-visible{outline:2px solid var(--gold2);outline-offset:-2px;background:var(--panel2);color:var(--txt)}
-.side nav a.on:focus-visible{color:var(--gold2);background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 30%,transparent),color-mix(in srgb,var(--gold) 8%,transparent))}
-[data-theme=light] .side nav a:focus-visible{outline-color:#8a5d0b}
-[data-theme=light] .side nav a.on:focus-visible{color:#7a5500}
-.pin:focus-visible,.icon-btn.menu:focus-visible{outline:2px solid var(--gold2);outline-offset:1px}
-[data-theme=light] .pin:focus-visible,[data-theme=light] .icon-btn.menu:focus-visible{outline-color:#8a5d0b}
-.side-foot{flex:none}
-.scrim{display:none}
-@media(min-width:981px){.side nav a{min-width:0}.side .brand{padding:0 4px 16px}}
-@media(max-width:980px){
-  .side{left:-110%;width:min(300px,86vw);z-index:70;visibility:hidden;transition:left .25s,visibility 0s linear .25s}
-  .side.open{left:0;visibility:visible;transition-delay:0s;box-shadow:var(--shadow)}
-  .scrim{display:block;position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s}
-  .scrim.on{opacity:1;pointer-events:auto}
-  body.menu-aberto{overflow:hidden}
-}
-@media(prefers-reduced-motion:reduce){.side,.scrim{transition:none!important}}
-
-/* marca (coroa) na sidebar: sem círculo nem fundo; no tema claro ganha uma pastilha escura para o dourado respirar */
 .brand img.logo{display:block;flex:none;width:48px;height:auto;background:none;border-radius:0;filter:drop-shadow(0 2px 6px rgba(212,168,75,.25))}
 [data-theme=light] .brand img.logo{box-sizing:content-box;width:36px;padding:7px 7px;margin:-5px 0;background:#0a0e17;border-radius:12px;filter:none}
-/* menu recolhido (desktop): sem barra de rolagem à vista — continua rolando com a roda/toque e a barra volta ao abrir */
-@media(min-width:981px){
-  .app:not(.pinned) .side:not(:hover):not(:has(:focus-visible)) nav{scrollbar-width:none;scrollbar-gutter:auto}
-  .app:not(.pinned) .side:not(:hover):not(:has(:focus-visible)) nav::-webkit-scrollbar{display:none}
-}
-
 /* ---- obras em tabela ---- */
 .ob-t{min-width:900px;font-size:.82rem}
 .ob-t th,.ob-t td{padding:6px 12px}
