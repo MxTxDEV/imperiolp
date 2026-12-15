@@ -27,7 +27,7 @@ const ring = (p, size = 92) => { const r = size / 2 - 7, c = 2 * Math.PI * r, le
 /* Detalhe da obra (antigo módulo Andamento): abre pela tabela de Obras em #/obras?id=... */
 function obraDetalhe(id) {
   const o = by(S.obras, id), ps = o.passos || [], p = prog(o);
-  const tabs = can('andamento:ver') ? (o.tipoObra === 'Placas' ? ['Holograma'] : []).concat(['Passos', 'Materiais e custos', 'Contratos', 'Cronograma', 'Equipe e tarefas']) : ['Equipe e tarefas'], tab = tabs.includes(state.tab.and) ? state.tab.and : tabs[0];
+  const tabs = can('andamento:ver') ? ((o.tipoObra === 'Placas'||o.temPlanta) ? ['Holograma'] : []).concat(['Passos', 'Materiais e custos', 'Contratos', 'Cronograma', 'Equipe e tarefas']) : ['Equipe e tarefas'], tab = tabs.includes(state.tab.and) ? state.tab.and : tabs[0];
   const done = ps.filter(x => x.status === 'Concluído').length, late = ps.filter(passoLate).length;
   const prevT = ps.reduce((s, x) => s + passoCost(x), 0), cts = S.contratos.filter(c => c.obraId === id);
   const cVal = cts.reduce((s, c) => s + c.valor, 0), cPago = cts.reduce((s, c) => s + c.pago, 0), dias = daysTo(o.previsao);
@@ -38,7 +38,7 @@ function obraDetalhe(id) {
   const tb = `<div class="an-tabs"><div class="seg-g" role="tablist">${tabs.map(t => `<button class="seg ${tab === t ? 'on' : ''}" role="tab" aria-selected="${tab === t}" data-act="tab" data-k="and" data-v="${t}">${t}</button>`).join('')}</div>
     <div class="acts">${tab === 'Holograma' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button><button class="btn ghost sm" data-act="hgFull">⛶ Tela cheia</button>' : tab === 'Passos' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button><button class="btn ghost sm" data-act="pCsv">⬇ CSV</button>' : tab === 'Contratos' ? (can('contratos:criar') ? '<button class="btn sm" data-act="new" data-k="contratos">+ Novo contrato</button>' : '') : ''}</div></div>`;
   const body = tab === 'Equipe e tarefas' ? tabEquipe(o) : tab === 'Holograma' ? tabHolo(o) : tab === 'Passos' ? tabPassos(o) : tab === 'Materiais e custos' ? tabMat(o) : tab === 'Contratos' ? tabCont(o, cts) : tabCron(o);
-  const acts = `<button class="btn ghost" data-act="obVoltar">← Obras</button>${can('obras:editar') ? `<button class="btn ghost" data-act="edit" data-k="obras" data-id="${o.id}">✏️ Editar dados</button><button class="btn ghost" data-act="obArq" data-id="${o.id}">🗄 Arquivar</button>` : ''}${can('obras:excluir') ? `<button class="btn red" data-act="obDel" data-id="${o.id}">Excluir</button>` : ''}`;
+  const acts = `<button class="btn ghost" data-act="obVoltar">← Obras</button>${can('obras:ver')?`<button class="btn" data-planta="${o.id}">Planta da obra</button>`: ''}${can('obras:editar') ? `<button class="btn ghost" data-act="edit" data-k="obras" data-id="${o.id}">✏️ Editar dados</button><button class="btn ghost" data-act="obArq" data-id="${o.id}">🗄 Arquivar</button>` : ''}${can('obras:excluir') ? `<button class="btn red" data-act="obDel" data-id="${o.id}">Excluir</button>` : ''}`;
   return `<div class="ob-crumb"><a href="#/obras">Obras</a> / ${esc(o.nome)}</div>` + header(esc(o.nome), 'Andamento, passos, materiais, custos, contratos e equipe da obra.', acts) + head + tb + body;
 }
 function tabEquipe(o) {
@@ -78,11 +78,11 @@ function girar(delta) {
   const passo = t => { const k = Math.min(1, (t - t0) / 350), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; g.ang = ((a0 + delta * e) % 360 + 360) % 360; desenhar(); if (k < 1) requestAnimationFrame(passo); };
   requestAnimationFrame(passo);
 }
-const holoDados = o => [HOLO.estado(o.passos, passoLate), { titulo: o.nome, sub: nm(S.empreendimentos, o.empId) + ' · ' + dt(o.inicio) + ' → ' + dt(o.previsao), total: prog(o), passos: o.passos || [], planta: o.planta || 'Retangular', ang: hgS().ang }];
+const holoDados = o => [HOLO.estado(o.passos, passoLate), { personalizada:o.temPlanta?o.id:null, titulo: o.nome, sub: nm(S.empreendimentos, o.empId) + ' · ' + dt(o.inicio) + ' → ' + dt(o.previsao), total: prog(o), passos: o.passos || [], planta: o.planta || 'Retangular', ang: hgS().ang }];
 function tabHolo(o) { return HOLO.view(...holoDados(o)); }
 // na tela cheia o painel é atualizado por dentro: trocar o elemento faria a tela cheia fechar
 const emTelaCheia = () => !!(document.fullscreenElement && document.fullscreenElement.id === 'hgBox');
-function atualizar(o) { if (emTelaCheia() && o) { $('#hgBox').innerHTML = HOLO.inner(...holoDados(o)); aplicarHg(); } else render(); }
+function atualizar(o) { if (emTelaCheia() && o) { $('#hgBox').innerHTML = HOLO.inner(...holoDados(o)); aplicarHg(); APP.montarPlanta(); } else render(); }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) render(); });
 function tabPassos(o) {
   const all = o.passos || [], ps = all.map((p, i) => ({ p, i })).filter(x => !state.q || (x.p.nome + ' ' + (x.p.obs || '')).toLowerCase().includes(state.q.toLowerCase()));

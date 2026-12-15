@@ -125,11 +125,11 @@ async function openForm(ent, id, opts) {
   let reg = {};
   if (id) { try { reg = await API.get(`/api/${ent}/${id}`); } catch (e) { return falha(e); } } else for (const [k, d] of Object.entries(E.campos)) if (d.padrao !== undefined && !d.readonly) reg[k] = d.padrao; Object.assign(reg, !id && opts.valores);
   const campos = Object.entries(E.campos).filter(([k, d]) => !d.readonly && (id ? !d.virtual && !d.criarSo : true) && !(opts.ocultar || []).includes(k));
-  modal((id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase(), `<form class="form" id="frm" data-ent="${ent}" novalidate>${campos.map(([k, d]) => campoHTML(k, d, reg[k], opts.opcoes)).join('')}</form>${id && E.arquivavel && reg.ativo === false ? '<p class="sm down" style="margin-top:12px">Este registro está arquivado.</p>' : ''}`,
+  modal((id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase(), `<form class="form" id="frm" data-ent="${ent}" novalidate>${ent==='obras'&&can('obras:ver')?'<label class="full chk"><input id="abrirPlanta" type="checkbox">Planta da obra · abrir após salvar</label>':''}${campos.map(([k, d]) => campoHTML(k, d, reg[k], opts.opcoes)).join('')}</form>${id && E.arquivavel && reg.ativo === false ? '<p class="sm down" style="margin-top:12px">Este registro está arquivado.</p>' : ''}`,
     `<button class="btn ghost" data-close>Cancelar</button><button class="btn" id="frmOk">Salvar</button>`, campos.length > 10);
   const fm = $('#frm'), ok = async () => {
     const b = $('#frmOk'); b.disabled = true; const dados = lerCampos(fm, E.campos, !id); if (id) dados.versao = reg.versao;
-    try { const r = id ? await API.put(`/api/${ent}/${id}`, dados) : await API.post(`/api/${ent}`, dados); closeModal(); await reload(); render(); toast(id ? 'Alterações salvas.' : 'Cadastro criado: ' + E.rotulo.toLowerCase() + '.'); if (opts.aoSalvar) opts.aoSalvar(r && r.id || id); }
+    try { const r = id ? await API.put(`/api/${ent}/${id}`, dados) : await API.post(`/api/${ent}`, dados); closeModal(); await reload(); render(); toast(id ? 'Alterações salvas.' : 'Cadastro criado: ' + E.rotulo.toLowerCase() + '.'); if (opts.aoSalvar) opts.aoSalvar(r && r.id || id); if(fm.querySelector("#abrirPlanta:checked")) APP.planta(id||r.id); }
     catch (e) { b.disabled = false; if (e.status === 422 && Object.keys(e.erros).length) { mostrarErros(fm, e.erros); toast('Corrija os campos destacados.', 'erro'); } else falha(e); }
   };
   $('#frmOk').onclick = ok; fm.onsubmit = e => { e.preventDefault(); ok(); };
