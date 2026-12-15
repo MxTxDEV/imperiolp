@@ -16,7 +16,7 @@ function route(method, pattern, opts, handler) {
   const keys = []; const re = new RegExp('^' + pattern.replace(/:([a-zA-Z]+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '/?$');
   routes.push({ method, re, keys, opts, handler });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+const MIME = { '.mjs':'text/javascript', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
 function headersSeguros(res) {
   res.setHeader('Content-Security-Policy', CSP); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY');
@@ -44,10 +44,17 @@ function erroSql(e) {   // traduz erros do PostgreSQL (pelo código SQLSTATE) em
   if (/duplicate key value|violates foreign key|violates check|violates not-null/.test(m)) return erroSql({ code: /duplicate/.test(m) ? '23505' : /foreign/.test(m) ? '23503' : /check/.test(m) ? '23514' : '23502' });
   return null;
 }
+// Somente distribuições de navegador explicitamente autorizadas.
+const dependencias = new Map([
+  'three/build/three.module.min.js', 'three/build/three.core.min.js',
+  'polygon-clipping/dist/polygon-clipping.umd.min.js',
+  'pdfjs-dist/build/pdf.min.mjs','pdfjs-dist/build/pdf.worker.min.mjs',
+  'fflate/esm/browser.js'
+].map(file=>['/vendor/'+path.basename(file),path.resolve(__dirname,'../node_modules',file)]));
 function servirEstatico(req, res, urlPath) {
   let rel; try { rel = decodeURIComponent(urlPath); } catch (_) { res.statusCode = 400; return res.end('Requisição inválida'); } if (rel === '/' || rel === '') rel = '/index.html';
-  const abs = path.normalize(path.join(cfg.publicDir, rel));
-  if (!abs.startsWith(cfg.publicDir + path.sep) && abs !== cfg.publicDir) { res.statusCode = 403; return res.end('Proibido'); }
+  const abs = dependencias.get(rel) || path.normalize(path.join(cfg.publicDir, rel));
+  if (!dependencias.has(rel) && !abs.startsWith(cfg.publicDir + path.sep) && abs !== cfg.publicDir) { res.statusCode = 403; return res.end('Proibido'); }
   fs.readFile(abs, (err, buf) => {
     if (err) { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.end('Não encontrado'); }
     res.statusCode = 200; res.setHeader('Content-Type', MIME[path.extname(abs)] || 'application/octet-stream'); res.setHeader('Cache-Control', 'no-cache');
@@ -73,7 +80,7 @@ async function atender(req, res) {
     if (ctx.user && ctx.user.senhaTemp && !r.opts.semTroca) throw new HttpError(403, 'Troque a senha temporária para continuar.', { trocarSenha: true });
     if (r.opts.perm) { const keys = [].concat(typeof r.opts.perm === 'function' ? r.opts.perm(ctx) : r.opts.perm); if (!keys.every(k => can(ctx.user, k))) throw forbidden(); }
     if (req.method !== 'GET' && req.method !== 'DELETE') {
-      const buf = await lerCorpo(req, r.opts.raw ? cfg.maxUpload : cfg.maxJson);
+      const buf = await lerCorpo(req, r.opts.raw ? cfg.maxUpload : r.opts.maxJson || cfg.maxJson);
       if (r.opts.raw) ctx.rawBody = buf; else if (buf.length) { try { ctx.body = JSON.parse(buf.toString('utf8')); } catch (_) { throw new HttpError(400, 'JSON inválido.'); } } else ctx.body = {};
     }
     const out = await r.handler(ctx);

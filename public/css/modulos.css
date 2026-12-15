@@ -1,5 +1,5 @@
 /* ---- tela de Módulos (porta de entrada): cartões compactos agrupados, animação só de leve ---- */
-.mod-page{display:flex;flex-direction:column;gap:30px;max-width:1280px}
+.mod-page{display:flex;flex-direction:column;gap:30px;max-width:1280px;margin-inline:auto}
 .mod-hd .page-h{margin-bottom:0}
 .mod-grp{display:flex;flex-direction:column;gap:12px}
 .mod-gt{display:flex;align-items:center;gap:12px}

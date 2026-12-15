@@ -21,6 +21,7 @@ const orcamentos = require('./services/orcamentos');
 const alertas = require('./services/alertas');
 const dataset = require('./services/dataset');
 const log = require('./log');
+require('./services/plantas').rotas(route);
 
 const eu = u => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, permissoes: u.permissoes, senhaTemp: u.senhaTemp });
 const novoCookie = (token, usuario) => ({ __cookie: auth.cookieHeader(token, require('./config').sessionHours * 3600), data: { usuario: eu(usuario) } });

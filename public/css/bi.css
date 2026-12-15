@@ -187,7 +187,7 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 /* impressão / PDF */
 @media print{
   :root{--bg:#fff;--panel:#fff;--panel2:#f3f5f9;--line:#d8deea;--txt:#16203a;--mut:#4d5870;--shadow:none;--c1:#1f6fd1;--c2:#b87100;--c3:#0d8a63;--c4:#a8479f;--c5:#1b87a8;--c6:#c4501f;--c7:#6b7285}
-  .side,.top,.toast,.tip,.fpop,.page-h .acts,.bf-r,.bf-dims,.seg-g,.lk,.lnk,.inf{display:none!important}
+  .top,.toast,.tip,.fpop,.page-h .acts,.bf-r,.bf-dims,.seg-g,.lk,.lnk,.inf{display:none!important}
   .app,.main{display:block}main{padding:0;max-width:none}
   .bi-filters{position:static;border:0;backdrop-filter:none}
   .bi-card,.bk{break-inside:avoid;box-shadow:none}

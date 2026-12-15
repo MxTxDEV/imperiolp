@@ -1,0 +1,222 @@
+const { chromium } = require('playwright'),
+  { subir, massa } = require('../helpers'),
+  { demo } = require('../planta-fixture'),
+  assert = require('node:assert/strict');
+(async () => {
+  const api = await subir(),
+    { obra } = await massa(api),
+    url = '/api/plantas/' + obra;
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-unsafe-swiftshader'] });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
+      errors = [];
+    page.setDefaultTimeout(20000);
+    page.on('response', async (r) => {
+      if (r.status() >= 400) console.error(r.url(), r.status());
+    });
+    page.on('pageerror', (e) => {
+      errors.push(e.message);
+      console.error(e);
+    });
+    page.on('console', (e) => {
+      if (e.type() === 'error') console.error(e.text());
+    });
+    await page.goto(api.base + '/#/obras?id=' + obra);
+    await page.fill('input[name=email]', 'admin@teste.com');
+    await page.fill('input[name=senha]', 'SenhaForte123');
+    await page.click('#fl button.btn');
+    const click = (k) => page.click('[data-c="' + k + '"]'),
+      tool = (k) => page.click('[data-tool="' + k + '"]');
+    const fill = async (k, v) => {
+      const el = page.locator('[data-key="' + k + '"]').first();
+      await el.fill(String(v));
+      await el.press('Tab');
+    };
+    await page.click('[data-planta]');
+    await tool('Parede');
+    await fill('h', 3);
+    await fill('t', 0.1);
+    const { x, y, width, height } = await page.locator('.pl-map').boundingBox(),
+      a = x + width / 2 - 210,
+      b = y + height / 2 - 150;
+    await page.mouse.click(a, b);
+    for (const [dx, dy, n] of [
+      [160, 0, 4],
+      [160, 150, 3],
+      [0, 150, 4],
+      [0, 0, 3],
+    ]) {
+      await page.mouse.move(a + dx, b + dy);
+      await page.keyboard.type(String(n));
+      await page.keyboard.press('Enter');
+    }
+    await click('save');
+    await page.waitForFunction(() => document.querySelector('[data-save]').textContent.includes('Salvo'));
+    const read = async () => api.ok(api.admin.get(url));
+    let state = await read();
+    assert.equal(state.p.walls.length, 4);
+    const G = require('../../public/js/planta/motor');
+    assert.equal(G.len(state.p.walls[0]), 4);
+    assert.equal(G.len(state.p.walls[1]), 3);
+    assert.equal(G.model(state.p).rooms.length, 1);
+    await tool('Porta');
+    await fill('width', 0.8);
+    await fill('h', 2);
+    await page.mouse.click(a + 180, b);
+    await tool('Janela');
+    await fill('width', 1);
+    await fill('h', 1);
+    await fill('sill', 1);
+    await page.mouse.click(a + 390, b);
+    await tool('Selecionar');
+    await page.mouse.click(a + 540, b + 130);
+    await fill('length', 3.4);
+    await click('save');
+    await page.waitForFunction(() => document.querySelector('[data-save]').textContent.includes('Salvo'));
+    state = await read();
+    assert.equal(state.p.gaps.length, 2);
+    assert.equal(G.len(state.p.walls[1]), 3.4);
+    assert.equal(G.model(state.p).rooms.length, 1);
+    for (const kind of ['JSON', 'SVG', 'PNG', 'Excel']) {
+      const pending = page.waitForEvent('download');
+      await page.selectOption('[data-export]', kind);
+      const file = await pending;
+      assert.equal(await file.failure(), null);
+      if (process.env.SHOTS) await file.saveAs(process.env.SHOTS + '/' + file.suggestedFilename());
+    }
+    const pdf = await page.pdf({ pageRanges: '1' });
+    await page.setInputFiles('[data-import]', { name: 'base.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await page.waitForFunction(() => document.querySelector('.pl-map image'));
+    await page.keyboard.press('Escape');
+    await click('removeRef');
+    await click('save');
+    await page.waitForFunction(() => document.querySelector('[data-save]').textContent.includes('Salvo'));
+    state = await read();
+    await click('close');
+    const p = demo();
+    await api.ok(api.admin.put(url, { rev: state.rev, seq: 0, p }));
+    await page.reload();
+    await page.waitForSelector('[data-maquete] canvas');
+    await page.click('[data-planta]');
+    await click('Dividida');
+    await page.waitForSelector('.pl-view canvas');
+    await page.waitForTimeout(1200);
+    const shot = async (name) => {
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' });
+    };
+    await shot('demo');
+    await click('Execução');
+    await page.check('[data-key=hideRoof]');
+    await page.waitForTimeout(600);
+    await shot('interno');
+    await click('3D');
+    await click('top');
+    await page.waitForTimeout(600);
+    await shot('top');
+    await click('2D');
+    await tool('Selecionar');
+    await page.locator('.pl-map line[data-id]').first().click({ force: true });
+    await click('Medições');
+    await shot('totais');
+    await click('Execução');
+    await page.check('[data-key=manual]');
+    await click('clear');
+    await page.selectOption('[data-piece]', 'terra');
+    await click('done');
+    await page.waitForFunction(() => document.querySelector('[data-msg]').textContent.includes('Registro'));
+    const saved = await read();
+    assert.equal(saved.events[0].elemento, 'terra');
+    await page.locator('[data-time]').fill('40');
+    await click('resetTime');
+    assert.equal((await read()).rev, saved.rev);
+    await click('close');
+    await page.waitForSelector('[data-maquete] canvas');
+    await page.waitForFunction(() => document.querySelector('.hg-foot')?.textContent.includes('Execução registrada'));
+    if (process.env.SHOTS) {
+      const { polygon, wall } = require('../planta-fixture');
+      const cases = [
+        G.rect([0, 0], [4, 3]),
+        G.rect([0, 0], [4, 4]),
+        [
+          [0, 0],
+          [5, 0],
+          [5, 2],
+          [2, 2],
+          [2, 4],
+          [0, 4],
+        ],
+        [
+          [0, 0],
+          [6, 0],
+          [6, 5],
+          [4, 5],
+          [4, 2],
+          [2, 2],
+          [2, 5],
+          [0, 5],
+        ],
+        [
+          [0, 0],
+          [6, 0],
+          [6, 4],
+          [4, 4],
+          [4, 3],
+          [3, 3],
+          [3, 4],
+          [0, 4],
+        ],
+        [
+          [0, 0],
+          [4, 0],
+          [4, 3],
+        ],
+        G.rect([0, 0], [6, 4]),
+      ];
+      const previews = await page.evaluate(
+        async (cases) => {
+          const { cena } = await import('/js/planta/cena.js'),
+            { sheet } = await import('/js/planta/desenho.js'),
+            G = window.PlantaMotor;
+          const host = document.createElement('div');
+          host.style.cssText = 'width:400px;height:340px';
+          document.body.append(host);
+          const scene = cena(host, () => {});
+          await new Promise((ok) => setTimeout(ok, 200));
+          const previews = cases.map((p) => {
+            const m = G.model(p),
+              view = new Map(m.pieces.map((e) => [e.id, 1]));
+            view.set('fundfloor', 1);
+            scene.update(p, m, view, { seams: true, hideRoof: m.rooms.length > 1 });
+            return [sheet(p, m, '', true), scene.canvas.toDataURL()];
+          });
+          scene.dispose();
+          host.remove();
+          return previews;
+        },
+        cases.map((pts, i) => {
+          const p = polygon(pts);
+          if (i === 6) {
+            p.walls.push(wall([3, 0], [3, 4], true), wall([0, 2], [6, 2], true));
+            G.split(p);
+          }
+          return p;
+        }),
+      );
+      const gallery = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+      await gallery.setContent(
+        '<style>body{display:grid;grid-template-columns:repeat(2,1fr)}div{display:flex;align-items:center}svg,img{width:305px;height:245px}</style>' +
+          previews.map(([svg, url]) => '<div>' + svg + '<img src="' + url + '"></div>').join(''),
+      );
+      await gallery.screenshot({ path: process.env.SHOTS + '/formas.png', fullPage: true });
+    }
+    assert.deepEqual(errors, []);
+    console.log('Editor e maquete OK');
+  } finally {
+    await browser?.close();
+    await api.fechar();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
