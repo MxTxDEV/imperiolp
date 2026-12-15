@@ -285,6 +285,9 @@ export async function open(o, data) {
       grid(step, 'pl-minor', '#e0e7eb') +
       grid(step * 5, 'pl-major', '#c5d2da') +
       render(p, m, piece ? [...sel, piece] : sel, { progress: prog }) +
+      (start
+        ? `<circle class="pl-anchor" pointer-events="none" cx="${start[0]}" cy="${start[1]}" r="${6 / zoom}" fill="#098779" stroke="white" stroke-width="${2 / zoom}"/>`
+        : '') +
       '<g pointer-events="none" class="pl-guide"></g>';
     $('[data-scale]').textContent = `Grade ${fmt(step * 100)} cm · ${fmt(zoom)} px/m · ${fmt(m.totals['Útil (m²)'])} m² úteis`;
     const tip = $('.pl-tip');
@@ -299,6 +302,8 @@ export async function open(o, data) {
           : tool === 'Calibrar'
             ? 'Marque dois pontos da imagem'
             : tool + ' · clique para posicionar';
+    if (start && ['Parede', 'Perímetro', 'Cômodo'].includes(tool) && (!p.settings.h || !p.settings.t))
+      tip.textContent = 'Início marcado · clique no segundo ponto para definir as medidas';
     tip.hidden = !!sel.length && !start;
   }
   function updateScene() {
@@ -771,14 +776,49 @@ export async function open(o, data) {
     if (layout === '3D') switchView('Dividida');
     else paint();
     if (innerWidth <= 680)
-      root.classList.toggle('fold', !['Porta', 'Janela', 'Abertura', 'Pilar', 'Escada', 'Varanda'].includes(k) && !!p.settings.h);
+      root.classList.toggle('fold', !['Porta', 'Janela', 'Abertura', 'Pilar', 'Escada', 'Varanda'].includes(k));
   }
-  function addPoint(a) {
-    const s = p.settings;
-    if (['Parede', 'Cômodo', 'Perímetro'].includes(tool) && (!s.h || !s.t)) {
-      root.classList.remove('fold');
-      throw Error('Informe altura e espessura no painel.');
-    }
+  function requestDimensions(end) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'pl-dimensions';
+    dialog.setAttribute('aria-labelledby', 'pl-dim-title');
+    dialog.innerHTML = `<form>
+      <h3 id="pl-dim-title">Medidas das paredes</h3>
+      <p>Os dois pontos estão marcados. Estas medidas também serão usadas nas próximas paredes.</p>
+      <label>Altura (m)<input required name="height" inputmode="decimal"></label>
+      <label>Espessura (m)<input required name="thickness" inputmode="decimal"></label>
+      <p role="alert"></p>
+      <div class="pl-row"><button type="button">Voltar</button><button class="primary">Aplicar e desenhar</button></div>
+    </form>`;
+    const form = dialog.querySelector('form');
+    const { height, thickness } = form.elements;
+    height.value = p.settings.h ?? '';
+    thickness.value = p.settings.t ?? '';
+    dialog.onclick = dialog.onkeydown = dialog.onchange = (e) => e.stopPropagation();
+    form.querySelector('button').onclick = () => dialog.close();
+    dialog.onclose = () => {
+      dialog.remove();
+      root.focus();
+    };
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const read = (input) => Number(input.value.trim().replace(',', '.'));
+      try {
+        const h = read(height),
+          t = read(thickness);
+        if (!(h > 0 && h <= 1000 && t > 0 && t <= 1000)) throw Error('Informe medidas positivas em metros.');
+        addPoint(end, { h, t });
+        dialog.close();
+      } catch (error) {
+        form.querySelector('[role=alert]').textContent = error.message;
+      }
+    };
+    root.append(dialog);
+    dialog.showModal();
+    (height.value ? thickness : height).focus();
+  }
+  function addPoint(a, dimensions) {
+    const s = { ...p.settings, ...dimensions };
     if (['Porta', 'Janela', 'Abertura'].includes(tool)) {
       const near = nearest(a);
       if (!near || near.d > Math.max(0.25, 14 / zoom)) throw Error('Posicione sobre uma parede.');
@@ -834,6 +874,8 @@ export async function open(o, data) {
     } else if (chain || tool === 'Cômodo') {
       const pts = chain ? [start, a] : [...G.rect(start, a), start];
       if (!chain && (a[0] === start[0] || a[1] === start[1])) throw Error('Cômodo sem área.');
+      if (!s.h || !s.t) return requestDimensions(a);
+      n.settings = s;
       pts
         .slice(1)
         .forEach((b, i) =>

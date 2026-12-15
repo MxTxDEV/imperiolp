@@ -4,7 +4,7 @@ Abra **Obras → detalhe → Planta da obra**. No cadastro também é possível 
 
 ## Primeiro desenho
 
-1. Em **Desenho**, informe a altura e a espessura das paredes em metros ou selecione uma placa cadastrada. Para preparar um catálogo, use **Projeto → Nova placa** e preencha os dados técnicos. Quem possui permissão de configuração pode publicar os padrões da empresa. Cada projeto guarda uma cópia.
+1. Marque dois pontos com Parede, Cômodo ou Perímetro. Se faltarem medidas, informe a altura e a espessura na janela e confirme em **Aplicar e desenhar**. Para definir os valores antes de desenhar, em **Desenho**, informe a altura e a espessura das paredes em metros ou selecione uma placa cadastrada. Para preparar um catálogo, use **Projeto → Nova placa** e preencha os dados técnicos. Quem possui permissão de configuração pode publicar os padrões da empresa. Cada projeto guarda uma cópia.
 2. Selecione **Parede**, clique no início, indique a direção com o cursor e digite a distância em metros. Enter confirma e Esc encerra. Shift trava o eixo e Alt suspende o encaixe. **Cômodo** usa dois cantos opostos.
 3. Clique dentro de um ambiente fechado para nomeá-lo. Confira a classificação interna ou externa dos trechos. Selecione uma parede para alterar suas medidas ou arraste uma extremidade para deslocar o encontro.
 4. Para inserir **Porta** ou **Janela**, informe as dimensões e clique no centro do vão sobre a parede. Para mover um vão, arraste-o com **Selecionar**.
