@@ -23,7 +23,7 @@ const db = require('../../server/db');
     assert.ok(await p.evaluate(() => !document.querySelector('#fl button.btn').disabled && document.activeElement.name === 'senha'), 'credencial errada: botão destravado e foco na senha');
     await p.fill('input[name=senha]', 'SenhaE2E12345'); await p.click('#fl button.btn'); await p.waitForSelector('#nav a');
     const ir = async h => { await p.evaluate(h => { location.hash = '#/' + h; }, h); await p.waitForTimeout(700); };
-    for (const h of ['dashboard', 'obras', 'andamento', 'empreendimentos', 'vendas', 'estoque', 'compras', 'contratos', 'contas', 'financeiro', 'folha', 'funcionarios', 'fornecedores', 'tarefas', 'diario', 'documentos', 'admin']) { await ir(h); assert.ok((await p.locator('#view').innerText()).length > 40, 'tela vazia: ' + h); }
+    for (const h of ['modulos', 'dashboard', 'obras', 'andamento', 'empreendimentos', 'vendas', 'estoque', 'compras', 'contratos', 'contas', 'financeiro', 'fiscal', 'folha', 'funcionarios', 'fornecedores', 'tarefas', 'diario', 'documentos', 'admin']) { await ir(h); assert.ok((await p.locator('#view').innerText()).length > 40, 'tela vazia: ' + h); }
     await ir('obras'); await p.click('[data-act=new][data-k=obras]'); await p.fill('input[name=nome]', 'Obra E2E'); await p.fill('input[name=inicio]', '2026-12-01'); await p.fill('input[name=previsao]', '2026-01-01'); await p.click('#frmOk'); await p.waitForTimeout(500);
     assert.ok((await p.locator('[data-err=previsao]').innerText()).length > 5, 'erro inline de data'); await p.keyboard.press('Escape');
     await ir('estoque'); await p.click('[data-act=mov][data-v=Entrada] >> nth=0'); await p.fill('input[name=qtd]', '5'); await p.fill('input[name=precoUnit]', ''); await p.click('#frmOk'); await p.waitForTimeout(400);
@@ -47,6 +47,6 @@ const db = require('../../server/db');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => !document.querySelector('#side').classList.contains('open')), 'Esc fecha o menu');
     await p.click('#btnMenu'); await p.waitForTimeout(400); await p.mouse.click(380, 300); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => !document.querySelector('#side').classList.contains('open')), 'tocar fora fecha o menu');
     await p.click('#btnMenu'); await p.waitForTimeout(400); await p.click('#nav a[href="#/estoque"]'); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => !document.querySelector('#side').classList.contains('open')), 'escolher a página fecha o menu');
-    assert.equal(erros.length, 0, 'erros de JS: ' + erros.join(' | ')); console.log('E2E ok: 17 telas, validação inline, estoque, baixa de conta e sidebar.');
+    assert.equal(erros.length, 0, 'erros de JS: ' + erros.join(' | ')); console.log('E2E ok: 19 telas, validação inline, estoque, baixa de conta e sidebar.');
   } finally { await b.close(); await srv.close(); require('fs').rmSync(process.env.DATA_DIR, { recursive: true, force: true }); }
 })().catch(e => { console.error('E2E falhou:', e.message); process.exit(1); });

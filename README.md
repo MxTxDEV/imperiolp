@@ -43,10 +43,21 @@ compactada (`.json.gz`) a cada 6 h em `/data/backups` e permite baixar/restaurar
 Rode **uma única réplica** do app: os caches de painel ficam na memória do processo (mais de uma réplica pode mostrar números atrasados). As gravações já são
 serializadas também no banco (trava consultiva), então estoque e saldos não furam.
 
+## Notas fiscais (NF-e de material e NFS-e de serviço)
+
+Módulo **Notas fiscais** (menu e tela de Módulos). A emissão é **só pelo ID Fiscal** (serviço externo que assina e transmite à SEFAZ/prefeitura): o Império guarda o cadastro, o rascunho, o histórico e o estado devolvido; não há motor próprio nem plano B. Notas **avulsas** (formulário livre, sem vínculo com estoque, compras ou financeiro).
+
+1. *Configuração*: endereço e chave de API do ID Fiscal (ficam **cifradas no banco**, a chave-mestra é um arquivo gerado sozinho em `/data/fiscal.key` — ou `FISCAL_KEY`, opcional), dados do emitente e "Cadastrar emitente no ID Fiscal" (envia o certificado A1 direto ao ID Fiscal; **ele não fica guardado aqui**). Nenhuma variável de ambiente é obrigatória.
+2. *Operações fiscais*: a tributação (códigos, alíquotas, CST/CSOSN, CFOP, IBS/CBS) vem do seu contador e é cadastrada aqui. **O sistema nunca sugere nem deduz imposto**; sem operação completa não emite.
+3. *Notas*: rascunho → "Enviar ao ID Fiscal" → situação. Só **Autorizada** (confirmada pelo ID Fiscal) vale como emitida; "recebida/processando" é "aguardando retorno". Resultado incerto (queda de rede) nunca duplica: consulta antes de repetir, com a mesma chave. Cancelamento exige justificativa e só vale quando o ID Fiscal confirma. XML baixável.
+4. Começa em **homologação** (sem valor fiscal). Produção exige confirmação digitada e a liberação do próprio ID Fiscal.
+
+Limites declarados: nunca foi exercitado contra o ID Fiscal real nem contra SEFAZ/prefeitura (os testes usam um ID Fiscal simulado, `tests/helpers/idfiscal-fake.js`, com o contrato lido do cliente do Construsil); não há DANFE/DANFSe em PDF (só XML e a tela da nota); a chave de API não entra em backup — depois de restaurar, digite-a de novo.
+
 ## Testes
 
 ```bash
-npm test            # 81 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 101 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

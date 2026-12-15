@@ -67,10 +67,11 @@ async function salvarConfig(ctx, d) {
     for (const k of Object.keys(CONFIG_CHAVES)) if (k in d) await q.run('INSERT INTO meta (chave, valor) VALUES (?,?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor', k, String(d[k]).trim()); await audit(ctx, 'editar', 'config', null, 'Configurações alteradas', null, d); });
 }
 /* ---------- backup ---------- */
-const TABELAS = ['roles', 'users', 'meta', 'empreendimentos', 'clientes', 'unidades', 'fornecedores', 'materiais', 'obras', 'funcionarios', 'passos', 'passoMateriais', 'pedidos', 'pedidoItens', 'movimentacoes', 'categoriasFin', 'bancos', 'contratos', 'vendas', 'medicoes', 'folhas', 'folhaItens', 'contas', 'liquidacoes', 'tarefas', 'diario', 'documentos', 'alocacoes', 'auditLog'];
+const TABELAS = ['roles', 'users', 'meta', 'empreendimentos', 'clientes', 'unidades', 'fornecedores', 'materiais', 'obras', 'funcionarios', 'passos', 'passoMateriais', 'pedidos', 'pedidoItens', 'movimentacoes', 'categoriasFin', 'bancos', 'contratos', 'vendas', 'medicoes', 'folhas', 'folhaItens', 'contas', 'liquidacoes', 'tarefas', 'diario', 'documentos', 'alocacoes', 'operacoesFiscais', 'fiscalConfig', 'notasFiscais', 'notasFiscaisHist', 'auditLog'];
 const bdir = () => { const d = path.join(cfg.dataDir, 'backups'); fs.mkdirSync(d, { recursive: true }); return d; };
 /** Lê todas as tabelas de uma vez só (visão consistente, sem gravações no meio). */
-async function lerTudo(comAuditoria) { return tx(async () => { const t = {}; for (const n of TABELAS) { if (n === 'auditLog' && !comAuditoria) continue; t[n] = await q.all(`SELECT * FROM ${n}`); } return t; }); }
+async function lerTudo(comAuditoria) { return tx(async () => { const t = {}; for (const n of TABELAS) { if (n === 'auditLog' && !comAuditoria) continue; t[n] = await q.all(`SELECT * FROM ${n}`); if (n === 'fiscalConfig') t[n].forEach(r => { r.apiKeyEnc = null; }); }   // a chave de API do ID Fiscal nunca vai para backup: depois de restaurar, digite-a de novo
+   return t; }); }
 /** Cópia de segurança em arquivo (JSON compactado) dentro do volume de dados; pode ser enviada de volta em "Importar backup". */
 async function snapshot(prefixo) {
   const nome = `${prefixo}-${new Date().toISOString().replace(/[:.]/g, '-')}.json.gz`, f = path.join(bdir(), nome);
@@ -98,7 +99,7 @@ async function importarJson(ctx, dados) {
       for (const l of linhas) { const ks = Object.keys(l); if (ks.some(k => !cols.includes(k))) throw U.bad(`Coluna desconhecida em ${t}.`); await q.run(`INSERT INTO ${t} (${ks.join(',')}) VALUES (${ks.map(() => '?').join(',')})`, ...ks.map(k => l[k])); }
     }
     try { await db.exec('SET CONSTRAINTS ALL IMMEDIATE'); } catch (e) { if (e.code === '23503') throw U.bad('O backup tem registros ligados a algo que não existe.'); throw e; }
-    for (const t of ['alocacoes']) await q.run(`SELECT setval(pg_get_serial_sequence('"${t}"', 'id'), COALESCE((SELECT MAX(id) FROM ${t}), 0) + 1, false)`);
+    for (const t of ['alocacoes', 'notasFiscaisHist']) await q.run(`SELECT setval(pg_get_serial_sequence('"${t}"', 'id'), COALESCE((SELECT MAX(id) FROM ${t}), 0) + 1, false)`);
     if (!await q.val("SELECT COUNT(*) FROM roles WHERE id = 'role_admin'")) throw U.bad('O backup não tem o perfil Administrador.');
     await q.run('DELETE FROM sessions'); await audit(ctx, 'importar', 'backup', null, 'Backup restaurado (snapshot anterior: ' + snap.nome + ')');
   });

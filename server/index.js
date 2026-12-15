@@ -16,13 +16,14 @@ async function iniciar(opts = {}) {
   const server = criarServidor();
   return new Promise(resolve => server.listen(opts.port ?? cfg.port, opts.host || cfg.host, () => {
     const addr = server.address(); log.info('Império ERP no ar', { url: `http://${addr.address}:${addr.port}`, dados: cfg.dataDir });
-    let timer = null;
+    let timer = null, timerFiscal = null;
+    if (!opts.semBackupAutomatico) { timerFiscal = setInterval(() => { require('./services/fiscal').reconciliar(); }, 60000); timerFiscal.unref(); }   // relê no ID Fiscal as notas em andamento
     if (!opts.semBackupAutomatico) {
       const admin = require('./services/admin');
       const fazer = async () => { try { await admin.snapshot('auto'); await admin.limparBackupsAutomaticos(14); } catch (e) { log.error('backup automático falhou', { erro: e.message }); } };
       setTimeout(fazer, 5000).unref(); timer = setInterval(fazer, 6 * 3600e3); timer.unref();
     }
-    resolve({ server, port: addr.port, close: () => new Promise(r => { if (timer) clearInterval(timer); server.close(() => { db.close().then(r, r); }); }) });
+    resolve({ server, port: addr.port, close: () => new Promise(r => { if (timer) clearInterval(timer); if (timerFiscal) clearInterval(timerFiscal); server.close(() => { db.close().then(r, r); }); }) });
   }));
 }
 if (require.main === module) {

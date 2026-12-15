@@ -5,7 +5,7 @@ const MODULOS = [
   ['painel', 'Painel geral'], ['obras', 'Obras'], ['andamento', 'Andamento e passos'], ['empreendimentos', 'Empreendimentos e unidades'],
   ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'],
   ['financeiro', 'Financeiro'], ['folha', 'Folha'], ['funcionarios', 'Funcionários'], ['fornecedores', 'Fornecedores'],
-  ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'],
+  ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'], ['fiscal', 'Notas fiscais'],
 ];
 const BASE = [['ver', 'Ver'], ['criar', 'Criar'], ['editar', 'Editar / arquivar'], ['excluir', 'Excluir']];
 const CATALOGO = [];
@@ -15,6 +15,9 @@ CATALOGO.push(
   { key: 'financeiro:estornar', grupo: 'Financeiro', label: 'Estornar baixas e cancelar títulos' },
   { key: 'estoque:estornar', grupo: 'Estoque', label: 'Estornar movimentações' },
   { key: 'folha:fechar', grupo: 'Folha', label: 'Fechar e reabrir folha' },
+  { key: 'fiscal:emitir', grupo: 'Notas fiscais', label: 'Enviar notas ao ID Fiscal (emitir)' },
+  { key: 'fiscal:cancelar', grupo: 'Notas fiscais', label: 'Cancelar notas autorizadas' },
+  { key: 'fiscal:config', grupo: 'Notas fiscais', label: 'Configuração fiscal (conexão, emitente, operações)' },
   { key: 'funcionarios:salario', grupo: 'Funcionários', label: 'Ver salários' },
   { key: 'admin:usuarios', grupo: 'Administração', label: 'Gerenciar usuários' },
   { key: 'admin:perfis', grupo: 'Administração', label: 'Gerenciar perfis' },

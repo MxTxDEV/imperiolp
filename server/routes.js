@@ -16,6 +16,7 @@ const compras = require('./services/compras');
 const folha = require('./services/folha');
 const documentos = require('./services/documentos');
 const admin = require('./services/admin');
+const fiscal = require('./services/fiscal');
 const alertas = require('./services/alertas');
 const dataset = require('./services/dataset');
 const log = require('./log');
@@ -121,6 +122,28 @@ route('POST', '/api/backup/importar', { perm: 'admin:backup', raw: true }, async
 route('POST', '/api/admin/exemplo', { perm: 'admin:backup' }, async ctx => { await require('./seed').carregarExemplo(ctx); return { ok: true }; });
 
 /* ---------- cadastros genéricos (por último, para não encobrir rotas próprias) ---------- */
+/* ---------- notas fiscais (NF-e de material e NFS-e de serviço, emitidas pelo ID Fiscal) ---------- */
+route('GET', '/api/fiscal/meta', { perm: 'fiscal:ver' }, async () => await fiscal.meta());
+route('GET', '/api/fiscal/config', { perm: 'fiscal:config' }, async () => await fiscal.obterConfig());
+route('PUT', '/api/fiscal/config', { perm: 'fiscal:config' }, async ctx => await fiscal.salvarConfig(ctx, ctx.body));
+route('POST', '/api/fiscal/config/testar', { perm: 'fiscal:config' }, async ctx => await fiscal.testarConexao(ctx));
+route('POST', '/api/fiscal/config/provisionar', { perm: 'fiscal:config' }, async ctx => await fiscal.provisionar(ctx, ctx.body));
+route('POST', '/api/fiscal/config/ambiente', { perm: 'fiscal:config' }, async ctx => await fiscal.definirAmbiente(ctx, ctx.body));
+route('GET', '/api/fiscal/operacoes', { perm: 'fiscal:ver' }, async ctx => await fiscal.listarOperacoes(ctx.query.tipo));
+route('POST', '/api/fiscal/operacoes', { perm: 'fiscal:config' }, async ctx => ({ id: await fiscal.salvarOperacao(ctx, null, ctx.body) }));
+route('PUT', '/api/fiscal/operacoes/:id', { perm: 'fiscal:config' }, async ctx => { await fiscal.salvarOperacao(ctx, ctx.params.id, ctx.body); return { ok: true }; });
+route('POST', '/api/fiscal/operacoes/:id/arquivar', { perm: 'fiscal:config' }, async ctx => { await fiscal.arquivarOperacao(ctx, ctx.params.id, false); return { ok: true }; });
+route('POST', '/api/fiscal/operacoes/:id/restaurar', { perm: 'fiscal:config' }, async ctx => { await fiscal.arquivarOperacao(ctx, ctx.params.id, true); return { ok: true }; });
+route('GET', '/api/fiscal/notas', { perm: 'fiscal:ver' }, async ctx => await fiscal.listarNotas(ctx.query));
+route('POST', '/api/fiscal/notas', { perm: 'fiscal:criar' }, async ctx => ({ id: await fiscal.criarNota(ctx, ctx.body) }));
+route('GET', '/api/fiscal/notas/:id', { perm: 'fiscal:ver' }, async ctx => await fiscal.obterNota(ctx.params.id));
+route('PUT', '/api/fiscal/notas/:id', { perm: 'fiscal:editar' }, async ctx => { await fiscal.atualizarNota(ctx, ctx.params.id, ctx.body); return { ok: true }; });
+route('DELETE', '/api/fiscal/notas/:id', { perm: 'fiscal:excluir' }, async ctx => { await fiscal.excluirRascunho(ctx, ctx.params.id); return { ok: true }; });
+route('POST', '/api/fiscal/notas/:id/emitir', { perm: 'fiscal:emitir' }, async ctx => await fiscal.emitir(ctx, ctx.params.id, ctx.body));
+route('POST', '/api/fiscal/notas/:id/atualizar', { perm: 'fiscal:ver' }, async ctx => await fiscal.atualizarSituacao(ctx, ctx.params.id));
+route('POST', '/api/fiscal/notas/:id/cancelar', { perm: 'fiscal:cancelar' }, async ctx => await fiscal.cancelar(ctx, ctx.params.id, ctx.body && ctx.body.motivo));
+route('GET', '/api/fiscal/notas/:id/xml', { perm: 'fiscal:ver' }, async ctx => { const x = await fiscal.xmlDaNota(ctx.params.id); return { __raw: true, status: 200, body: Buffer.from(x.corpo, 'utf8'), headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Disposition': `attachment; filename="${x.nome.replace(/[^A-Za-z0-9._-]/g, '_')}"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } }; });
+
 const ent = ctx => ENTIDADES[ctx.params.ent] || null;
 const ERRO_ENT = () => { throw U.notFound('Cadastro não encontrado.'); };
 const permEnt = acao => ctx => { const e = ent(ctx); return e ? e.modulo + ':' + acao : []; };
