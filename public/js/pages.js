@@ -22,7 +22,7 @@ const passoLate = p => p.status !== 'Concluído' && daysTo(p.fim) < 0;
 const toT = s => new Date(s + 'T12:00:00').getTime();
 
 const stat = (l, v, cls = '', sub = '') => `<div class="an-stat"><small>${l}</small><b class="${cls}">${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
-const ring = (p, size = 92) => { const r = size / 2 - 7, c = 2 * Math.PI * r, len = c * p / 100; return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="an-ring"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="8" style="stroke:var(--panel2)"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="8" stroke-linecap="round" style="stroke:${p === 100 ? 'var(--green)' : 'var(--gold)'}" stroke-dasharray="${len} ${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" style="fill:var(--txt);font:700 ${size / 4.6}px Sora,sans-serif">${p}%</text></svg>`; };
+const ring = (p, size = 92) => { const r = size / 2 - 7, c = 2 * Math.PI * r, len = c * p / 100; return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="an-ring"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="8" style="stroke:var(--panel2)"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="8" stroke-linecap="round" style="stroke:${p === 100 ? 'var(--green)' : 'var(--gold)'}" stroke-dasharray="${len} ${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" style="fill:var(--txt);font:700 ${size / 4.6}px var(--fh)">${p}%</text></svg>`; };
 
 /* Detalhe da obra (antigo módulo Andamento): abre pela tabela de Obras em #/obras?id=... */
 function obraDetalhe(id) {

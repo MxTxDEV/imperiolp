@@ -1,0 +1,71 @@
+/* Aparência: fontes embutidas (a CSP só aceita arquivos do próprio sistema) e as preferências visuais do painel "Aparência".
+   Só apresentação: cada opção troca variáveis por atributos em <html> (data-icones, data-cantos, data-peso, data-fonte). */
+@font-face{font-family:"Inter";src:url(../fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Sora";src:url(../fonts/sora.woff2) format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:"Outfit";src:url(../fonts/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Manrope";src:url(../fonts/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+
+:root{
+  --rk:1;
+  --fallback:system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+  --fh:"Sora","Inter",var(--fallback); --fb:"Inter",var(--fallback);
+  --fw-r:400; --fw-m:500; --fw-s:600; --fw-b:700; --fw-x:800; --fw-h:700;
+  --r:calc(16px*var(--rk));
+}
+/* cantos */
+html[data-cantos=quadrado]{--rk:0}
+html[data-cantos=pouco]{--rk:.3}
+html[data-cantos=medio]{--rk:.6}
+html[data-cantos=redondo]{--rk:1}
+/* família */
+html[data-fonte=inter]{--fh:"Inter",var(--fallback);--fb:"Inter",var(--fallback)}
+html[data-fonte=outfit]{--fh:"Outfit",var(--fallback);--fb:"Outfit",var(--fallback)}
+html[data-fonte=manrope]{--fh:"Manrope",var(--fallback);--fb:"Manrope",var(--fallback)}
+/* espessura */
+html[data-peso=extrafina]{--fw-r:200;--fw-m:300;--fw-s:350;--fw-b:450;--fw-x:500;--fw-h:300}
+html[data-peso=fina]{--fw-r:300;--fw-m:400;--fw-s:450;--fw-b:550;--fw-x:600;--fw-h:400}
+html[data-peso=normal]{--fw-r:400;--fw-m:500;--fw-s:600;--fw-b:700;--fw-x:800;--fw-h:700}
+html[data-peso=grossa]{--fw-r:500;--fw-m:600;--fw-s:700;--fw-b:800;--fw-x:850;--fw-h:800}
+html[data-peso=extragrossa]{--fw-r:600;--fw-m:700;--fw-s:800;--fw-b:900;--fw-x:900;--fw-h:900}
+
+body{font-family:var(--fb);font-weight:var(--fw-r)}
+h1,h2,h3,h4{font-family:var(--fh);font-weight:var(--fw-h)}
+b,strong{font-weight:var(--fw-b)}
+th{font-weight:var(--fw-s)}
+button,input,select,textarea{font-family:inherit}
+/* letra fina pede um pouco mais de ar entre as letras dos títulos */
+html[data-peso=extrafina] h1,html[data-peso=fina] h1,html[data-peso=extrafina] h2,html[data-peso=fina] h2{letter-spacing:-.015em}
+
+/* ícones: cada emoji da interface vira <span class="emj"> com o emoji e a versão em linha; o modo escolhe qual aparece */
+.emj{display:inline;white-space:nowrap}
+.emj-t{font-style:normal}
+.emj>svg{display:none;width:1.05em;height:1.05em;vertical-align:-.16em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+html[data-icones=linha] .emj[data-l]>svg{display:inline-block}
+html[data-icones=linha] .emj[data-l]>.emj-t{display:none}
+html[data-icones=linha] .emj:not([data-l])>.emj-t{filter:grayscale(1);opacity:.7}
+html[data-icones=nenhum] .emj{display:none}
+html[data-icones=nenhum] .emj-only{display:none!important}
+/* botão que só tem o ícone não pode sumir: mostra a versão em linha */
+html[data-icones=nenhum] .emj-solo>.emj{display:inline}
+html[data-icones=nenhum] .emj-solo>.emj[data-l]>svg{display:inline-block}
+html[data-icones=nenhum] .emj-solo>.emj[data-l]>.emj-t{display:none}
+/* caixinhas que só têm o ícone: no modo linha ficam neutras, sem o fundo colorido */
+html[data-icones=linha] :is(.mod-ic,.ic,.bk-ic,.dot,.kcard-ic).emj-only{background:transparent!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--gold2)}
+[data-theme=light][data-icones=linha] :is(.mod-ic,.ic,.bk-ic,.dot,.kcard-ic).emj-only{color:#8a5d0b}
+html[data-icones=linha] .emj-only>.emj>svg{stroke-width:1.5}
+
+/* painel Aparência */
+.ap-g{margin-bottom:18px}
+.ap-g h4{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:8px;font-family:var(--fb);font-weight:var(--fw-s)}
+.ap-ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.ap-op{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border:1px solid var(--line);border-radius:calc(10px*var(--rk));background:var(--panel2);color:var(--txt);cursor:pointer;font:inherit;font-size:.78rem;transition:border-color .15s,background-color .15s}
+.ap-op:hover{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.ap-op[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--panel2))}
+.ap-op:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.ap-pv{height:30px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:1rem;color:var(--txt)}
+.ap-pv svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ap-box{width:34px;height:22px;border:1.5px solid var(--gold2);background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.ap-aa{font-size:1.25rem;line-height:1}
+.ap-presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.ap-note{font-size:.74rem;color:var(--mut);margin-top:-4px}
+#btnAparencia svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
