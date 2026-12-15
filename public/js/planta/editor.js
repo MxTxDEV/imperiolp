@@ -15,6 +15,7 @@ const tools = {
   Pilar: 'M5 4h14v16H5zM5 4l14 16M19 4L5 20',
   Varanda: 'M3 20h18M4 20V5h16v15M8 5v15M12 5v15M16 5v15',
   Escada: 'M2 20h5v-5h5v-5h5V5h5M3 22h19V7',
+  Telhado: 'M2 12l10-8 10 8M5 10v10h14V10M9 20v-5h6v5',
   Texto: 'M4 7V4h16v3M12 4v16M8 20h8',
   Cota: 'M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3',
   Medir: 'M2 16L16 2l6 6L8 22ZM6 12l3 3M10 8l3 3M14 4l3 3',
@@ -151,7 +152,7 @@ export async function open(o, data) {
  ]
    .map((a) => button(...a))
    .join('')}</div></div></div>
- <aside><div class="pl-tabs">${['Desenho', 'Execução', 'Medições', 'Projeto', 'Modelos', 'Versões'].map((k) => button(k, k)).join('')}</div><div class="pl-fields"></div></aside>
+ <aside><div class="pl-tabs">${['Desenho', 'Telhado', 'Execução', 'Medições', 'Projeto', 'Modelos', 'Versões'].map((k) => button(k, k)).join('')}</div><div class="pl-fields"></div></aside>
  <footer><span data-scale></span><span data-pos></span><span class="push" data-msg role="status"></span></footer>`;
   const map = $('.pl-map'),
     svg = $('.pl-map svg'),
@@ -319,7 +320,7 @@ export async function open(o, data) {
     svg.innerHTML =
       grid(step, 'pl-minor', '#e0e7eb') +
       grid(step * 5, 'pl-major', '#c5d2da') +
-      render(p, m, piece ? [...sel, piece] : sel, { progress: prog }) +
+      render(p, m, piece ? [...sel, piece] : sel, { progress: prog, hideRoof: visual.hideRoof }) +
       (start
         ? `<circle class="pl-anchor" pointer-events="none" cx="${start[0]}" cy="${start[1]}" r="${6 / zoom}" fill="#098779" stroke="white" stroke-width="${2 / zoom}"/>`
         : '') +
@@ -342,6 +343,7 @@ export async function open(o, data) {
     tip.hidden = !!sel.length && !start;
     if (tool === 'Cômodo')
       tip.textContent = start ? 'Indique o canto oposto ou defina as medidas' : 'Marque o primeiro canto do cômodo';
+    if (tool === 'Telhado') tip.textContent = start ? 'Marque o canto oposto da área a cobrir' : 'Marque o primeiro canto do telhado';
     if (['Porta', 'Janela', 'Abertura'].includes(tool)) tip.textContent = 'Aproxime o cursor da parede para conferir o vão';
     controls();
   }
@@ -353,9 +355,10 @@ export async function open(o, data) {
   function select(id) {
     const part = m.pieces.find((e) => e.id === id);
     piece = part?.id;
-    sel = [part?.wall?.id || id];
+    sel = [part?.wall?.id || part?.section || id];
     if (part?.panel) msg('Placa ' + part.id + (part.cropped ? ' · recorte' : ''));
-    if (tab !== 'Execução') tab = can('andamento:ver') && part && !find(p, sel[0]) ? 'Execução' : 'Desenho';
+    if (tab !== 'Execução' && !(tab === 'Telhado' && part?.section))
+      tab = can('andamento:ver') && part && !find(p, sel[0]) ? 'Execução' : 'Desenho';
     if (innerWidth <= 680) root.classList.remove('fold');
     paint();
   }
@@ -408,6 +411,41 @@ export async function open(o, data) {
   const stat = (name, v) => `<div class="pl-stat"><span>${esc(name)}</span><b>${esc(v)}</b></div>`;
   const panelOptions = () => [['', 'Sem modulação'], ...p.panels.map((t) => [t.id, t.name])];
   const panels = () => [['panel', 'Placa', '', panelOptions()]];
+  const roofKinds = ['Laje', 'Uma água', 'Duas águas', 'Quatro águas'],
+    clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''));
+  const roofDraft = () => ({
+    roofKind: 'Duas águas',
+    slope: p.settings.slope ?? 30,
+    eaves: p.settings.eaves ?? 0,
+    h: p.walls.length ? Math.max(...p.walls.map((w) => w.h)) : (p.settings.level ?? p.settings.h ?? 3),
+    ridge: 'auto',
+    high: 'top',
+    tile: p.tiles?.[0]?.id || '',
+  });
+  const roofFields = (v) => [
+    ['roofKind', 'Tipo de telhado', '', roofKinds],
+    ...(v.roofKind === 'Laje' ? [] : [['slope', 'Inclinação (%)']]),
+    ['eaves', 'Beiral (m)'],
+    ['h', 'Altura da base (m)'],
+    ...(v.roofKind === 'Uma água'
+      ? [['high', 'Lado mais alto', '', [['top', 'Topo da planta'], ['bottom', 'Base da planta'], ['left', 'Esquerda'], ['right', 'Direita']]]]
+      : []),
+    ...(v.roofKind === 'Duas águas'
+      ? [['ridge', 'Cumeeira', '', [['auto', 'Pelo lado maior'], ['x', 'Horizontal'], ['y', 'Vertical']]]]
+      : []),
+    ['tile', 'Telha', '', [['', 'Sem telha'], ...(p.tiles || []).map((t) => [t.id, t.name])]],
+    ['color', 'Cor', 'color'],
+  ];
+  const roofValues = (a) => ({ roofKind: 'Duas águas', ridge: 'auto', high: 'top', ...a });
+  const roofStats = (sec) =>
+    sec
+      ? stat('Área real do telhado', fmt(sec.net) + ' m²') +
+        stat('Projeção com beiral', fmt(sec.netPlan) + ' m²') +
+        (sec.ridge ? stat('Cumeeira', fmt(sec.ridge) + ' m') : '') +
+        (sec.hips ? stat('Espigões', fmt(sec.hips) + ' m') : '') +
+        (sec.eave ? stat('Calhas e beirais baixos', fmt(sec.eave) + ' m') : '') +
+        stat('Cota mais alta', fmt(sec.top) + ' m')
+      : '';
   function panel() {
     const pos = fields.parentNode.scrollTop,
       s = p.settings,
@@ -452,6 +490,11 @@ export async function open(o, data) {
           ]);
         else if (a.wall) html += form('element', a, [['d', 'Distância inicial (m)'], ...gapFields]);
         else if (a.kind === 'Texto') html += input('element', a, 'name', 'Texto', 'text');
+        else if (a.kind === 'Telhado')
+          html +=
+            form('element', roofValues(a), roofFields(roofValues(a))) +
+            roofStats(m.roof?.sections.find((x) => x.id === a.id)) +
+            '<p>Altura da base = onde o beiral encosta na parede. Uma água, duas águas e quatro águas dependem da inclinação informada.</p>';
         else if (a.kind !== 'Cota')
           html += form('element', { ...a, width: Math.abs(a.a[0] - a.b[0]), depth: Math.abs(a.a[1] - a.b[1]) }, [
             ['width', 'Largura (m)'],
@@ -459,7 +502,11 @@ export async function open(o, data) {
             ['h', 'Altura (m)'],
             ['color', 'Cor', 'color'],
           ]);
-      } else if (['Porta', 'Janela', 'Abertura'].includes(tool))
+      } else if (tool === 'Telhado')
+        html =
+          '<h3>Telhado</h3><p>Ajuste os dados e marque dois cantos da área a cobrir. Use um retângulo por parte da casa.</p>' +
+          form('draft', draft, roofFields(draft));
+      else if (['Porta', 'Janela', 'Abertura'].includes(tool))
         html =
           '<h3>' +
           tool +
@@ -527,7 +574,7 @@ export async function open(o, data) {
       html =
         '<h3>Configuração da obra</h3>' +
         form('settings', s, [
-          ['roof', 'Cobertura', '', ['', 'Uma água', 'Duas águas', 'Quatro águas', 'Laje']],
+          ['roof', 'Cobertura automática', '', ['', 'Uma água', 'Duas águas', 'Quatro águas', 'Laje']],
           ['slope', 'Inclinação (%)'],
           ['level', 'Altura da base (m)'],
           ['eaves', 'Beiral (m)'],
@@ -539,7 +586,8 @@ export async function open(o, data) {
           ['corners', 'Cantos e encontros', 'text'],
           ['cuts', 'Recortes', 'text'],
           ['lintel', 'Sobre vãos', 'text'],
-        ]);
+        ]) +
+        '<p>A cobertura automática cobre o perímetro retangular inteiro. Para telhados por partes, com telhas e quantidades, use a aba Telhado; quando houver telhados desenhados, ela é ignorada.</p>';
       html +=
         '<h3>Placas pré-moldadas</h3>' +
         p.panels
@@ -566,6 +614,50 @@ export async function open(o, data) {
         button('catalog', 'Usar catálogo') +
         (can('admin:config') ? button('publish', 'Salvar padrões da empresa') : '') +
         '</div><p>As regras em texto são orientações para conferência técnica. Por padrão, modulação pelos eixos. A opção entre pilares desconta as projeções dos pilares automáticos.</p>';
+    }
+    if (tab === 'Telhado') {
+      const sections = m.roof?.sections || [],
+        picked = a?.kind === 'Telhado' ? a : null;
+      html =
+        '<h3>Telhado</h3><p>Desenhe um retângulo por parte da cobertura ou cubra a construção inteira. Onde dois telhados se encontram, vale a água mais alta.</p><div class="pl-row">' +
+        (edit ? button('cover', 'Cobrir a construção', 'primary') : '') +
+        (edit ? `<button type="button" data-tool="Telhado">Desenhar telhado</button>` : '') +
+        '</div>' +
+        (sections.length
+          ? sections
+              .map((x) => button('pick' + x.id, x.kind + ' · ' + fmt(x.net) + ' m²', sel.includes(x.id) ? 'on' : ''))
+              .join('')
+          : '<p>Nenhum telhado desenhado.' + (p.settings.roof ? ' A cobertura automática do Projeto está em uso.' : '') + '</p>');
+      if (picked)
+        html +=
+          '<h3>Telhado selecionado</h3>' +
+          form('element', roofValues(picked), roofFields(roofValues(picked))) +
+          roofStats(sections.find((x) => x.id === picked.id)) +
+          (edit ? button('delete', 'Excluir telhado') : '');
+      html +=
+        '<h3>Telhas</h3><p>Use as medidas úteis da ficha do fabricante (o que fica exposto depois do encaixe). Sem elas, as quantidades de telhas não são calculadas.</p>' +
+        (p.tiles || [])
+          .map(
+            (v, i) =>
+              `<details ${!v.name ? 'open' : ''}><summary>${esc(v.name || 'Nova telha')}</summary>${form('tile' + i, v, [
+                ['name', 'Nome', 'text'],
+                ['useL', 'Comprimento útil (m)'],
+                ['useW', 'Largura útil (m)'],
+                ['loss', 'Perda (%)'],
+                ['cost', 'Custo unitário (R$)'],
+                ['min', 'Inclinação mínima (%)'],
+                ['rafter', 'Espaçamento dos caibros (m)'],
+                ['stock', 'Material em estoque', '', [['', 'Sem vínculo'], ...APP.S.materiais.map((x) => [x.id, x.nome])]],
+              ])}${edit ? button('dropTile' + i, 'Excluir telha') : ''}</details>`,
+          )
+          .join('') +
+        (edit ? '<div class="pl-row">' + button('newTile', 'Nova telha') + '</div>' : '');
+      if (m.roof) {
+        html += '<h3>Quantidades</h3>';
+        for (const k of Object.keys(m.totals).slice(13)) html += stat(k, fmt(m.totals[k]));
+        for (const t of m.roof.tiles)
+          html += stat(t.tile.name + ' · ' + fmt(t.area) + ' m²', t.count + ' un. · ' + fmt(t.ripas) + ' m de ripas');
+      }
     }
     if (tab === 'Medições')
       html =
@@ -679,7 +771,7 @@ export async function open(o, data) {
     fields.parentNode.scrollTop = pos;
   }
   const memory =
-    'Útil = polígonos fechados entre faces internas. Construída = útil + união das paredes em planta, sem varandas soltas. Paredes internas e externas conforme a classificação na seleção. Bruta = comprimento no eixo × altura. Líquida = bruta − vãos. Cada célula restante conta uma placa, mesmo recortada. Compra = arredondamento para cima por modelo com perdas. Sem reaproveitamento. Desconto de pilares automáticos só se ativado no Projeto. Cobertura = projeção × √(1 + inclinação²). Valores parciais sujeitos à validação técnica.';
+    'Útil = polígonos fechados entre faces internas. Construída = útil + união das paredes em planta, sem varandas soltas. Paredes internas e externas conforme a classificação na seleção. Bruta = comprimento no eixo × altura. Líquida = bruta − vãos. Cada célula restante conta uma placa, mesmo recortada. Compra = arredondamento para cima por modelo com perdas. Sem reaproveitamento. Desconto de pilares automáticos só se ativado no Projeto. Cobertura = projeção × √(1 + inclinação²). Telhado desenhado: cada retângulo recebe o beiral nos quatro lados e a altura da base informada; onde dois telhados se encontram vale a água mais alta e a área do encontro é estimada. Cumeeira, espigões e calhas saem da geometria. Telhas = área real ÷ (comprimento útil × largura útil), com a perda informada. Ripas = área real ÷ comprimento útil da telha. Caibros = área real ÷ espaçamento informado. Rincões, rufos, estrutura principal e inclinação mínima exigem projeto técnico. Valores parciais sujeitos à validação técnica.';
   function report() {
     const rows = Object.entries(m.totals).map(([k, v]) => [k, fmt(v)]);
     m.rooms.forEach((r, i) => rows.push([r.label?.name || 'Ambiente ' + (i + 1), fmt(r.area) + ' m²']));
@@ -697,6 +789,24 @@ export async function open(o, data) {
       else cost += Math.round(unit * 100) * q;
       if (v.price == null) sold = false;
       else sale += Math.round(v.price * 100) * q;
+    }
+    if (m.roof) {
+      let roofCost = 0,
+        roofPriced = true;
+      for (const t of m.roof.tiles) {
+        const stock = APP.by(APP.S.materiais, t.tile.stock),
+          unit = t.tile.cost ?? (stock?.custo != null ? stock.custo : null);
+        rows.push([
+          'Telha · ' + t.tile.name + ' · ' + fmt(t.area) + ' m² + ' + (t.tile.loss != null ? t.tile.loss + '%' : 'perda não definida'),
+          t.count + ' un.',
+        ]);
+        rows.push(['Ripas · ' + t.tile.name, fmt(t.ripas) + ' m']);
+        if (t.caibros != null) rows.push(['Caibros · ' + t.tile.name, fmt(t.caibros) + ' m']);
+        if (stock) rows.push(['Estoque · ' + stock.nome, stock.qtd + ' ' + stock.un]);
+        if (unit == null) roofPriced = false;
+        else roofCost += Math.round(unit * 100) * t.count;
+      }
+      rows.push(['Custo de telhas', roofPriced && m.roof.tiles.length ? APP.brl(roofCost / 100) : 'Incompleto']);
     }
     rows.push(
       ['Custo de placas', priced && m.counts.size ? APP.brl(cost / 100) : 'Incompleto'],
@@ -754,7 +864,14 @@ export async function open(o, data) {
         else n.labels.push({ id: G.id(), name: v, a: r.a });
         return;
       }
-      const a = group === 'element' ? find(n, sel[0]) : group.startsWith('model') ? n.panels[+group.slice(5)] : n[group];
+      const a =
+        group === 'element'
+          ? find(n, sel[0])
+          : group.startsWith('model')
+            ? n.panels[+group.slice(5)]
+            : group.startsWith('tile')
+              ? n.tiles[+group.slice(4)]
+              : n[group];
       if (['length', 'angle'].includes(key)) {
         const d = key === 'length' ? v : G.len(a),
           t = key === 'angle' ? (v * Math.PI) / 180 : G.angle(a);
@@ -823,11 +940,12 @@ export async function open(o, data) {
     Object.keys(draft).forEach((k) => delete draft[k]);
     draft.kind = k;
     if (k === 'Pilar') Object.assign(draft, { width: p.settings.postX, depth: p.settings.postY, h: p.settings.h });
+    if (k === 'Telhado') Object.assign(draft, roofDraft());
     if (['Porta', 'Abertura'].includes(k)) draft.sill = 0;
     if (layout === '3D') switchView('Dividida');
     else paint();
     if (innerWidth <= 680)
-      root.classList.toggle('fold', !['Porta', 'Janela', 'Abertura', 'Pilar', 'Escada', 'Varanda'].includes(k));
+      root.classList.toggle('fold', !['Porta', 'Janela', 'Abertura', 'Pilar', 'Escada', 'Varanda', 'Telhado'].includes(k));
   }
   function requestDimensions(end) {
     const dialog = document.createElement('dialog');
@@ -935,6 +1053,12 @@ export async function open(o, data) {
           n.walls.push({ id: G.id(), a: pts[i], b, h: s.h, t: s.t, panel: s.panel || '', internal: !!s.internal }),
         );
       apply(n, true);
+    } else if (tool === 'Telhado') {
+      const { roofKind, slope, eaves, h, ridge, high, tile, color } = draft;
+      if (!(h > 0)) throw Error('Informe a altura da base do telhado.');
+      const item = { id: G.id(), kind: tool, a: start, b: a, ...clean({ h, roofKind, slope, eaves, ridge, high, tile, color }) };
+      n.items.push(item);
+      apply(n);
     } else {
       n.items.push({ id: G.id(), kind: tool, a: start, b: a, h: tool === 'Cota' ? 1 : draft.h });
       apply(n);
@@ -1086,11 +1210,11 @@ export async function open(o, data) {
       const dx = Math.abs(x - start[0]),
         dy = Math.abs(y - start[1]);
       badge(
-        ['Cômodo', 'Varanda', 'Escada'].includes(tool)
+        ['Cômodo', 'Varanda', 'Escada', 'Telhado'].includes(tool)
           ? fmt(dx) + ' × ' + fmt(dy) + ' m · ' + fmt(dx * dy) + ' m²'
           : fmt(L) + ' m · ' + Math.round((Math.atan2(start[1] - y, x - start[0]) * 180) / Math.PI) + '°',
       );
-      hint = ['Cômodo', 'Varanda', 'Escada'].includes(tool)
+      hint = ['Cômodo', 'Varanda', 'Escada', 'Telhado'].includes(tool)
         ? `<polygon points="${G.rect(start, cursor).join(' ')}" fill="#189a9015" stroke="#108778" stroke-width="${2 / zoom}"/>`
         : line(start, cursor, '#13857b', p.settings.t || 2 / zoom);
     }
@@ -1313,6 +1437,23 @@ export async function open(o, data) {
       const values = ['Comprimento', 'Altura', 'Espessura'].map((k) => Number(prompt(k + ' (m)')?.replace(',', '.')));
       mutate((n) => n.panels.push({ id: G.id(), name, width: values[0], h: values[1], t: values[2] }));
     },
+    cover() {
+      const ring = m.outer.length === 1 ? m.outer[0][0] : null;
+      if (!ring) throw Error('Feche o perímetro das paredes antes de cobrir a construção.');
+      const [x, y, X, Y] = G.bounds(ring);
+      if (Math.abs(G.area(ring) - (X - x) * (Y - y)) > 1e-6)
+        throw Error('Perímetro irregular. Use a ferramenta Telhado e cubra cada ala com um retângulo.');
+      const item = { id: G.id(), kind: 'Telhado', a: [x, y], b: [X, Y], ...clean(roofDraft()) };
+      mutate((n) => n.items.push(item));
+      sel = [item.id];
+      paint();
+    },
+    newTile() {
+      const name = prompt('Nome da telha');
+      if (!name) return;
+      const values = ['Comprimento útil', 'Largura útil'].map((k) => Number(prompt(k + ' (m)')?.replace(',', '.')));
+      mutate((n) => (n.tiles ||= []).push({ id: G.id(), name, useL: values[0], useW: values[1] }));
+    },
     catalog() {
       mutate((n) => {
         const ids = new Set(data.catalog.panels.map((v) => v.id));
@@ -1349,6 +1490,18 @@ export async function open(o, data) {
       if (b.dataset.tool) return configure(b.dataset.tool);
       if (Object.hasOwn(commands, k)) return await commands[k]();
       if (['done', 'undone', 'wallDone', 'baseDone'].includes(k)) return await record(k);
+      if (k.startsWith('pick')) {
+        sel = [k.slice(4)];
+        return paint();
+      }
+      if (k.startsWith('dropTile')) {
+        const t = p.tiles[+k.slice(8)];
+        if (!t || !confirm('Excluir a telha ' + t.name + '?')) return;
+        return mutate((n) => {
+          n.tiles = n.tiles.filter((x) => x.id !== t.id);
+          for (const i of n.items) if (i.tile === t.id) delete i.tile;
+        });
+      }
       if (k.startsWith('restore')) return replace(await API.get(url + '/versoes/' + k.slice(7)));
       if (k.startsWith('apply')) return replace(library[+k.slice(5)].p);
       if (k.startsWith('photo')) {
@@ -1466,7 +1619,7 @@ export async function open(o, data) {
         directed(['arrowleft', 'arrowup', 'arrowdown', 'arrowright'].indexOf(k));
         return;
       }
-      if (start && !['Cômodo', 'Varanda', 'Escada'].includes(tool) && /^[\d.,]$/.test(k)) {
+      if (start && !['Cômodo', 'Varanda', 'Escada', 'Telhado'].includes(tool) && /^[\d.,]$/.test(k)) {
         typed += k;
         if ($('[data-distance]')) $('[data-distance]').value = typed;
         msg(typed + ' m');

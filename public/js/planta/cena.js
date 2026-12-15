@@ -179,7 +179,7 @@ export function cena(host, select) {
         geo.setIndex(tri.flat());
         geo.computeVertexNormals();
         // Fechamento vertical ilustrativo das bordas externas inclinadas.
-        const base = p.settings.level;
+        const base = e.base ?? p.settings.level;
         for (let i = 0; i < pts.length; i++) {
           const [x, y, h] = pts[i],
             [a, b, k] = pts[(i + 1) % pts.length];
@@ -200,7 +200,7 @@ export function cena(host, select) {
           side.userData.id = id;
           mesh.add(side);
         }
-        const roof = new T.Mesh(geo, material(opt.selected === id ? 0x24b69e : 0x596775, alpha * f));
+        const roof = new T.Mesh(geo, material(opt.selected === id || opt.selected === e.section ? 0x24b69e : e.color || (e.section ? 0xa0583f : 0x596775), alpha * f));
         roof.userData.id = id;
         roof.castShadow = true;
         mesh.add(roof);

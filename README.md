@@ -5,7 +5,7 @@ contas a pagar e a receber, vendas e unidades, folha, diário de obra, documento
 
 Servidor **Node.js + PostgreSQL** e interface em HTML/JS/CSS puro. Multiusuário, com perfis de acesso.
 
-Use **Módulos** no topo para navegar entre as telas. Em **Obras**, abra **Planta da obra** para editar o desenho em metros, ver a maquete e comparar a execução. Consulte o [guia de plantas](PLANTAS.md) para configurar placas, coberturas e medições.
+Use **Módulos** no topo para navegar entre as telas. Em **Obras**, abra **Planta da obra** para editar o desenho em metros, ver a maquete e comparar a execução. Consulte o [guia de plantas](PLANTAS.md) para configurar placas, telhados (aba **Telhado**, com telhas e quantidades) e medições.
 
 ## Como rodar
 
@@ -68,7 +68,7 @@ Menu **Orçamentos**: (1) escolha os **materiais** e as quantidades, (2) escolha
 ## Testes
 
 ```bash
-npm test            # 125 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 131 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

@@ -81,7 +81,7 @@ export function printProject(kind, p, m, rows, memory, info) {
     .slice(8)
     .map(([key, value]) => [
       { Inteiras: 'Placas inteiras', Recortadas: 'Placas recortadas' }[key] || key,
-      key.includes('(m²)') ? fmt(value) : value.toLocaleString('pt-BR'),
+      /\((m²|m)\)/.test(key) ? fmt(value) : value.toLocaleString('pt-BR'),
     ]);
   const warnings = m.warnings
     .map((w) => w.replace('Ative Realçar recortes em Execução e confira a montagem.', 'Confira a montagem.'))
@@ -95,7 +95,7 @@ export function printProject(kind, p, m, rows, memory, info) {
  ${rooms.length > 10 ? '<section style="break-before:page">' + table('Áreas por ambiente', rooms) + '</section>' : ''}`
       : metrics +
         `<div class="columns"><section>${table('Geometria', rows.slice(2, 8))}</section><section>${table('Quantitativos', quantities)}</section></div>
- ${table('Placas e estoque', rows.slice(start + rooms.length, -4))}
+ ${table('Placas, telhas e estoque', rows.slice(start + rooms.length, -4))}
  ${table('Valores de referência', rows.slice(-4))}
  ${warnings ? '<div class="warning">' + warnings + '</div>' : ''}
  <h2>Memória de cálculo</h2><div class="note">${esc(memory)}</div>${table('Áreas por ambiente', rooms)}`) +

@@ -14,6 +14,30 @@ function dimension(w, n) {
     rot = (G.angle(w) * 180) / Math.PI;
   return `<g pointer-events="none">${line(a, b, '#758994', 0.009)}${[0, l].map((d) => line(G.at(w, d - 0.04, n + 0.055), G.at(w, d + 0.04, n - 0.055), '#657c86', 0.014)).join('')}<g transform="translate(${G.at(w, l / 2, n)}) rotate(${Math.abs(rot) > 90 ? rot + 180 : rot})">${text([0, 0.042], fmt(l), Math.min(0.14, l * 0.22))}</g></g>`;
 }
+// Projeção do telhado na planta: contorno com beiral, cumeeira, espigões e sentido da queda.
+function roofSvg(i, sec, on) {
+  const [a, b, A, B] = sec.rect,
+    [x, y, X, Y] = G.bounds([i.a, i.b]),
+    col = on ? '#098779' : '#a8662c',
+    mid = [(x + X) / 2, (y + Y) / 2],
+    fall = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] }[i.high || 'top'],
+    label = sec.kind + (sec.kind === 'Laje' ? '' : ' · ' + sec.slope + '%');
+  let svg = `<g data-id="${i.id}" pointer-events="none">`;
+  svg += `<rect x="${a}" y="${b}" width="${A - a}" height="${B - b}" fill="${col}" fill-opacity="${on ? 0.16 : 0.07}" stroke="${col}" stroke-width=".02" stroke-dasharray=".14 .08"/>`;
+  if (A - a > X - x + 0.001)
+    svg += `<rect x="${x}" y="${y}" width="${X - x}" height="${Y - y}" fill="none" stroke="${col}" stroke-width=".01" stroke-opacity=".55"/>`;
+  for (const [p, q] of sec.ridgeLines) svg += line(p, q, col, 0.045);
+  for (const [p, q] of sec.hipLines) svg += line(p, q, col, 0.025, 'stroke-dasharray=".1 .06"');
+  if (sec.kind === 'Uma água') {
+    const t = [mid[0] + fall[0] * 0.55, mid[1] + fall[1] * 0.55],
+      n = [-fall[1], fall[0]];
+    svg += line([mid[0] - fall[0] * 0.55, mid[1] - fall[1] * 0.55], t, col, 0.035);
+    svg += `<path d="M${t} l${-fall[0] * 0.16 + n[0] * 0.1} ${-fall[1] * 0.16 + n[1] * 0.1} l${-n[0] * 0.2} ${-n[1] * 0.2}z" fill="${col}"/>`;
+  }
+  svg += text([mid[0], b - 0.1], label + ' · ' + fmt(sec.net) + ' m²', 0.17, col);
+  svg += `<rect x="${a}" y="${b}" width="${A - a}" height="${B - b}" fill="none" stroke="transparent" stroke-width=".2" pointer-events="stroke"/></g>`;
+  return svg;
+}
 export function render(p, m, sel = [], opt = {}) {
   const active = (id) => sel.includes(id),
     accent = '#098779',
@@ -28,7 +52,12 @@ export function render(p, m, sel = [], opt = {}) {
       svg += `<g data-id="${id}"><path d="${path(r.poly)}" fill="${active(id) ? '#9ee0d8' : '#e4efef'}" fill-opacity="${ref?.hidden === false ? 0.32 : 0.84}" fill-rule="evenodd"/><g transform="translate(${r.a})">${text([0, -0.045], r.label?.name || 'Ambiente ' + (i + 1), 0.17)}${text([0, 0.18], fmt(r.area) + ' m²', 0.14, '#54747c')}</g></g>`;
     });
   const auto = m.pieces.filter((e) => e.item?.kind === 'Pilar' && !p.items.includes(e.item)).map((e) => e.item);
+  const sections = new Map((m.roof?.sections || []).map((x) => [x.id, x]));
   for (const i of [...p.items, ...auto]) {
+    if (i.kind === 'Telhado') {
+      if (!s && !opt.hideRoof && sections.has(i.id)) svg += roofSvg(i, sections.get(i.id), active(i.id));
+      continue;
+    }
     if (s && !s.get(i.id)) continue;
     const [x, y, X, Y] = G.bounds([i.a, i.b]);
     svg += `<g data-id="${i.id}" stroke="${active(i.id) ? accent : '#617780'}" opacity="${s?.get(i.id) < 0 ? 0.22 : 1}" stroke-width=".025" fill="${i.kind === 'Pilar' ? '#788b90' : '#ede5d8'}">`;

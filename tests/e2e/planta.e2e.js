@@ -182,6 +182,49 @@ const { chromium } = require('playwright'),
     await click('close');
     await page.waitForSelector('[data-maquete] canvas');
     await page.waitForFunction(() => document.querySelector('.hg-foot')?.textContent.includes('Execução registrada'));
+    // Telhado por partes: cobrir a construção, escolher o tipo, cadastrar a telha e conferir as quantidades.
+    await page.click('[data-planta]');
+    await page.waitForSelector('.pl-editor');
+    await click('Telhado');
+    await click('cover');
+    assert.ok(await page.locator('.pl-map g[data-id] text').filter({ hasText: /Duas águas/ }).count(), 'projeção do telhado na planta');
+    await page.locator('select[data-key=roofKind]').selectOption('Quatro águas');
+    await fill('slope', 35);
+    await fill('eaves', 0.6);
+    const answers = ['Cerâmica teste', '0,33', '0,19'],
+      answer = (d) => d.accept(answers.shift());
+    page.on('dialog', answer);
+    await click('newTile');
+    page.off('dialog', answer);
+    await page.locator('details:has-text("Cerâmica teste") summary').click();
+    await fill('loss', 8);
+    await fill('cost', 4.5);
+    await fill('min', 30);
+    await fill('rafter', 0.5);
+    await page.locator('select[data-key=tile]').first().selectOption({ label: 'Cerâmica teste' });
+    const fields = await page.locator('.pl-fields').innerText();
+    for (const k of ['Cumeeira (m)', 'Espigões (m)', 'Telhas (un.)', 'Ripas (m)', 'Caibros (m)']) assert.match(fields, new RegExp(k.replace(/[()]/g, '\\$&')));
+    await click('Dividida');
+    await page.waitForSelector('.pl-view canvas');
+    await click('iso');
+    await page.waitForTimeout(600);
+    await click('save');
+    await page.waitForFunction(() => document.querySelector('[data-save]').textContent.includes('Salvo'));
+    state = await read();
+    const roof = state.p.items.find((i) => i.kind === 'Telhado');
+    assert.equal(roof.roofKind, 'Quatro águas');
+    assert.equal(state.p.tiles[0].useL, 0.33);
+    const model = G.model(state.p);
+    assert.ok(model.totals['Telhas (un.)'] > 0 && model.totals['Espigões (m)'] > 0);
+    const popup = page.waitForEvent('popup');
+    await page.selectOption('[data-export]', 'Materiais PDF');
+    const sheet = await popup;
+    await sheet.waitForSelector('footer');
+    const text = await sheet.locator('body').innerText();
+    assert.match(text, /Telha · Cerâmica teste/);
+    assert.match(text, /Custo de telhas/);
+    await sheet.close();
+    await click('close');
     if (process.env.SHOTS) {
       const { polygon, wall } = require('../planta-fixture');
       const cases = [

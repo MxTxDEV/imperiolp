@@ -210,3 +210,147 @@ test('holograma legado, pesos parciais e preservação das fases não iniciadas'
   assert.equal(panels.filter((e) => real.result.get(e.id)).length, Math.round(0.3 * panels.length));
   for (const e of m.pieces.filter((e) => e.phase !== 'placas')) assert.equal(real.result.get(e.id), 0);
 });
+// ---- Telhado desenhado por partes ----
+const roofItem = (extra = {}) => ({
+  id: G.id(),
+  kind: 'Telhado',
+  a: [0, 0],
+  b: [4, 3],
+  h: 3,
+  roofKind: 'Duas águas',
+  slope: 30,
+  eaves: 0.5,
+  ...extra,
+});
+const withRoof = (...items) => {
+  const p = rect();
+  delete p.settings.roof;
+  p.items = items;
+  return p;
+};
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, (msg || '') + ' ' + a + ' ≠ ' + b);
+test('telhado: área, cumeeira, espigões e calhas de cada tipo', () => {
+  const f = Math.hypot(1, 0.3);
+  const casos = {
+    Laje: { faces: 1, area: 20, ridge: 0, hips: 0, eave: 0 },
+    'Uma água': { faces: 1, area: 20 * f, ridge: 0, hips: 0, eave: 5 },
+    'Duas águas': { faces: 2, area: 20 * f, ridge: 5, hips: 0, eave: 10 },
+    'Quatro águas': { faces: 4, area: 20 * f, ridge: 1, hips: 4 * 2 * Math.hypot(Math.SQRT2, 0.3), eave: 18 },
+  };
+  for (const [roofKind, c] of Object.entries(casos)) {
+    const m = G.model(withRoof(roofItem({ roofKind })));
+    assert.equal(m.pieces.filter((e) => e.path).length, c.faces, roofKind);
+    near(m.totals['Cobertura (m²)'], c.area, roofKind);
+    near(m.totals['Cobertura em planta (m²)'], 20, roofKind);
+    near(m.totals['Cumeeira (m)'], c.ridge, roofKind);
+    near(m.totals['Espigões (m)'], c.hips, roofKind);
+    near(m.totals['Calhas e beirais baixos (m)'], c.eave, roofKind);
+    assert.ok(!m.warnings.some((w) => w.startsWith('Cobertura pendente')));
+  }
+});
+test('telhado: alturas seguem a inclinação, o lado alto e a direção da cumeeira', () => {
+  const alt = (item) => G.model(withRoof(item)).roof.sections[0].z;
+  // Duas águas: cumeeira ao longo do lado maior (5 m); metade de 4 m a 30% sobe 0,6 m.
+  near(alt(roofItem())(2, 1.5), 3.6);
+  near(alt(roofItem())(2, -0.5), 3);
+  near(alt(roofItem({ ridge: 'y' }))(2, 0), 3 + 0.3 * 2.5);
+  // Uma água: o lado alto indicado fica 30% acima do baixo, 4 m adiante.
+  for (const [high, lo, hi] of [
+    ['top', [2, 3.5], [2, -0.5]],
+    ['bottom', [2, -0.5], [2, 3.5]],
+    ['left', [4.5, 1], [-0.5, 1]],
+    ['right', [-0.5, 1], [4.5, 1]],
+  ]) {
+    const z = alt(roofItem({ roofKind: 'Uma água', high }));
+    near(z(...lo), 3, high);
+    near(z(...hi), 3 + 0.3 * (high === 'top' || high === 'bottom' ? 4 : 5), high);
+  }
+  // Quatro águas: a cumeeira fica a metade do lado menor (2 m) acima da base.
+  near(alt(roofItem({ roofKind: 'Quatro águas' }))(2, 1.5), 3 + 0.3 * 2);
+  near(alt(roofItem({ roofKind: 'Quatro águas' }))(2.5, 2), 3 + 0.3 * 1.5);
+  const m = G.model(withRoof(roofItem({ roofKind: 'Quatro águas' })));
+  near(m.roof.sections[0].top, 3.6);
+  assert.ok(m.pieces.filter((e) => e.path).every((e) => e.base === 3 && e.path.at(-1).join() === e.path[0].join()));
+});
+test('telhado: onde dois telhados se encontram vale a água mais alta', () => {
+  const a = roofItem({ a: [0, 0], b: [6, 4], eaves: 0 }),
+    b = roofItem({ a: [0, 0], b: [4, 6], eaves: 0 }),
+    f = Math.hypot(1, 0.3);
+  const m = G.model(withRoof(a, b));
+  // A interseção (16 m²) conta uma só vez, venha de onde vier a água vencedora.
+  near(m.totals['Cobertura (m²)'], (24 + 24 - 16) * f);
+  assert.ok(m.warnings.some((w) => w.includes('sobrepostos')));
+  assert.equal(m.pieces.filter((e) => e.path).length, 4);
+  // Telhados encostados, sem sobreposição, somam exatamente.
+  const ladoALado = G.model(withRoof(roofItem({ eaves: 0 }), roofItem({ a: [4, 0], b: [7, 3], eaves: 0 })));
+  near(ladoALado.totals['Cobertura (m²)'], (12 + 9) * f);
+  assert.ok(!ladoALado.warnings.some((w) => w.includes('sobrepostos')));
+});
+test('telhado: telhas, ripas, caibros, perdas e alertas vêm só do que foi informado', () => {
+  const tile = { id: 'tl', name: 'Cerâmica teste', useL: 0.35, useW: 0.2, loss: 5, min: 35, rafter: 0.5 };
+  const p = withRoof(roofItem({ tile: 'tl' }));
+  p.tiles = [tile];
+  const m = G.model(p),
+    area = 20 * Math.hypot(1, 0.3);
+  assert.equal(m.roof.tiles[0].count, Math.ceil((area / 0.07) * 1.05));
+  assert.equal(m.totals['Telhas (un.)'], m.roof.tiles[0].count);
+  near(m.totals['Ripas (m)'], area / 0.35);
+  near(m.totals['Caibros (m)'], area / 0.5);
+  assert.ok(m.warnings.some((w) => w.includes('abaixo do mínimo da telha Cerâmica teste')));
+  // Sem telha: nenhuma quantidade de telhas é inventada.
+  const sem = G.model(withRoof(roofItem()));
+  assert.equal(sem.totals['Telhas (un.)'], undefined);
+  assert.ok(sem.warnings.some((w) => w.includes('sem telha escolhida')));
+  // Sem espaçamento de caibros, o total de caibros não aparece.
+  delete tile.rafter;
+  assert.equal(G.model(p).totals['Caibros (m)'], undefined);
+});
+test('telhado: validação recusa dados inválidos e a cobertura automática segue como antes', () => {
+  for (const ruim of [
+    { roofKind: 'Cúpula' },
+    { slope: 501 },
+    { slope: -1 },
+    { eaves: 21 },
+    { ridge: 'z' },
+    { high: 'norte' },
+    { tile: 'inexistente' },
+    { h: 0 },
+  ])
+    assert.throws(() => G.model(withRoof(roofItem(ruim))), /Telhado inválido|Dimensões inválidas/, JSON.stringify(ruim));
+  const p = withRoof(roofItem({ tile: 't' }));
+  p.tiles = [{ id: 't', name: 'x', useL: 0 , useW: 1 }];
+  assert.throws(() => G.model(p), /telha/i);
+  // Sem telhados desenhados a cobertura automática permanece e ganha nenhuma chave nova.
+  const auto = rect();
+  const m = G.model(auto);
+  assert.equal(m.roof, null);
+  assert.equal(m.totals['Cumeeira (m)'], undefined);
+  assert.ok(m.totals['Cobertura (m²)'] > 0);
+  // Telhados desenhados substituem a automática, com aviso.
+  auto.items.push(roofItem());
+  assert.ok(G.model(auto).warnings.some((w) => w.includes('automática ignorada')));
+});
+test('telhado: revisão pela API guarda telhado e telhas, e o histórico de execução acompanha as águas', async (t) => {
+  const api = await subir();
+  t.after(api.fechar);
+  const { admin, ok } = api,
+    { obra } = await massa(api),
+    url = '/api/plantas/' + obra,
+    p = withRoof(roofItem({ tile: 'tl' }));
+  p.tiles = [{ id: 'tl', name: 'Telha', useL: 0.4, useW: 0.3, loss: 10, cost: 3.5 }];
+  p.settings.manual = true;
+  await ok(admin.put(url, { p, rev: 0, seq: 0 }));
+  const lido = await ok(admin.get(url));
+  assert.deepEqual(lido.p.tiles, p.tiles);
+  assert.equal(lido.p.items[0].roofKind, 'Duas águas');
+  const faces = G.model(lido.p).pieces.filter((e) => e.phase === 'telhado');
+  assert.equal(faces.length, 2);
+  await ok(admin.post(url + '/execucoes', { rev: 1, seq: 0, ids: [faces[0].id], feito: true }));
+  const ruim = structuredClone(p);
+  ruim.items[0].tile = 'fantasma';
+  assert.equal((await admin.put(url, { p: ruim, rev: 1, seq: 1 })).status, 400);
+  // Mudar a inclinação altera a água executada e exige confirmação.
+  const alterada = structuredClone(p);
+  alterada.items[0].slope = 45;
+  assert.equal((await admin.put(url, { p: alterada, rev: 1, seq: 1 })).status, 409);
+});

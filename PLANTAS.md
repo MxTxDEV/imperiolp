@@ -21,6 +21,21 @@ Ao posicionar uma porta ou janela com o mouse, confira as folgas laterais e a la
 7. Ctrl/Cmd + Z desfaz, Ctrl/Cmd + Shift + Z refaz, Ctrl/Cmd + C e V copiam e colam. Ctrl/Cmd + S salva. O histórico de revisões fica em **Versões**.
 8. Para duplicar, salve uma cópia em **Modelos** e aplique-a na outra obra. A imagem de referência e os registros de execução ficam na origem.
 
+## Telhado
+
+Há duas formas de cobrir a planta.
+
+- **Telhado desenhado** (recomendado): aba **Telhado** ou ferramenta **Telhado**. Clique em **Cobrir a construção** para um retângulo sobre todo o perímetro, ou marque dois cantos para cobrir só uma parte. Para casas em L ou U, desenhe um retângulo por ala. Cada retângulo tem tipo (**Laje**, **Uma água**, **Duas águas**, **Quatro águas**), inclinação em %, beiral, altura da base (onde o beiral encosta na parede), lado mais alto (uma água), direção da cumeeira (duas águas), telha e cor.
+- **Cobertura automática** (aba Projeto): cobre o perímetro retangular inteiro com um tipo só, sem telhas. Se houver telhados desenhados, ela é ignorada.
+
+No 2D o telhado aparece como projeção tracejada, com cumeeira, espigões e o sentido da queda. No 3D vale a água mais alta onde dois telhados se encontram. Clique numa água no 3D para selecionar o telhado.
+
+**Telhas.** Cadastre cada telha na aba Telhado com o comprimento e a largura úteis (o que fica exposto depois do encaixe, conforme a ficha do fabricante), a perda, o custo unitário (ou o material do estoque) e, se quiser, a inclinação mínima e o espaçamento dos caibros. O sistema não traz valores prontos: sem telha escolhida, as quantidades de telhas não são calculadas e há um aviso.
+
+**O que sai nas medições e no PDF de materiais:** área real do telhado (projeção com beiral × √(1 + inclinação²)), projeção, cumeeira, espigões, calhas e beirais baixos, telhas (área ÷ comprimento útil × largura útil, mais a perda, arredondado para cima), ripas (área ÷ comprimento útil da telha), caibros (área ÷ espaçamento informado) e o custo das telhas.
+
+**Limites.** Onde dois retângulos se sobrepõem, a área do encontro é estimada em grade e a cumeeira, os espigões e as calhas somam cada telhado inteiro, sem descontar encontros. Rincões, rufos, terças, tesouras e a conferência da inclinação mínima exigem projeto técnico. Os telhados valem como estimativa preliminar.
+
 ## Andamento
 
 O modo automático lê as fases ponderadas de HOLO.estado. A apresentação é uma simulação dos percentuais. Sem placa definida, a visualização usa trechos de parede. O modo manual permite selecionar elementos no projeto final ou comparativo e registrar execução ou estorno. As medições físicas usam a fração de elementos executados de cada fase e os pesos do painel. A linha do tempo representa quatro fases sequenciais de igual duração e não grava medições.
@@ -32,7 +47,7 @@ As revisões mantêm a geometria e as configurações. Quando a geometria execut
 - Medidas no eixo das paredes. A área útil corresponde às regiões fechadas delimitadas pelas faces internas. A estimativa construída soma área útil e união das paredes, sem varandas independentes. A fundação é ilustrativa.
 - Modulação retangular por fiada. A opção entre pilares usa projeções dos pilares automáticos. Cada célula que mantém material após os recortes conta uma placa. As regras em texto precisam de conferência técnica. Sem otimização de sobras, dimensionamento estrutural ou geração de pedidos.
 - O custo de placas usa o custo unitário informado ou o custo médio do material vinculado. Confira se a unidade do estoque representa uma placa. Mão de obra por m² líquido. Os valores são parciais e não alteram o orçamento, estoque ou financeiro.
-- Para perímetros irregulares, use laje, uma ou duas águas sem beiral. Quatro águas e beiral exigem contorno retangular. Confira a cobertura antes de apresentar. Varandas e escadas são volumes simplificados.
+- A cobertura automática exige contorno retangular para quatro águas e beiral. Em perímetros irregulares use a aba Telhado, com um retângulo por ala. Confira a cobertura antes de apresentar. Varandas e escadas são volumes simplificados.
 - Limites de 500 trechos e 12 mil elementos de modulação por projeto. As exportações PDF usam a opção de salvar em PDF na impressão do navegador. A folha é ajustada à página, sem escala fixa.
 
 ## Ambiente
