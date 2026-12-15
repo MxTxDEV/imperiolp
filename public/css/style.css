@@ -159,8 +159,8 @@ td .acts{justify-content:flex-end;flex-wrap:nowrap}
 .passo{display:flex;gap:16px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:14px;padding:16px 18px}
 .passo.done{border-left-color:var(--green)}.passo.doing{border-left-color:var(--blue)}.passo.late{border-left-color:var(--red)}
 .passo.done .pt{text-decoration:line-through;opacity:.7}
-.chk{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--mut);background:transparent;cursor:pointer;color:#04251c;font-weight:900;font-size:1rem;margin-top:2px;transition:.15s}
-.chk:hover{border-color:var(--green)}
+.passo .chk{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--mut);background:transparent;cursor:pointer;color:#04251c;font-weight:900;font-size:1rem;margin-top:2px;transition:.15s}
+.passo .chk:hover{border-color:var(--green)}
 .passo.done .chk{background:var(--green);border-color:var(--green)}
 .pb{flex:1;min-width:0}.pt{font-weight:600;font-size:1.02rem}
 .ord{color:var(--gold2);font-weight:700;text-transform:uppercase;letter-spacing:.07em;font-size:.68rem}

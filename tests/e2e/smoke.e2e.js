@@ -31,7 +31,19 @@ const db = require('../../server/db');
     assert.ok(/\?id=/.test(await p.evaluate(() => location.hash)) && await p.locator('.an-head').count() && await p.locator('[data-act=tab][data-k=and]').count() >= 5, 'clicar na obra abre o andamento dela');
     await p.click('[data-act=tab][data-v="Equipe e tarefas"]'); await p.waitForTimeout(300); assert.match(await p.locator('#view').innerText(), /Equipe alocada/);
     await p.click('[data-act=obVoltar]'); await p.waitForTimeout(500); assert.ok(await p.locator('.ob-t').count(), 'voltar mostra a tabela de obras');
-    await ir('obras'); await p.click('[data-act=new][data-k=obras]'); await p.fill('input[name=nome]', 'Obra E2E'); await p.fill('input[name=inicio]', '2026-12-01'); await p.fill('input[name=previsao]', '2026-01-01'); await p.click('#frmOk'); await p.waitForTimeout(500);
+    await ir('obras'); await p.click('[data-act=new][data-k=obras]'); assert.ok(await p.locator('#frm input[name=nome]').evaluate(el => el === document.activeElement));
+    for (const [width,height] of [[1088,795],[360,740]]) {
+      await p.setViewportSize({width,height});
+      const checks = p.locator('#frm label.chk');
+      assert.equal(await checks.count(),3);
+      if(width===1088) assert.ok(await p.locator("#modal .mb").evaluate(el=>el.scrollHeight<=el.clientHeight), "todas as opções visíveis no desktop");
+      await p.check("#abrirPlanta"); await p.uncheck("#abrirPlanta");
+      assert.ok(await checks.evaluateAll(labels => labels.every(el => el.clientWidth > 180 && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)));
+      assert.ok(await p.locator('.mbox').evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
+      if(process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/cadastro-'+width+'.png'});
+    }
+    await p.setViewportSize({width:1440,height:900});
+    await p.fill('input[name=nome]', 'Obra E2E'); await p.fill('input[name=inicio]', '2026-12-01'); await p.fill('input[name=previsao]', '2026-01-01'); await p.click('#frmOk'); await p.waitForTimeout(500);
     assert.ok((await p.locator('[data-err=previsao]').innerText()).length > 5, 'erro inline de data'); await p.keyboard.press('Escape');
     await ir('estoque'); await p.click('[data-act=mov][data-v=Entrada] >> nth=0'); await p.fill('input[name=qtd]', '5'); await p.fill('input[name=precoUnit]', ''); await p.click('#frmOk'); await p.waitForTimeout(400);
     assert.ok((await p.locator('[data-err=precoUnit]').innerText()).length > 5, 'entrada exige preço'); await p.keyboard.press('Escape');

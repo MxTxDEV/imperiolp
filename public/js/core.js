@@ -92,7 +92,7 @@ const MASCARAS = {
 };
 const mostra = (t, v) => (MASCARAS[t] && v ? MASCARAS[t](String(v)) : v);
 function campoHTML(k, d, v, opts) {
-  const cls = d.full ? 'full' : '', req = d.obrig ? ' required' : '', lab = `${esc(d.label || k)}${d.obrig ? ' <b class="rq" title="obrigatório">*</b>' : ''}`, err = `<span class="err" data-err="${k}"></span>`;
+  const cls = d.full ? 'full' : '', req = d.obrig ? ' required' : '', lab = `<span>${esc(d.label || k)}${d.obrig ? ' <b class="rq" title="obrigatório">*</b>' : ''}</span>`, err = `<span class="err" data-err="${k}"></span>`;
   if (d.t === 'enum') return `<label class="${cls}">${lab}<select name="${k}"${req}>${d.opcoes.map(o => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${err}</label>`;
   if (d.t === 'ref') { const ops = opts && opts[k] ? opts[k] : APP.refOpts(d.ref); return `<label class="${cls}">${lab}<select name="${k}"${req}>${d.obrig ? '' : '<option value="">— nenhum —</option>'}${ops.map(o => `<option value="${esc(o.v)}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select>${err}</label>`; }
   if (d.t === 'bool') return `<label class="${cls} chk"><input type="checkbox" name="${k}" ${v ? 'checked' : ''}> <span>${esc(d.label)}</span>${err}</label>`;
@@ -125,7 +125,9 @@ async function openForm(ent, id, opts) {
   let reg = {};
   if (id) { try { reg = await API.get(`/api/${ent}/${id}`); } catch (e) { return falha(e); } } else for (const [k, d] of Object.entries(E.campos)) if (d.padrao !== undefined && !d.readonly) reg[k] = d.padrao; Object.assign(reg, !id && opts.valores);
   const campos = Object.entries(E.campos).filter(([k, d]) => !d.readonly && (id ? !d.virtual && !d.criarSo : true) && !(opts.ocultar || []).includes(k));
-  modal((id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase(), `<form class="form" id="frm" data-ent="${ent}" novalidate>${ent==='obras'&&can('obras:ver')?'<label class="full chk"><input id="abrirPlanta" type="checkbox">Planta da obra · abrir após salvar</label>':''}${campos.map(([k, d]) => campoHTML(k, d, reg[k], opts.opcoes)).join('')}</form>${id && E.arquivavel && reg.ativo === false ? '<p class="sm down" style="margin-top:12px">Este registro está arquivado.</p>' : ''}`,
+  const titulo = ent === 'obras' ? (id ? 'Editar obra' : 'Nova obra') : (id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase();
+  const planta = ent === 'obras' && can('obras:ver') ? '<label class="full chk"><input id="abrirPlanta" type="checkbox"><span>Abrir planta da obra após salvar</span></label>' : '';
+  modal(titulo, `<form class="form" id="frm" data-ent="${ent}" novalidate>${campos.map(([k, d]) => campoHTML(k, d, reg[k], opts.opcoes)).join('')}${planta}</form>${id && E.arquivavel && reg.ativo === false ? '<p class="sm down" style="margin-top:12px">Este registro está arquivado.</p>' : ''}`,
     `<button class="btn ghost" data-close>Cancelar</button><button class="btn" id="frmOk">Salvar</button>`, campos.length > 10);
   const fm = $('#frm'), ok = async () => {
     const b = $('#frmOk'); b.disabled = true; const dados = lerCampos(fm, E.campos, !id); if (id) dados.versao = reg.versao;
