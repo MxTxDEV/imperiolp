@@ -76,6 +76,58 @@ const barra = () => {
   return b.join('');
 };
 
+function seletor(tipo, nome) {
+  return `<div class="oc-busca">
+    <button type="button" class="oc-abrir" aria-expanded="false" aria-controls="ocMenu${tipo}">Selecionar ${nome}</button>
+    <div class="oc-menu" id="ocMenu${tipo}" hidden>
+      <input id="ocBusca${tipo}" placeholder="Buscar ${nome}…" autocomplete="off" aria-label="Buscar ${nome}">
+      <div id="ocRes${tipo}" class="oc-res"></div>
+    </div>
+  </div>`;
+}
+function fecharLista() {
+  const btn = $('.oc-abrir[aria-expanded="true"]');
+  if (!btn) return;
+  btn.setAttribute('aria-expanded', 'false');
+  btn.nextElementSibling.hidden = true;
+}
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.oc-abrir');
+  if (!btn) {
+    if (!e.target.closest('.oc-busca')) fecharLista();
+    return;
+  }
+  const menu = btn.nextElementSibling;
+  if (!menu.hidden) return fecharLista();
+  btn.setAttribute('aria-expanded', 'true');
+  menu.hidden = false;
+  const campo = menu.querySelector('input');
+  campo.value = '';
+  listarOpcoes(campo);
+  menu.scrollIntoView({block:'nearest'});
+  if (matchMedia('(pointer:fine)').matches) campo.focus();
+});
+document.addEventListener('focusin', e => {
+  if (!e.target.closest('.oc-busca')) fecharLista();
+});
+document.addEventListener('keydown', e => {
+  const grupo = e.target.closest('.oc-busca');
+  if (!grupo || grupo.querySelector('.oc-menu').hidden) return;
+  const btn = grupo.querySelector('.oc-abrir');
+  if (e.key === 'Escape') {
+    fecharLista();
+    btn.focus();
+  } else if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+    e.preventDefault();
+    const campos = [...grupo.querySelectorAll('input, .oc-res button')];
+    const i = campos.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+    campos[Math.max(0, Math.min(i, campos.length - 1))].focus();
+  } else if (e.key === 'Enter' && e.target.matches('input') && !e.isComposing) {
+    e.preventDefault();
+    grupo.querySelector('.oc-res button')?.click();
+  }
+});
+
 /* ---- passo 1: materiais ---- */
 function passo1() {
   const ro = bloqueado(), o = OPC;
@@ -83,12 +135,12 @@ function passo1() {
   return `<div class="card oc-card"><h3>1. Escolha os materiais</h3>
     <div class="form"><label class="full">Título do orçamento<input data-oc="titulo" maxlength="120" value="${esc(ED.titulo)}" placeholder="Ex.: Material da fundação — Torre A" ${ro ? 'disabled' : ''}></label>
     <label>Obra (opcional)<select data-oc="obraId" ${ro ? 'disabled' : ''}>${obras}</select></label><label>Propostas válidas até (opcional)<input type="date" data-oc="validade" value="${esc(ED.validade)}" ${ro ? 'disabled' : ''}></label></div>
-    ${ro ? '' : `<div class="oc-busca"><input id="ocBuscaMat" placeholder="Buscar material no cadastro para adicionar…" autocomplete="off" aria-label="Buscar material"><div id="ocResMat" class="oc-res" hidden></div></div>`}
+    ${ro ? '' : seletor('Mat', 'material')}
     <div id="ocItens">${tabelaItens()}</div>
     <div class="form" style="margin-top:14px"><label class="full">Observações do orçamento (aparecem no PDF)<textarea data-oc="obs" rows="2" maxlength="1000" ${ro ? 'disabled' : ''}>${esc(ED.obs)}</textarea></label></div></div>`;
 }
 function tabelaItens() {
-  if (!ED.itens.length) return '<div class="oc-vazio">Nenhum material ainda. Busque acima e clique para adicionar.</div>';
+  if (!ED.itens.length) return '<div class="oc-vazio">Nenhum material ainda. Abra a lista acima para adicionar.</div>';
   const ro = bloqueado(), ref = Object.fromEntries(OPC.materiais.map(m => [m.id, m]));
   return `<div class="tw"><table class="oc-tab"><thead><tr><th>Material</th><th class="r">Quantidade</th><th>Un.</th><th class="r">Custo médio (ref.)</th><th class="r">Em estoque</th><th></th></tr></thead><tbody>${ED.itens.map((i, n) => { const m = ref[i.matId]; return `<tr><td><b>${esc(i.nome)}</b></td><td class="r"><input class="oc-n" data-oi="${n}" data-ek="itens.${n}.qtd" inputmode="decimal" value="${esc(i.qtd)}" ${ro ? 'disabled' : ''} aria-label="Quantidade de ${esc(i.nome)}"></td><td>${esc(i.un)}</td><td class="r sm mut">${m && m.custoMedio ? brl(m.custoMedio) : '—'}</td><td class="r sm mut">${m ? qtdFmt(m.estoque) : '—'}</td><td class="r">${ro ? '' : `<button class="btn ghost sm" data-act="orcRemItem" data-id="${n}" aria-label="Remover ${esc(i.nome)}">✕</button>`}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
@@ -98,11 +150,11 @@ function passo2() {
   const ro = bloqueado();
   return `<div class="card oc-card"><h3>2. Escolha os fornecedores</h3>
     <p class="sm mut">Até ${OPC.maxFornecedores} fornecedores. O <b>frete</b> é o valor total que cada um cobra para entregar este orçamento inteiro (0 = frete grátis; vazio = ainda não informado).</p>
-    ${ro ? '' : `<div class="oc-busca"><input id="ocBuscaForn" placeholder="Buscar fornecedor no cadastro para adicionar…" autocomplete="off" aria-label="Buscar fornecedor"><div id="ocResForn" class="oc-res" hidden></div></div>`}
+    ${ro ? '' : seletor('Forn', 'fornecedor')}
     <div id="ocForns">${listaForns()}</div></div>`;
 }
 function listaForns() {
-  if (!ED.forns.length) return '<div class="oc-vazio">Nenhum fornecedor ainda. Busque acima e clique para adicionar.</div>';
+  if (!ED.forns.length) return '<div class="oc-vazio">Nenhum fornecedor ainda. Abra a lista acima para adicionar.</div>';
   const ro = bloqueado();
   return `<div class="oc-forns">${ED.forns.map((f, n) => `<div class="oc-forn"><div class="oc-forn-h"><b>${esc(f.nome)}</b>${ro ? '' : `<button class="btn ghost sm" data-act="orcRemForn" data-id="${n}" aria-label="Remover ${esc(f.nome)}">✕</button>`}</div>
     <div class="form"><label>Frete (R$)<input data-of="${n}" data-f="frete" data-ek="fornecedores.${n}.frete" inputmode="decimal" placeholder="0,00 = grátis" value="${esc(f.frete)}" ${ro ? 'disabled' : ''}></label>
@@ -144,8 +196,8 @@ Object.assign(ACT, {
   orcPasso: id => { ED.passo = +id; render(); window.scrollTo(0, 0); },
   orcRemItem: n => { ED.itens.splice(+n, 1); ED.sujo = true; $('#ocItens').innerHTML = tabelaItens(); },
   orcRemForn: n => { ED.forns.splice(+n, 1); ED.sujo = true; $('#ocForns').innerHTML = listaForns(); },
-  orcAddMat: id => { if (!exigeEditar()) return; const m = OPC.materiais.find(x => x.id === id); if (!m || ED.itens.some(i => i.matId === id)) return; if (ED.itens.length >= OPC.maxItens) return toast(`No máximo ${OPC.maxItens} materiais por orçamento.`, 'erro'); ED.itens.push({ matId: m.id, nome: m.nome, un: m.unidade, qtd: '' }); ED.sujo = true; $('#ocItens').innerHTML = tabelaItens(); const b = $('#ocBuscaMat'); b.value = ''; $('#ocResMat').hidden = true; const novo = document.querySelector(`[data-oi="${ED.itens.length - 1}"]`); if (novo) novo.focus(); },
-  orcAddForn: id => { if (!exigeEditar()) return; const x = OPC.fornecedores.find(y => y.id === id); if (!x || ED.forns.some(f => f.fornId === id)) return; if (ED.forns.length >= OPC.maxFornecedores) return toast(`No máximo ${OPC.maxFornecedores} fornecedores por orçamento.`, 'erro'); ED.forns.push({ fornId: x.id, nome: x.nome, frete: '', prazoDias: x.prazo ? String(x.prazo) : '', condicao: '', obs: '', precos: {} }); ED.sujo = true; $('#ocForns').innerHTML = listaForns(); $('#ocBuscaForn').value = ''; $('#ocResForn').hidden = true; const novo = document.querySelector(`[data-of="${ED.forns.length - 1}"][data-f=frete]`); if (novo) novo.focus(); },
+  orcAddMat: id => { if (!exigeEditar()) return; const m = OPC.materiais.find(x => x.id === id); if (!m || ED.itens.some(i => i.matId === id)) return; if (ED.itens.length >= OPC.maxItens) return toast(`No máximo ${OPC.maxItens} materiais por orçamento.`, 'erro'); ED.itens.push({ matId: m.id, nome: m.nome, un: m.unidade, qtd: '' }); ED.sujo = true; $('#ocItens').innerHTML = tabelaItens(); const b = $('#ocBuscaMat'); b.value = ''; fecharLista(); const novo = document.querySelector(`[data-oi="${ED.itens.length - 1}"]`); if (novo) novo.focus(); },
+  orcAddForn: id => { if (!exigeEditar()) return; const x = OPC.fornecedores.find(y => y.id === id); if (!x || ED.forns.some(f => f.fornId === id)) return; if (ED.forns.length >= OPC.maxFornecedores) return toast(`No máximo ${OPC.maxFornecedores} fornecedores por orçamento.`, 'erro'); ED.forns.push({ fornId: x.id, nome: x.nome, frete: '', prazoDias: x.prazo ? String(x.prazo) : '', condicao: '', obs: '', precos: {} }); ED.sujo = true; $('#ocForns').innerHTML = listaForns(); $('#ocBuscaForn').value = ''; fecharLista(); const novo = document.querySelector(`[data-of="${ED.forns.length - 1}"][data-f=frete]`); if (novo) novo.focus(); },
   orcSalvar: () => salvar(false), orcSalvarPdf: () => salvar(true),
   orcFechar: () => confirmBox('Fechar este orçamento? Ele fica só para leitura (e continua gerando o PDF). Dá para reabrir depois.', async () => { if (!await salvar(false, true)) return; try { await API.post(`/api/orcamentos/${ED.id}/fechar`); ED = doServidor(await API.get('/api/orcamentos/' + ED.id)); render(); toast('Orçamento fechado.'); } catch (e) { falha(e); } }, 'Fechar orçamento', false),
   orcReabrir: async () => { try { await API.post(`/api/orcamentos/${ED.id}/reabrir`); ED = doServidor(await API.get('/api/orcamentos/' + ED.id)); render(); toast('Orçamento reaberto.'); } catch (e) { falha(e); } },
@@ -183,11 +235,16 @@ document.addEventListener('input', e => {
   if (el.dataset.oi != null) { ED.itens[+el.dataset.oi].qtd = el.value; ED.sujo = true; el.classList.remove('oc-erro'); return; }
   if (el.dataset.of != null) { ED.forns[+el.dataset.of][el.dataset.f] = el.value; ED.sujo = true; el.classList.remove('oc-erro'); return; }
   if (el.dataset.op) { const [n, r] = el.dataset.op.split(':').map(Number); ED.forns[n].precos[ED.itens[r].matId] = el.value; ED.sujo = true; el.classList.remove('oc-erro'); $('#ocComp').innerHTML = comparacao(); destacar(); return; }
-  if (el.id === 'ocBuscaMat' || el.id === 'ocBuscaForn') {
-    const mat = el.id === 'ocBuscaMat', box = $(mat ? '#ocResMat' : '#ocResForn'), t = el.value.trim().toLowerCase(); if (!t) { box.hidden = true; return; }
-    const usados = new Set(mat ? ED.itens.map(i => i.matId) : ED.forns.map(f => f.fornId)), lista = (mat ? OPC.materiais : OPC.fornecedores).filter(x => !usados.has(x.id) && x.nome.toLowerCase().includes(t)).slice(0, 8);
-    box.hidden = false; box.innerHTML = lista.length ? lista.map(x => `<button type="button" data-act="${mat ? 'orcAddMat' : 'orcAddForn'}" data-id="${esc(x.id)}"><b>${esc(x.nome)}</b>${mat ? `<span class="sm mut">${esc(x.unidade)}${x.custoMedio ? ' · custo médio ' + brl(x.custoMedio) : ''}</span>` : (x.prazo ? `<span class="sm mut">prazo ${x.prazo} dia(s)</span>` : '')}</button>`).join('') : '<div class="sm mut" style="padding:8px 10px">Nada encontrado no cadastro.</div>';
-  }
+  if (el.id === 'ocBuscaMat' || el.id === 'ocBuscaForn') listarOpcoes(el);
 });
+const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function listarOpcoes(el) {
+    const mat = el.id === 'ocBuscaMat', box = el.nextElementSibling, t = normalizar(el.value.trim());
+    const usados = new Set(mat ? ED.itens.map(i => i.matId) : ED.forns.map(f => f.fornId));
+    const cadastro = mat ? OPC.materiais : OPC.fornecedores;
+    const lista = cadastro.filter(x => !usados.has(x.id) && normalizar(x.nome).includes(t));
+    box.scrollTop = 0;
+    box.innerHTML = lista.length ? lista.map(x => `<button type="button" data-act="${mat ? 'orcAddMat' : 'orcAddForn'}" data-id="${esc(x.id)}"><b>${esc(x.nome)}</b>${mat ? `<span class="sm mut">${esc(x.unidade)}${x.custoMedio ? ' · custo médio ' + brl(x.custoMedio) : ''}</span>` : (x.prazo ? `<span class="sm mut">prazo ${x.prazo} dia(s)</span>` : '')}</button>`).join('') : '<div class="sm mut" style="padding:8px 10px">Nada encontrado no cadastro.</div>';
+}
 document.addEventListener('change', e => { if (ED && e.target.dataset && e.target.dataset.oc) { ED[e.target.dataset.oc] = e.target.value; ED.sujo = true; } });
 })();

@@ -11,7 +11,7 @@ const db = require('../../server/db');
   await db.open(); const auth = require('../../server/auth'); await auth.criarUsuario({ user: null }, { nome: 'Admin E2E', email: 'e2e@teste.com', senha: 'SenhaE2E12345', roleId: 'role_admin' });
   const u = await db.q.one('SELECT id FROM users'); await require('../../server/seed').carregarExemplo({ user: { id: u.id, nome: 'Admin E2E', permissoes: ['*'] } }); await db.close();
   const { iniciar } = require('../../server/index'); const srv = await iniciar({ port: 0, semBackupAutomatico: true }), URL = 'http://127.0.0.1:' + srv.port + '/';
-  const b = await chromium.launch(), erros = [];
+  const b = await chromium.launch({executablePath:process.env.CHROMIUM}), erros = [];
   try {
     const p = await (await b.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })).newPage(); p.on('pageerror', e => erros.push(e.message));
     await p.goto(URL); await p.waitForSelector('#fl');
@@ -70,6 +70,24 @@ const db = require('../../server/db');
     assert.ok(await p.evaluate(() => ['btnBell', 'btnTheme'].every(id => { const s = document.querySelector('#' + id + ' .emj svg'); return s && getComputedStyle(s).display !== 'none'; })), 'sem ícones: botões do topo continuam com ícone');
     await p.reload(); await p.waitForSelector('.mod-tile');
     assert.deepEqual(await p.evaluate(() => [document.documentElement.dataset.icones, document.documentElement.dataset.cantos, document.documentElement.dataset.peso]), ['nenhum', 'quadrado', 'fina'], 'aparência persiste');
+    await ir('orcamentos');
+    await p.click('[data-act=orcNovo]');
+    for (const tipo of ['Mat', 'Forn']) {
+      if (tipo === 'Forn') await p.click('.oc-passo[data-id="2"]');
+      await p.click('.oc-abrir');
+      const opcoes = p.locator('#ocRes' + tipo + ' button');
+      await opcoes.first().waitFor({timeout:4000});
+      const id = await opcoes.first().getAttribute('data-id');
+      await p.fill('#ocBusca' + tipo, 'xyz_inexistente');
+      assert.equal(await opcoes.count(), 0);
+      await p.fill('#ocBusca' + tipo, '');
+      await opcoes.first().click();
+      assert.ok(await p.locator('.oc-menu').isHidden());
+      await p.click('.oc-abrir');
+      assert.equal(await opcoes.evaluateAll(bs => bs.map(b => b.dataset.id)).then(ids => ids.includes(id)), false);
+      await p.keyboard.press('Escape');
+      assert.ok(await p.locator('.oc-menu').isHidden());
+    }
     assert.equal(erros.length, 0, 'erros de JS: ' + erros.join(' | ')); console.log('E2E ok: 19 telas, validação inline, estoque, baixa de conta e navegação por Módulos e aparência.');
   } finally { await b.close(); await srv.close(); require('fs').rmSync(process.env.DATA_DIR, { recursive: true, force: true }); }
 })().catch(e => { console.error('E2E falhou:', e.message); process.exit(1); });
