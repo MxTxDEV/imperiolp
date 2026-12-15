@@ -186,10 +186,10 @@ document.addEventListener('change', e => { const s = e.target.closest('[data-lsf
 Object.assign(APP, { listState: lst });
 
 /* ---------- roteador e desenho ---------- */
-const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', 'Painel geral', 'painel'], ['obras', '🏗️', 'Obras', 'obras'], ['empreendimentos', '🏢', 'Condomínios', 'empreendimentos'], ['vendas', '🤝', 'Vendas e clientes', 'vendas'], ['estoque', '📦', 'Estoque e insumos', 'estoque'], ['compras', '🛒', 'Compras', 'compras'],
+const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', 'Painel geral', 'painel'], ['obras', '🏗️', 'Obras', 'obras'], ['empreendimentos', '🏢', 'Condomínios', 'empreendimentos'], ['vendas', '🤝', 'Vendas e clientes', 'vendas'], ['estoque', '📦', 'Estoque e insumos', 'estoque'], ['compras', '🛒', 'Compras', 'compras'], ['orcamentos', '🧮', 'Orçamentos', 'orcamentos'],
   ['contratos', '📑', 'Contratos', 'contratos'], ['contas', '🧾', 'Contas a pagar/receber', 'financeiro'], ['financeiro', '💰', 'Financeiro', 'financeiro'], ['fiscal', '📃', 'Notas fiscais', 'fiscal'], ['folha', '👷', 'Folha', 'folha'], ['funcionarios', '🪪', 'Funcionários', 'funcionarios'], ['fornecedores', '🚚', 'Fornecedores', 'fornecedores'], ['tarefas', '✅', 'Tarefas', 'tarefas'], ['diario', '📓', 'Diário de obra', 'diario'], ['documentos', '📎', 'Documentos', 'documentos'], ['admin', '⚙️', 'Administração', 'admin']];
 const visivel = ([, , , m]) => (m === 'modulos' ? true : m === 'admin' ? APP.ME.permissoes.includes('*') || APP.ME.permissoes.some(p => p.startsWith('admin:')) : can(m + ':ver'));
-const SEM_BUSCA = new Set(['modulos', 'dashboard', 'financeiro', 'andamento', 'admin', 'folha']);
+const SEM_BUSCA = new Set(['modulos', 'orcamentos', 'dashboard', 'financeiro', 'andamento', 'admin', 'folha']);
 const route = () => { if (/^#\/andamento/.test(location.hash)) history.replaceState(null, '', '#/obras'); const r = (location.hash.replace('#/', '').split('?')[0] || 'modulos'); return APP.pages[r] && visivel(NAV.find(n => n[0] === r) || ['', '', '', 'painel']) ? r : (NAV.filter(visivel)[0] || ['dashboard'])[0]; };
 let tokenRender = 0;
 function render() {

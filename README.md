@@ -54,10 +54,19 @@ Módulo **Notas fiscais** (menu e tela de Módulos). A emissão é **só pelo ID
 
 Limites declarados: nunca foi exercitado contra o ID Fiscal real nem contra SEFAZ/prefeitura (os testes usam um ID Fiscal simulado, `tests/helpers/idfiscal-fake.js`, com o contrato lido do cliente do Construsil); não há DANFE/DANFSe em PDF (só XML e a tela da nota); a chave de API não entra em backup — depois de restaurar, digite-a de novo.
 
+## Orçamentos de materiais (cotação entre fornecedores)
+
+Menu **Orçamentos**: (1) escolha os **materiais** e as quantidades, (2) escolha os **fornecedores** (até 6) e informe frete, prazo e condição de pagamento de cada um, (3) lance o **preço unitário** de cada fornecedor por material. A tela mostra ao vivo **quem compensa mais**, e o **PDF** (A4 paisagem, com a marca) traz o comparativo completo: preço e total por item, subtotal, frete, total com frete, diferença para o menor, prazo, condição, ranking e a melhor combinação.
+
+- **Compensa mais** = menor **total com frete** entre os fornecedores que cotaram **todos** os itens e informaram o frete (0 = frete grátis; vazio = não informado). Quem não cotou tudo aparece como "incompleto" e fica fora do ranking.
+- **Melhor combinação** = comprar cada material de quem cobra menos, pagando o frete de **cada** fornecedor usado; testa todas as combinações (resultado exato, não aproximado) e mostra a economia sobre o melhor fornecedor único e quantos pedidos isso exige.
+- Preço ausente é "não cotou", nunca zero. Nenhum total é gravado: tudo sai de `public/js/orcamento-calc.js`, o mesmo arquivo na tela e no servidor. Nome do material e do fornecedor ficam como estavam ao salvar; orçamento **fechado** não se edita (dá para reabrir).
+- Permissões: `orcamentos:ver/criar/editar/excluir`. O PDF é gerado no servidor, sem biblioteca (`server/services/pdf.js`).
+
 ## Testes
 
 ```bash
-npm test            # 101 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 111 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

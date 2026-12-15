@@ -5,7 +5,7 @@ const MODULOS = [
   ['painel', 'Painel geral'], ['obras', 'Obras'], ['andamento', 'Andamento e passos'], ['empreendimentos', 'Empreendimentos e unidades'],
   ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'],
   ['financeiro', 'Financeiro'], ['folha', 'Folha'], ['funcionarios', 'Funcionários'], ['fornecedores', 'Fornecedores'],
-  ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'], ['fiscal', 'Notas fiscais'],
+  ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'], ['fiscal', 'Notas fiscais'], ['orcamentos', 'Orçamentos de materiais'],
 ];
 const BASE = [['ver', 'Ver'], ['criar', 'Criar'], ['editar', 'Editar / arquivar'], ['excluir', 'Excluir']];
 const CATALOGO = [];

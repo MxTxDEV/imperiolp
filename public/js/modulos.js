@@ -14,6 +14,7 @@ const DESC = {
   vendas: 'Clientes, reservas, vendas de unidades e parcelas a receber.',
   estoque: 'Materiais, entradas, saídas, ajustes, custo médio e estoque mínimo.',
   compras: 'Pedidos de compra, recebimento no estoque e contas a pagar geradas.',
+  orcamentos: 'Compare fornecedores: escolha os materiais, lance preços e frete e veja quem compensa mais, com PDF.',
   contratos: 'Contratos de empreitada e fornecimento, medições e retenções.',
   contas: 'Títulos a pagar e a receber, baixas, estornos e vencimentos.',
   financeiro: 'Fluxo de caixa, saldos por conta bancária e previsão dos próximos meses.',
@@ -27,7 +28,7 @@ const DESC = {
   admin: 'Usuários, perfis de acesso, auditoria, configurações e backup.',
 };
 const GRUPOS = [
-  ['Obras e operação', ['obras', 'estoque', 'compras', 'contratos', 'diario', 'tarefas']],
+  ['Obras e operação', ['obras', 'estoque', 'orcamentos', 'compras', 'contratos', 'diario', 'tarefas']],
   ['Comercial', ['empreendimentos', 'vendas']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
   ['Pessoas e cadastros', ['funcionarios', 'fornecedores', 'documentos']],

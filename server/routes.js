@@ -17,6 +17,7 @@ const folha = require('./services/folha');
 const documentos = require('./services/documentos');
 const admin = require('./services/admin');
 const fiscal = require('./services/fiscal');
+const orcamentos = require('./services/orcamentos');
 const alertas = require('./services/alertas');
 const dataset = require('./services/dataset');
 const log = require('./log');
@@ -143,6 +144,20 @@ route('POST', '/api/fiscal/notas/:id/emitir', { perm: 'fiscal:emitir' }, async c
 route('POST', '/api/fiscal/notas/:id/atualizar', { perm: 'fiscal:ver' }, async ctx => await fiscal.atualizarSituacao(ctx, ctx.params.id));
 route('POST', '/api/fiscal/notas/:id/cancelar', { perm: 'fiscal:cancelar' }, async ctx => await fiscal.cancelar(ctx, ctx.params.id, ctx.body && ctx.body.motivo));
 route('GET', '/api/fiscal/notas/:id/xml', { perm: 'fiscal:ver' }, async ctx => { const x = await fiscal.xmlDaNota(ctx.params.id); return { __raw: true, status: 200, body: Buffer.from(x.corpo, 'utf8'), headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Disposition': `attachment; filename="${x.nome.replace(/[^A-Za-z0-9._-]/g, '_')}"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } }; });
+
+/* ---------- orçamentos de materiais (cotação entre fornecedores) ---------- */
+route('GET', '/api/orcamentos', { perm: 'orcamentos:ver' }, async ctx => await orcamentos.listar(ctx.query));
+route('POST', '/api/orcamentos', { perm: 'orcamentos:criar' }, async ctx => await orcamentos.criar(ctx, ctx.body));
+route('GET', '/api/orcamentos/opcoes', { perm: 'orcamentos:ver' }, async () => await orcamentos.opcoes());
+route('GET', '/api/orcamentos/:id', { perm: 'orcamentos:ver' }, async ctx => await orcamentos.obter(ctx.params.id));
+route('PUT', '/api/orcamentos/:id', { perm: 'orcamentos:editar' }, async ctx => { await orcamentos.atualizar(ctx, ctx.params.id, ctx.body); return { ok: true }; });
+route('DELETE', '/api/orcamentos/:id', { perm: 'orcamentos:excluir' }, async ctx => { await orcamentos.excluir(ctx, ctx.params.id); return { ok: true }; });
+route('POST', '/api/orcamentos/:id/fechar', { perm: 'orcamentos:editar' }, async ctx => { await orcamentos.mudarStatus(ctx, ctx.params.id, 'Fechado'); return { ok: true }; });
+route('POST', '/api/orcamentos/:id/reabrir', { perm: 'orcamentos:editar' }, async ctx => { await orcamentos.mudarStatus(ctx, ctx.params.id, 'Em cotação'); return { ok: true }; });
+route('GET', '/api/orcamentos/:id/pdf', { perm: 'orcamentos:ver' }, async ctx => {
+  const o = await orcamentos.obter(ctx.params.id), buf = require('./services/orcamento-pdf').gerar(o, { geradoPor: ctx.user.nome }), nome = `orcamento-${String(o.numero).padStart(4, '0')}.pdf`;
+  return { __raw: true, status: 200, body: buf, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `${ctx.query.baixar === '1' ? 'attachment' : 'inline'}; filename="${nome}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } };
+});
 
 const ent = ctx => ENTIDADES[ctx.params.ent] || null;
 const ERRO_ENT = () => { throw U.notFound('Cadastro não encontrado.'); };
