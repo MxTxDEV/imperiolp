@@ -1,7 +1,13 @@
 -- Uma base por empresa, como meta e obras. Revisões e medições são append-only.
+-- Uma imagem por obra e hash, compartilhada entre as revisões.
+CREATE TABLE basesplanta (
+ obra TEXT NOT NULL REFERENCES obras(id) DEFERRABLE,
+ chave TEXT NOT NULL, imagem TEXT NOT NULL, PRIMARY KEY (obra,chave)
+);
 CREATE TABLE plantas (
  obra TEXT NOT NULL REFERENCES obras(id) DEFERRABLE, rev INTEGER NOT NULL,
  autor TEXT NOT NULL, data TEXT NOT NULL, desenho TEXT NOT NULL,
+ base TEXT, FOREIGN KEY (obra,base) REFERENCES basesplanta(obra,chave) DEFERRABLE,
  PRIMARY KEY (obra,rev)
 );
 CREATE TABLE execucoes (

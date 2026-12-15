@@ -1,5 +1,5 @@
 /* Tela de Módulos: a porta de entrada do sistema. Agrupa as telas que a pessoa pode usar, com uma linha de descrição de cada uma.
-   A lista é a MESMA da barra lateral (APP.NAV filtrado pelas permissões do perfil): nada aparece aqui que o servidor negaria. */
+   A navegação usa APP.NAV filtrado pelas permissões do perfil. */
 (function () {
 'use strict';
 const { esc, header } = APP;

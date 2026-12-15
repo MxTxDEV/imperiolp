@@ -43,7 +43,7 @@ const db = require('../../server/db');
       assert.equal(await p.locator('#side,#btnMenu,#scrim,#btnPin').count(),0);
       assert.ok(await p.locator('#btnUser').isVisible());
       assert.ok(await p.evaluate(()=>document.querySelector('.top').scrollWidth<=innerWidth));
-      if(process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/modulos-'+width+'.png'});
+      if(process.env.SHOTS) { await p.waitForTimeout(900); await p.screenshot({path:process.env.SHOTS+'/modulos-'+width+'.png'}); }
       await p.click('.mod-tile[href="#/estoque"]');
       await p.waitForSelector('#view[data-page=estoque]');
       assert.ok(await p.locator('#q').isVisible());

@@ -32,4 +32,3 @@ As revisões mantêm a geometria e as configurações. Quando a geometria execut
 Instale com `npm ci`. A inicialização aplica `server/migrations/004_plantas.sql` automaticamente. Use um banco ou esquema separado por empresa, como no ERP atual. Acesso por obras:ver, edição por obras:editar e registros por andamento:ver e andamento:editar. O catálogo corporativo exige admin:config.
 
 Rode `npm test`. Para validação de interface com Playwright, execute `node tests/e2e/planta.e2e.js`. Opcionalmente defina CHROMIUM com o caminho do navegador e SHOTS com um diretório de capturas existente. A casa de demonstração só existe nos testes.
-

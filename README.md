@@ -3,7 +3,9 @@
 Gestão de obras e empreendimentos: obras e andamento (com holograma), estoque, compras, contratos e medições,
 contas a pagar e a receber, vendas e unidades, folha, diário de obra, documentos e um painel de inteligência (BI).
 
-Servidor **Node.js + PostgreSQL** (único pacote de produção: `pg`) e interface em HTML/JS/CSS puro. Multiusuário, com perfis de acesso.
+Servidor **Node.js + PostgreSQL** e interface em HTML/JS/CSS puro. Multiusuário, com perfis de acesso.
+
+Use **Módulos** no topo para navegar entre as telas. Em **Obras**, abra **Planta da obra** para editar o desenho em metros, ver a maquete e comparar a execução. Consulte o [guia de plantas](PLANTAS.md) para configurar placas, coberturas e medições.
 
 ## Como rodar
 
@@ -45,7 +47,7 @@ serializadas também no banco (trava consultiva), então estoque e saldos não f
 
 ## Notas fiscais (NF-e de material e NFS-e de serviço)
 
-Módulo **Notas fiscais** (menu e tela de Módulos). A emissão é **só pelo ID Fiscal** (serviço externo que assina e transmite à SEFAZ/prefeitura): o Império guarda o cadastro, o rascunho, o histórico e o estado devolvido; não há motor próprio nem plano B. Notas **avulsas** (formulário livre, sem vínculo com estoque, compras ou financeiro).
+Módulo **Notas fiscais** (tela de Módulos). A emissão é **só pelo ID Fiscal** (serviço externo que assina e transmite à SEFAZ/prefeitura): o Império guarda o cadastro, o rascunho, o histórico e o estado devolvido; não há motor próprio nem plano B. Notas **avulsas** (formulário livre, sem vínculo com estoque, compras ou financeiro).
 
 1. *Configuração*: endereço e chave de API do ID Fiscal (ficam **cifradas no banco**, a chave-mestra é um arquivo gerado sozinho em `/data/fiscal.key` — ou `FISCAL_KEY`, opcional), dados do emitente e "Cadastrar emitente no ID Fiscal" (envia o certificado A1 direto ao ID Fiscal; **ele não fica guardado aqui**). Nenhuma variável de ambiente é obrigatória.
 2. *Operações fiscais*: a tributação (códigos, alíquotas, CST/CSOSN, CFOP, IBS/CBS) vem do seu contador e é cadastrada aqui. **O sistema nunca sugere nem deduz imposto**; sem operação completa não emite.
