@@ -235,6 +235,7 @@ async function cenaObra() {
   ajusta(); window.addEventListener('resize', ajusta);
 }
 function tela(html) {
+  APP.closePlan?.();
   $('.app').hidden = true; $('#fab').hidden = true; const a = $('#auth'); a.hidden = false;
   a.innerHTML = `<div class="auth-wrap">
     <div class="scene" id="scene" aria-hidden="true"></div><div class="scene-veil" aria-hidden="true"></div>

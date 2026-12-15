@@ -47,3 +47,55 @@ test('revisões, permissões, execução protegida e obra antiga',async t=>{
  assert.equal((await ok(admin.get(url+'/versoes'))).length,2);
  assert.equal((await ok(admin.get(url+'/versoes/1'))).walls[0].h,3)
 });
+test('isolamento entre instalações independentes da empresa',async()=>{
+ const a=await subir();let obra;
+ try{
+  obra=(await massa(a)).obra;
+  await a.ok(a.admin.put('/api/plantas/'+obra,{p:rect(),rev:0,seq:0}));
+  await a.ok(a.admin.post('/api/modelos-planta',{nome:'Privado',p:rect()}));
+  await a.ok(a.admin.put('/api/catalogo-planta',{versao:0,settings:{h:3},panels:rect().panels}));
+  const backup=await a.ok(a.admin.get('/api/backup/exportar'));assert.equal(backup.tabelas.plantas.length,1);
+ }finally{await a.fechar()}
+ const b=await subir();
+ try{
+  assert.equal((await b.admin.get('/api/plantas/'+obra)).status,404);
+  assert.deepEqual(await b.ok(b.admin.get('/api/modelos-planta')),[]);
+  const other=(await massa(b)).obra;
+  assert.equal((await b.ok(b.admin.get('/api/plantas/'+other))).catalog.versao,0)
+ }finally{await b.fechar()}
+});
+test('quatro coberturas, juntas de pilares e simulação independente',()=>{
+ for(const roof of ['Uma água','Duas águas','Quatro águas','Laje']){
+  const p=rect();p.settings.roof=roof;p.settings.eaves=.2;
+  const m=G.model(p);assert.equal(m.pieces.filter(e=>e.path).length,{'Uma água':1,'Duas águas':2,'Quatro águas':4,'Laje':1}[roof]);
+  assert.equal(m.pieces.filter(e=>e.item).length,6);
+  assert.ok(m.totals['Cobertura (m²)']>=4.5*3.5-1e-6);
+  p.settings.manual=true;
+  const phases=['terra','fundacao','placas','telhado'].map(k=>({k,f:0})),events=[{elemento:'terra',feito:true}];
+  const view=time=>G.progress(p,m,phases,events,'Andamento real',time);
+  assert.equal(view(null).pct,25);assert.equal(view(1).pct,100);assert.equal(view(0).pct,0);assert.equal(view(null).pct,25)
+ }
+});
+test('divisão conserva vãos, união conserva posições, encontro dentro de porta é recusado',()=>{
+ const p=rect(),w=p.walls[0];p.gaps.push({id:'porta',kind:'Porta',d:2.5,width:.8,h:2,sill:0,wall:w.id});
+ p.walls.push(wall([2,0],[2,1],true));G.split(p);assert.equal(p.gaps[0].d,.5);assert.equal(p.gaps[0].wall,p.walls[1].id);
+ p.walls.pop();G.join(p,p.walls[0],p.walls[1]);assert.equal(p.gaps[0].d,2.5);
+ p.walls.push(wall([3,0],[3,1],true));assert.throws(()=>G.split(p),/Interseção/)
+});
+test('modulação entre pilares usa os vãos livres',()=>{
+ const p=rect();p.settings.between=true;
+ const m=G.model(p),parts=m.pieces.filter(e=>e.panel&&e.wall===p.walls[0]).flatMap(e=>e.parts);
+ assert.ok(parts.every(([a,,b])=>a>=.06-1e-6&&b<=3.94+1e-6&&(b<=1.94+1e-6||a>=2.06-1e-6)));
+ assert.equal(m.pieces.length,new Set(m.pieces.map(e=>e.id)).size)
+});
+test('holograma legado, pesos parciais e preservação das fases não iniciadas',()=>{
+ const vm=require('node:vm'),fs=require('node:fs'),window={};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../public/js/holo.js'),'utf8'),{window});
+ const est=window.HOLO.estado([{nome:'Placas',status:'Em andamento',peso:3,pct:40},{fase:'placas',peso:1,status:'Pendente'}],()=>true);
+ assert.ok(Math.abs(est[2].f-.3)<1e-6);assert.equal(est[2].late,true);
+ assert.match(window.HOLO.view(est,{titulo:'Legado',planta:'Em L',ang:0,passos:[]}),/hg-svg/);
+ const p=rect(),m=G.model(p),real=G.progress(p,m,est,[],'Andamento real',null);
+ const panels=m.pieces.filter(e=>e.panel);
+ assert.equal(panels.filter(e=>real.result.get(e.id)).length,Math.round(.3*panels.length));
+ for(const e of m.pieces.filter(e=>e.phase!=='placas'))assert.equal(real.result.get(e.id),0)
+});

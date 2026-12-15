@@ -2,6 +2,7 @@
 const {q,tx}=require('../db');
 const {audit}=require('../audit');
 const U=require('../util');
+const {can}=require('../perms');
 const G=require('../../public/js/planta/motor');
 const crypto=require('node:crypto');
 const empresa=()=>q.val("SELECT valor FROM meta WHERE chave='empresaNome'");
@@ -31,7 +32,7 @@ async function eventos(obra,hash){
 }
 async function ler(ctx){
  const obra=ctx.params.id,state=await atual(obra);
- return {...state,events:state.seq?await eventos(obra,assinaturas(state.p)):[],company:await empresa(),catalog:await catalogo()}
+ return {...state,events:state.seq&&can(ctx.user,'andamento:ver')?await eventos(obra,assinaturas(state.p)):[],company:await empresa(),catalog:await catalogo()}
 }
 function conferir(state,b){
  if(b.rev!==state.rev||b.seq!==state.seq)throw U.conflict('Planta ou execução alterada por outro usuário. Reabra a obra.');
@@ -39,6 +40,7 @@ function conferir(state,b){
 const salvar=ctx=>tx(async()=>{
  const obra=ctx.params.id,b=ctx.body,state=await atual(obra,b.rev);conferir(state,b);
  const hashes=assinaturas(b.p),rev=b.rev+1;
+ if(!!state.p?.settings.manual!==!!b.p.settings.manual&&!can(ctx.user,'andamento:editar'))throw U.forbidden();
  if(state.seq&&!b.confirmar){
   const active=new Map();
   for(const e of await eventos(obra,assinaturas(state.p)))if(e.valido)active.set(e.elemento,e.feito);
@@ -47,7 +49,7 @@ const salvar=ctx=>tx(async()=>{
  }
  await q.run('INSERT INTO plantas (obra,rev,autor,data,desenho) VALUES (?,?,?,?,?)',obra,rev,ctx.user.id,U.nowIso(),JSON.stringify(b.p));
  await audit(ctx,'editar','plantas',obra,'Revisão '+rev+(b.confirmar?' confirmada':''));
- return {rev,events:state.seq?await eventos(obra,hashes):[]}
+ return {rev,events:state.seq&&can(ctx.user,'andamento:ver')?await eventos(obra,hashes):[]}
 });
 const registrar=ctx=>tx(async()=>{
  const obra=ctx.params.id,b=ctx.body,state=await atual(obra,b.rev);conferir(state,b);
@@ -65,8 +67,8 @@ function rotas(route){
  const url='/api/plantas/:id';
  route('GET',url,read,ler);
  route('PUT',url,write,salvar);
- route('POST',url+'/execucoes',{perm:['obras:ver','andamento:editar'],maxJson:4000000},registrar);
- route('GET',url+'/foto/:seq',read,c=>q.one('SELECT foto FROM execucoes WHERE obra=? AND seq=?',c.params.id,+c.params.seq));
+ route('POST',url+'/execucoes',{perm:['obras:ver','andamento:ver','andamento:editar'],maxJson:4000000},registrar);
+ route('GET',url+'/foto/:seq',{perm:['obras:ver','andamento:ver']},c=>q.one('SELECT foto FROM execucoes WHERE obra=? AND seq=?',c.params.id,+c.params.seq));
  route('GET',url+'/versoes',read,c=>q.all('SELECT rev,data,autor FROM plantas WHERE obra=? ORDER BY rev DESC',c.params.id));
  route('GET',url+'/versoes/:rev',read,async c=>JSON.parse(await q.val('SELECT desenho FROM plantas WHERE obra=? AND rev=?',c.params.id,+c.params.rev)));
  route('GET','/api/modelos-planta',read,async()=> (await q.all('SELECT * FROM modelos ORDER BY nome')).map(r=>({id:r.id,nome:r.nome,p:JSON.parse(r.desenho)})));

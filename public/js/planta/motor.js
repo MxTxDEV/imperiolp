@@ -15,12 +15,18 @@ const eps=1e-6, round=x=>Math.round(x*1e6)/1e6, key=p=>p.map(round).join(','),
  inside=(p,r)=>r.reduce((v,[x,y],i)=>{const [a,b]=r[(i+1)%r.length];return (y>p[1])!==(b>p[1])&&p[0]<(a-x)*(p[1]-y)/(b-y)+x?!v:v},false);
 function center(poly){
  const [x,y,X,Y]=bounds(poly[0]);let best=0,out=poly[0][0];
- // Maior corda horizontal, favorecendo o centro mesmo em plantas côncavas.
+ // Ponto com folga em relação às bordas, favorecendo o centro mesmo em plantas côncavas.
  for(let j=1;j<20;j++){
   const h=y+(Y-y)*j/20, xs=[];
   for(const r of poly) r.slice(1).forEach(([a,b],i)=>{const [c,d]=r[i];if((b>h)!==(d>h))xs.push(a+(c-a)*(h-b)/(d-b))});
   xs.sort((a,b)=>a-b);
-  for(let i=1;i<xs.length;i+=2){const score=(xs[i]-xs[i-1])*(1-Math.abs(j-10)/30);if(score>best){best=score;out=[(xs[i]+xs[i-1])/2,h]}}
+  for(let i=1;i<xs.length;i+=2){const point=[(xs[i]+xs[i-1])/2,h];
+   let clearance=Infinity;
+   for(const r of poly)for(let k=1;k<r.length;k++){
+    const edge={a:r[k-1],b:r[k]};clearance=Math.min(clearance,dist(point,at(edge,project(edge,point))))
+   }
+   const score=clearance*(1-Math.abs(j-10)/30)*Math.sqrt(xs[i]-xs[i-1]);
+   if(score>best){best=score;out=point}}
  }return out
 }
 function crossing(u,v){
@@ -34,8 +40,8 @@ function split(p){
  for(const w of p.walls){
   const cuts=[w.a,w.b];
   for(const v of p.walls)if(v!==w){
-   const c=crossing(w,v);if(c)cuts.push(c);
-   for(const a of [v.a,v.b])if(on(w,a))cuts.push(a)
+   const c=crossing(w,v);if(c&&dist(c,w.a)>eps&&dist(c,w.b)>eps)cuts.push(c);
+   for(const a of [v.a,v.b])if(on(w,a)&&dist(a,w.a)>eps&&dist(a,w.b)>eps)cuts.push(a)
   }
   cuts.sort((a,b)=>project(w,a)-project(w,b));
   const gaps=p.gaps.filter(g=>g.wall===w.id);let first=true;
@@ -49,7 +55,7 @@ function split(p){
     check(g.d+g.width<=end+eps,'Interseção sobre uma abertura.');
     g.wall=(old||segment).id;g.d=round(old&&key(old.a)!==key(a)?end-g.d-g.width:g.d-start);gaps.splice(gaps.indexOf(g),1)
    }
-   if(!old){out.push(segment);seen.set(k,segment)}
+   if(!old){check(out.length<500,'Limite de 500 trechos de parede.');out.push(segment);seen.set(k,segment)}
   }
  }
  p.walls=out
@@ -68,7 +74,14 @@ function validate(p){
  for(const e of [...p.walls,...p.gaps,...p.items,...p.labels,...p.panels]){
   check(/^[\w-]{1,64}$/.test(e.id)&&typeof e.id==='string'&&!ids.has(e.id),'Identificador inválido ou repetido.');ids.add(e.id);
   check(Object.values(e).every(x=>typeof x==='string'||typeof x==='boolean'||Number.isFinite(x))||Object.entries(e).every(([k,x])=>['a','b'].includes(k)?point(x):typeof x==='string'||typeof x==='boolean'||Number.isFinite(x)),'Propriedade inválida.');
-  if(e.color)check(/^#[a-f0-9]{6}$/i.test(e.color),'Cor inválida.')
+  if(e.color)check(typeof e.color==='string'&&/^#[a-f0-9]{6}$/i.test(e.color),'Cor inválida.')
+ }
+ for(const k of ['spacing','postX','postY','level','h','t','terra','fundacao','placas','telhado'])if(p.settings[k]!=null)check(positive(p.settings[k]),'Dimensão ou peso de fase inválido.');
+ for(const k of ['slope','eaves','labor'])if(p.settings[k]!=null)check(Number.isFinite(p.settings[k])&&p.settings[k]>=0,'Configuração numérica inválida.');
+ if(p.settings.roof)check(['Laje','Uma água','Duas águas','Quatro águas'].includes(p.settings.roof),'Tipo de cobertura inválido.');
+ for(const m of p.panels){
+  for(const k of ['price','loss','cost','weight'])if(m[k]!=null)check(Number.isFinite(m[k])&&m[k]>=0&&m[k]<1e9,'Valor de placa inválido.');
+  check(typeof m.name==='string'&&m.name.trim(),'Informe o nome do modelo.')
  }
  for(const m of p.panels)check([m.width,m.h,m.t].every(positive),'Informe as dimensões da placa.');
  for(const w of p.walls){
@@ -81,7 +94,7 @@ function validate(p){
  for(const g of p.gaps)check(p.walls.some(w=>w.id===g.wall),'Abertura sem parede.');
  for(const i of p.items)check(point(i.a)&&point(i.b)&&['Varanda','Escada','Cota','Texto','Pilar'].includes(i.kind)&&positive(i.h)&&(['Texto','Cota'].includes(i.kind)||i.a.every((v,j)=>Math.abs(v-i.b[j])>=.001)),'Dimensões inválidas.');
  for(const l of p.labels)check(point(l.a),'Ambiente inválido.');
- if(p.ref)check(/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(p.ref.src)&&point(p.ref.a)&&positive(p.ref.width)&&positive(p.ref.height)&&Number.isFinite(p.ref.rotation)&&Number.isFinite(p.ref.opacity),'Referência inválida.');
+ if(p.ref)check(typeof p.ref.src==='string'&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(p.ref.src)&&point(p.ref.a)&&positive(p.ref.width)&&positive(p.ref.height)&&Number.isFinite(p.ref.rotation)&&Number.isFinite(p.ref.opacity),'Referência inválida.');
  for(const [k,v] of Object.entries(p.settings))check(typeof v==='string'||typeof v==='boolean'||Number.isFinite(v),'Configuração inválida.');
 }
 function shape(p){
@@ -101,7 +114,11 @@ function model(p){
  const {outer,solid,rooms}=shape(p),s=p.settings,warnings=new Set(),pieces=[],posts=new Map(),counts=new Map();
  const warn=t=>warnings.add(t);
  let gross=0,net=0,external=0,internal=0,whole=0,partial=0,roofArea=0;
- const add=(phase,id,data)=>pieces.push({phase,id,...data});
+ const pieceIds=new Set();
+ const add=(phase,id,data)=>{
+  check(!pieceIds.has(id),'Identificação de execução duplicada.');
+  pieceIds.add(id);pieces.push({phase,id,...data})
+ };
  add('terra','terra',{outer});
  for(const i of p.items){
   if(i.kind==='Pilar')posts.set(key(at(i,len(i)/2)),i);
@@ -112,35 +129,49 @@ function model(p){
   gross+=L*w.h;net+=L*w.h-gaps.reduce((v,g)=>v+g.width*g.h,0);
   if(w.internal)internal+=L;else external+=L;
   add('fundacao','base:'+w.id,{wall:w});
-  let margin=0;
+
+  const slots=[];
   if(positive(s.spacing)&&positive(s.postX)&&positive(s.postY)){
-   const n=Math.ceil(L/s.spacing);
+   const n=Math.ceil(L/s.spacing),radius=(Math.abs(Math.cos(angle(w)))*s.postX+Math.abs(Math.sin(angle(w)))*s.postY)/2;
    check(n<=500&&posts.size+n<5000,'Revise o espaçamento dos pilares.');
    for(let j=0;j<=n;j++){
     const d=L*j/n,a=at(w,d);
-    if(gaps.some(g=>d+s.postX/2>g.d+eps&&d-s.postX/2<g.d+g.width-eps)){warn('Pilar previsto sobre abertura. Ajuste o espaçamento.');continue}
+    if(gaps.some(g=>d+radius>g.d+eps&&d-radius<g.d+g.width-eps)){warn('Pilar previsto sobre abertura. Ajuste o espaçamento.');continue}
+    if(s.between)slots.push([Math.max(0,d-radius),Math.min(L,d+radius)]);
     if(!posts.has(key(a)))posts.set(key(a),{kind:'Pilar',id:'p:'+key(a),a:[a[0]-s.postX/2,a[1]-s.postY/2],b:[a[0]+s.postX/2,a[1]+s.postY/2],h:w.h})
    }
   }else warn('Pilares automáticos sem configuração.');
+  if(m&&(!m.rules||!s.corners||!s.cuts||!s.lintel||m.loss==null))warn('Modulação estimada. Confira perdas, regras de montagem, encontros e recortes.');
   if(!m)warn('Há paredes sem modulação. Quantidades de placas incompletas.');
   if(m&&m.t!==w.t)warn('Espessura da placa difere da parede.');
-  const dx=m?m.width:L,dy=m?m.h:w.h,nx=Math.ceil((L-eps)/dx),ny=Math.ceil((w.h-eps)/dy);
-  check(nx*ny+pieces.length<=12000,'Limite de 12.000 elementos. Revise a modulação.');
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
-   const x=w.reverse?Math.max(0,L-(i+1)*dx):i*dx,X=w.reverse?L-i*dx:Math.min(L,x+dx),y=j*dy,Y=Math.min(w.h,y+dy);
+  // Com a opção entre pilares, cada vão livre reinicia a modulação.
+  const spans=[];let start=0;
+  for(const [a,b] of slots){if(a>start+eps)spans.push([start,a]);start=Math.max(start,b)}
+  if(L>start+eps)spans.push([start,L]);
+  check(spans.length,'Pilares ocupam todo o trecho. Revise as dimensões.');
+  if(w.reverse)spans.reverse();
+  const dx=m?m.width:L,dy=m?m.h:w.h,ny=Math.max(1,Math.ceil((w.h-eps)/dy)),columns=[];
+  for(const [a,b] of spans){
+   const nx=Math.max(1,Math.ceil((b-a-eps)/dx));
+   check((nx+columns.length)*ny+pieces.length<=12000,'Limite de 12.000 elementos. Revise a modulação.');
+   for(let k=0;k<nx;k++)columns.push(w.reverse?[Math.max(a,b-(k+1)*dx),b-k*dx]:[a+k*dx,Math.min(b,a+(k+1)*dx)])
+  }
+  for(let j=0;j<ny;j++)for(let i=0;i<columns.length;i++){
+   const [x,X]=columns[i],y=j*dy,Y=Math.min(w.h,y+dy);
    let parts=[[x,y,X,Y]];
    for(const g of gaps)parts=parts.flatMap(b=>cut(b,g));
    if(!parts.length)continue;
    const cropped=parts.length>1||parts[0][2]-parts[0][0]<dx-eps||parts[0][3]-parts[0][1]<dy-eps;
    if(m){
-    if(cropped){partial++;warn('Recortes necessários. Confira as peças em âmbar e as regras de montagem.')}else whole++;
+    if(cropped){partial++;warn('Recortes necessários. Ative Realçar recortes em Execução e confira a montagem.')}else whole++;
     counts.set(m,(counts.get(m)||0)+1)
    }
-   add('placas',m?w.id+':'+j+':'+i:w.id,{wall:w,parts,cropped:!!m&&cropped,panel:!!m})
+   add('placas',m||columns.length>1?w.id+':'+j+':'+i:w.id,{wall:w,parts,cropped:!!m&&cropped,panel:!!m})
   }
  }
  for(const item of posts.values())add('placas',item.id,{item});
- if(s.roof&&rooms.length&&outer.length===1){
+ const closed=p.walls.every(w=>[w.a,w.b].every(a=>p.walls.some(v=>v!==w&&(key(v.a)===key(a)||key(v.b)===key(a)))));
+ if(s.roof&&closed&&rooms.length&&outer.length===1){
   const ring=outer[0][0], [x,y,X,Y]=bounds(ring),e=s.eaves||0,box=[x-e,y-e,X+e,Y+e],
    regular=Math.abs(area(ring)-(X-x)*(Y-y))<eps, slope=s.roof==='Laje'?0:s.slope/100;
   if(!positive(s.level)||!(slope>=0&&slope<=5)||e<0||(!regular&&(e||s.roof==='Quatro águas'))||s.level<Math.max(...p.walls.map(w=>w.h)))warn('Cobertura requer ajuste manual de altura, inclinação ou perímetro. Em recuos use laje, uma ou duas águas sem beiral.');

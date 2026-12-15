@@ -22,7 +22,7 @@ export async function preview(host,o,data){
  const {cena}=await import('./cena.js'),p=data.p,m=G.model(p),r=status(o,data,p,m,'Andamento real',null);
  if(!host.isConnected)return {dispose(){}};
  host.classList.add('pl-view');
- const scene=cena(host,()=>APP.planta(o.id));
+ const scene=cena(host,()=>{if(!document.fullscreenElement)APP.planta(o.id)});
  if(!scene)return {dispose(){}};
  scene.update(p,m,r.result,{seams:true});
  const parent=host.closest('.hg');
@@ -32,12 +32,12 @@ export async function preview(host,o,data){
 }
 export async function open(o,data){
  if(document.querySelector('.pl-editor'))return;
- const edit=can('obras:editar'),execute=can('andamento:editar'),url='/api/plantas/'+o.id,cache='planta:'+APP.ME.id+':'+o.id;
+ const edit=can('obras:editar'),execute=can('andamento:editar')&&can('andamento:ver'),url='/api/plantas/'+o.id,cache='planta:'+APP.ME.id+':'+o.id;
  const root=document.createElement('div'),$=q=>root.querySelector(q);
  let p=data.p||{walls:[],items:[],gaps:[],labels:[],settings:clone(data.catalog.settings),panels:clone(data.catalog.panels)},m=G.model(p);
  let tool='Selecionar',sel=[],piece,mode='Projeto final',time=null,tab='Desenho',scene,layout='2D',dirty=false,timer,saving,closed=false;
  let start,first,drag,cursor,typed='',clip,zoom=72,ox=0,oy=0,step=.1,undo=[],redo=[],notice='',refMode=false;
- const visual={seams:true},draft={kind:'Porta'},history=[],library=[];
+ const visual={seams:true,cuts:false},draft={kind:'Porta'},history=[],library=[];
  root.className='pl-editor';root.tabIndex=-1;
  root.innerHTML=`<header>${button('close','✕')}${button('fold','Painel')}<strong>${esc(o.nome)}</strong><small data-save></small>${edit?button('save','Salvar'):''}
  ${button('undo','↶')}${button('redo','↷')}<div class="push"></div>
@@ -64,7 +64,7 @@ export async function open(o,data){
  async function save(){
   clearTimeout(timer);
   if(saving)await saving;
-  if(!dirty||!edit)return;
+  if(!dirty||!edit||closed)return;
   const snapshot=p,b={rev:data.rev,seq:data.seq,p:snapshot};
   saving=(async()=>{
    let r;
@@ -73,15 +73,19 @@ export async function open(o,data){
     r=await API.put(url,{...b,confirmar:true})
    }
    Object.assign(data,r);dirty=snapshot!==p;
-   if(!dirty)localStorage.removeItem(cache);else changed();
+   if(!dirty){try{localStorage.removeItem(cache)}catch{}}else changed();
    indicator();msg('Revisão '+r.rev+' salva.');updateScene()
   })();
   try{await saving}finally{saving=null}
  }
  function apply(next,normalize=false,keep=false){
-  if(!edit)return;
-  if(normalize)G.split(next);
+  if(!edit||closed)return;
+  if(normalize){
+   if(next.walls.some(w=>G.len(w)<.001))throw Error('Parede sem comprimento.');
+   G.split(next)
+  }
   const nextModel=G.model(next);
+  if(normalize&&nextModel.rooms.length<m.rooms.length&&next.walls.length>=p.walls.length&&!confirm('A edição abre ou une ambientes fechados. Continuar?'))return;
   if(!keep){undo.push(p);if(undo.length>60)undo.shift();redo=[]}
   p=next;m=nextModel;changed();paint()
  }
@@ -108,7 +112,7 @@ export async function open(o,data){
   svg.setAttribute('viewBox',[x,y,w,h].join(' '));
   const grid=(size,name,color)=>`<pattern id="${name}" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><path d="M${size} 0H0V${size}" fill="none" stroke="${color}" stroke-width="${1.3/zoom}"/></pattern><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${name})"/>`;
   const prog=mode==='Projeto final'&&time===null?null:status(o,data,p,m,mode,time).result;
-  svg.innerHTML=grid(step,'pl-minor','#e0e7eb')+grid(step*5,'pl-major','#c5d2da')+render(p,m,sel,{progress:prog})+'<g pointer-events="none" class="pl-guide"></g>';
+  svg.innerHTML=grid(step,'pl-minor','#e0e7eb')+grid(step*5,'pl-major','#c5d2da')+render(p,m,piece?[...sel,piece]:sel,{progress:prog})+'<g pointer-events="none" class="pl-guide"></g>';
   $('[data-scale]').textContent=`Grade ${fmt(step*100)} cm · ${fmt(zoom)} px/m · ${fmt(m.totals['Útil (m²)'])} m² úteis`;
   const tip=$('.pl-tip');tip.textContent=start?'Próximo ponto · digite a medida em m + Enter · Esc encerra':tool==='Selecionar'?(p.walls.length?'Selecione ou arraste · Shift para agrupar':'Comece com Parede ou Cômodo'):tool==='Mover'?'Arraste o fundo para navegar':tool==='Calibrar'?'Marque dois pontos da imagem':tool+' · clique para posicionar';tip.hidden=!!sel.length&&!start
  }
@@ -119,7 +123,8 @@ export async function open(o,data){
  }
  function select(id){
   const part=m.pieces.find(e=>e.id===id);piece=part?.id;sel=[part?.wall?.id||id];
-  if(tab!=='Execução')tab=part&&!find(p,sel[0])?'Execução':'Desenho';
+  if(part?.panel)msg('Placa '+part.id+(part.cropped?' · recorte':''));
+  if(tab!=='Execução')tab=can('andamento:ver')&&part&&!find(p,sel[0])?'Execução':'Desenho';
   if(innerWidth<=680)root.classList.remove('fold');paint()
  }
  async function switchView(k){
@@ -166,14 +171,14 @@ export async function open(o,data){
    if(edit)html+='<details '+(refMode?'open':'')+'><summary>Referência</summary><input data-import type="file" accept="image/png,image/jpeg,image/webp,application/pdf">'+(p.ref?form('ref',p.ref,[['opacity','Opacidade (0 a 1)'],['rotation','Rotação (°)'],['width','Largura (m)'],['lock','Bloquear','checkbox'],['hidden','Ocultar','checkbox']])+button('calibrate','Calibrar')+button('removeRef','Remover'):'')+'</details>'
   }
   if(tab==='Projeto'){
-   html='<h3>Configuração da obra</h3>'+form('settings',s,[['roof','Cobertura','',['','Uma água','Duas águas','Quatro águas','Laje']],['slope','Inclinação (%)'],['level','Altura da base (m)'],['eaves','Beiral (m)'],['postX','Pilar · largura (m)'],['postY','Pilar · profundidade (m)'],['spacing','Vão máximo entre pilares (m)'],['labor','Mão de obra (R$/m² líquido)'],['corners','Cantos e encontros','text'],['cuts','Recortes','text'],['lintel','Sobre vãos','text']]);
+   html='<h3>Configuração da obra</h3>'+form('settings',s,[['roof','Cobertura','',['','Uma água','Duas águas','Quatro águas','Laje']],['slope','Inclinação (%)'],['level','Altura da base (m)'],['eaves','Beiral (m)'],['postX','Pilar · largura (m)'],['postY','Pilar · profundidade (m)'],['spacing','Distância máxima entre eixos (m)'],['between','Modular entre pilares automáticos','checkbox'],['labor','Mão de obra (R$/m² líquido)'],['corners','Cantos e encontros','text'],['cuts','Recortes','text'],['lintel','Sobre vãos','text']]);
    html+='<h3>Placas pré-moldadas</h3>'+p.panels.map((v,i)=>`<details ${!v.name?'open':''}><summary>${esc(v.name||'Novo modelo')}</summary>${form('model'+i,v,[['name','Nome','text'],['width','Comprimento (m)'],['h','Altura (m)'],['t','Espessura (m)'],['weight','Peso (kg)'],['cost','Custo unitário (R$)'],['price','Venda (R$)'],['loss','Perda (%)'],['material','Material','text'],['rules','Montagem','text'],['stock','Material em estoque','',[['','Sem vínculo'],...APP.S.materiais.map(v=>[v.id,v.nome])]]])}</details>`).join('');
-   html+='<div class="pl-row">'+button('newPanel','Nova placa')+button('catalog','Usar catálogo')+(can('admin:config')?button('publish','Salvar padrões da empresa'):'')+'</div><p>As regras em texto são orientações para conferência técnica. Modulação pelos eixos, sem descontar os pilares.</p>'
+   html+='<div class="pl-row">'+button('newPanel','Nova placa')+button('catalog','Usar catálogo')+(can('admin:config')?button('publish','Salvar padrões da empresa'):'')+'</div><p>As regras em texto são orientações para conferência técnica. Por padrão, modulação pelos eixos. A opção entre pilares desconta as projeções dos pilares automáticos.</p>'
   }
   if(tab==='Medições')html='<h3>Estimativas</h3>'+report().map(([k,v])=>stat(k,v)).join('')+'<h3>Memória de cálculo</h3><p>'+memory+'</p>';
   if(tab==='Execução'){
    const r=status(o,data,p,m,mode,time),list=m.pieces.filter(e=>!sel.length||sel.includes(e.wall?.id)||sel.includes(e.id)||e.id===piece);
-   html='<h3>Visualização</h3>'+input('view',{mode},'mode','Exibir','',['Projeto final','Andamento real','Comparativo'])+form('view',visual,[['hideRoof','Ocultar cobertura','checkbox'],['hideOuter','Ocultar externas','checkbox'],['seams','Juntas das placas','checkbox']])+
+   html='<h3>Visualização</h3>'+input('view',{mode},'mode','Exibir','',['Projeto final','Andamento real','Comparativo'])+form('view',visual,[['hideRoof','Ocultar cobertura','checkbox'],['hideOuter','Ocultar externas','checkbox'],['seams','Juntas das placas','checkbox'],['cuts','Realçar recortes','checkbox']])+
    '<label>Simular · '+(time===null?'desligado':Math.round(time*100)+'%')+'<input data-time type="range" min="0" max="100" value="'+(time||0)*100+'"></label>'+button('resetTime','Sair da simulação')+
    '<h3>Acompanhamento</h3>'+form('settings',s,[['manual','Execução manual','checkbox'],['reverse','Ordem inversa','checkbox']])+
    stat(time!==null?'Simulação':s.manual?'Avanço físico':'Simulação por passos',r.pct+'%')+'<p>Percentual físico por fase, separado do avanço oficial dos passos. Fundação ilustrativa.</p>'+
@@ -190,22 +195,24 @@ export async function open(o,data){
   fields.innerHTML=html+m.warnings.map(t=>'<p class="warn">'+esc(t)+'</p>').join('');
   fields.querySelectorAll('details').forEach(d=>{if(expanded.includes(d.firstChild.textContent))d.open=true});
   if(room)fields.querySelector('input').setAttribute('list','plRooms');
+  if(!can('andamento:ver'))root.querySelector('[data-c=Execução]').disabled=true;
+  if(!execute)fields.querySelectorAll('[data-key=manual]').forEach(el=>el.disabled=true);
   if(!edit)fields.querySelectorAll('input:not([data-group=view],[data-time],[data-photo],[data-note],[data-search],[data-area],[data-rooms]),select[data-group]:not([data-group=view]),[data-c^=restore],[data-c=delete],[data-c=publish],[data-c=catalog],[data-c=template],[data-c=newPanel]').forEach(el=>el.disabled=true);
   if(tab==='Modelos')results();fields.parentNode.scrollTop=pos
  }
- const memory='Útil = polígonos fechados entre faces internas. Construída = útil + união das paredes em planta, sem varandas soltas. Bruta = comprimento no eixo × altura. Líquida = bruta − vãos. Cada célula restante conta uma placa, mesmo recortada. Compra = arredondamento para cima por modelo com perdas. Sem reaproveitamento nem desconto de pilares. Cobertura = projeção × √(1 + inclinação²). Valores parciais sujeitos à validação técnica.';
+ const memory='Útil = polígonos fechados entre faces internas. Construída = útil + união das paredes em planta, sem varandas soltas. Paredes internas e externas conforme a classificação na seleção. Bruta = comprimento no eixo × altura. Líquida = bruta − vãos. Cada célula restante conta uma placa, mesmo recortada. Compra = arredondamento para cima por modelo com perdas. Sem reaproveitamento. Desconto de pilares automáticos só se ativado no Projeto. Cobertura = projeção × √(1 + inclinação²). Valores parciais sujeitos à validação técnica.';
  function report(){
   const rows=Object.entries(m.totals).map(([k,v])=>[k,fmt(v)]);
   m.rooms.forEach((r,i)=>rows.push([r.label?.name||'Ambiente '+(i+1),fmt(r.area)+' m²']));
   let cost=0,sale=0,priced=true,sold=true;
   for(const [v,n] of m.counts){
-   const stock=APP.by(APP.S.materiais,v.stock),q=Math.ceil(n*(1+(v.loss||0)/100)),unit=v.cost??(stock?.custo!=null?stock.custo/100:null);
+   const stock=APP.by(APP.S.materiais,v.stock),q=Math.ceil(n*(1+(v.loss||0)/100)),unit=v.cost??(stock?.custo!=null?stock.custo:null);
    rows.push([v.name+' · '+n+' + '+(v.loss??'perda não definida')+(v.loss!=null?'%':''),q+' un.']);
    if(stock)rows.push(['Estoque · '+stock.nome,stock.qtd+' '+stock.un]);
    if(unit==null)priced=false;else cost+=Math.round(unit*100)*q;
    if(v.price==null)sold=false;else sale+=Math.round(v.price*100)*q
   }
-  rows.push(['Custo de placas',priced&&m.counts.size?APP.brl(cost):'Incompleto'],['Venda de placas',sold&&m.counts.size?APP.brl(sale):'Incompleto'],['Mão de obra',p.settings.labor!=null?APP.brl(Math.round(p.settings.labor*100*m.totals['Área líquida (m²)'])):'Sem tarifa'],['Orçamento da obra',APP.brl(o.orcamento)]);return rows
+  rows.push(['Custo de placas',priced&&m.counts.size?APP.brl(cost/100):'Incompleto'],['Venda de placas',sold&&m.counts.size?APP.brl(sale/100):'Incompleto'],['Mão de obra',p.settings.labor!=null?APP.brl(Math.round(p.settings.labor*100*m.totals['Área líquida (m²)'])/100):'Sem tarifa'],['Orçamento da obra',APP.brl(o.orcamento)]);return rows
  }
  function results(){
   const el=$('[data-results]');if(!el)return;
@@ -218,7 +225,7 @@ export async function open(o,data){
   const {group,key}=el.dataset,v=el.type==='checkbox'?el.checked:el.type==='number'?el.value===''?undefined:el.valueAsNumber:el.value;
   if(typeof v==='number'&&(!Number.isFinite(v)||v<0&&!['angle','rotation'].includes(key)))throw Error('Revise o valor.');
   if(group==='view'){if(key==='mode'){mode=v;time=null}else visual[key]=v;paint();return}
-  if(group==='draft'){draft[key]=v;return}
+  if(group==='draft'){if(v===undefined)delete draft[key];else draft[key]=v;return}
   mutate(n=>{
    if(group==='room'){
     const r=m.rooms[+sel[0].split(':')[1]];
@@ -227,7 +234,7 @@ export async function open(o,data){
    const a=group==='element'?find(n,sel[0]):group.startsWith('model')?n.panels[+group.slice(5)]:n[group];
    if(['length','angle'].includes(key)){
     const d=key==='length'?v:G.len(a),t=key==='angle'?v*Math.PI/180:G.angle(a);
-    if(!d||!Number.isFinite(t))throw Error('Medida inválida.');
+    if(!(d>0)||!Number.isFinite(t))throw Error('Medida inválida.');
     movePoints(n,new Map([[G.key(a.b),[a.a[0]+d*Math.cos(t),a.a[1]+d*Math.sin(t)]]]));return
    }
    if(a.a&&a.b&&['width','depth'].includes(key)){
@@ -272,12 +279,14 @@ export async function open(o,data){
   if(['Parede','Cômodo','Perímetro'].includes(tool)&&(!s.h||!s.t)){root.classList.remove('fold');throw Error('Informe altura e espessura no painel.')}
   if(['Porta','Janela','Abertura'].includes(tool)){
    const near=nearest(a);if(!near||near.d>Math.max(.25,14/zoom))throw Error('Posicione sobre uma parede.');
+   if(!draft.h||!draft.width||draft.sill==null)throw Error('Informe largura, altura e peitoril.');
    const g={...draft,id:G.id(),wall:near.w.id,d:near.t-draft.width/2};
    const n=clone(p);n.gaps.push(g);apply(n);return
   }
   if(tool==='Texto'){const name=prompt('Texto');if(name)mutate(n=>n.items.push({id:G.id(),kind:tool,a,b:a,h:1,name}));return}
   if(tool==='Pilar'){
    const {width,depth,h}=draft;
+   if(!width||!depth||!h)throw Error('Informe as dimensões do pilar.');
    mutate(n=>n.items.push({id:G.id(),kind:tool,a:[a[0]-width/2,a[1]-depth/2],b:[a[0]+width/2,a[1]+depth/2],h}));return
   }
   if(!start){start=first=a;paint();return}
@@ -298,12 +307,13 @@ export async function open(o,data){
   start=chain&&G.dist(a,first)>.0001?a:null;typed='';paint()
  }
  function numeric(v){
-  const d=Number(v.replace(',','.'));if(!start||!d||d<0)throw Error('Informe uma distância positiva.');
+  const d=Number(v.replace(',','.'));if(!start||!Number.isFinite(d)||d<=0)throw Error('Informe uma distância positiva.');
   const t=cursor&&G.dist(cursor,start)>.001?G.angle({a:start,b:cursor}):0;
   addPoint([start[0]+d*Math.cos(t),start[1]+d*Math.sin(t)])
  }
  function remove(){
   if(!sel.length||!edit)return;
+  if(sel.some(id=>p.walls.some(w=>w.id===id))&&!confirm('Excluir os trechos selecionados e suas aberturas? O perímetro pode ficar aberto.'))return;
   const ids=sel;sel=[];piece=null;
   mutate(n=>{for(const k of ['walls','items','gaps'])n[k]=n[k].filter(i=>!ids.includes(i.id)&&!ids.includes(i.wall));
    n.labels=n.labels.filter(l=>!ids.some(id=>id.startsWith('room:')&&m.rooms[+id.slice(5)]?.label?.id===l.id))})
@@ -331,13 +341,13 @@ export async function open(o,data){
   if(e.button||(['Selecionar','Mover'].includes(tool)&&!id)){
    drag={pan:true,x:e.clientX,y:e.clientY,ox,oy};return
   }
-  if(tool==='Apagar'){if(id){sel=[id];remove()}return}
+  if(tool==='Apagar'){if(id&&find(p,id)){sel=[id];remove()}return}
   if(['Porta','Janela','Abertura'].includes(tool)){drag={gap:true};return}
   if(['Selecionar','Mover'].includes(tool)){
    if(!id)return;
    if(e.shiftKey){sel=sel.includes(id)?sel.filter(k=>k!==id):[...sel,id];paint();return}
-   if(!sel.includes(id))select(id);
-   if(edit&&!id.startsWith('room:'))drag={id,end:el.dataset.end,from:raw(e)};
+   if(!sel.includes(id)||piece!==id&&id.includes(':'))select(id);
+   if(edit&&(find(p,id)||id==='ref'))drag={id,end:el.dataset.end,from:raw(e)};
    return
   }
   try{addPoint(snap(e))}catch(err){msg(err.message)}
@@ -401,7 +411,7 @@ export async function open(o,data){
    try{await save()}catch(e){if(!confirm(e.message+' Fechar e manter o rascunho local?'))return}
    if(dirty&&saving)return;
    if(document.fullscreenElement===root)await document.exitFullscreen();
-   closed=true;clearTimeout(timer);ro.disconnect();scene?.dispose();root.remove();window.removeEventListener('beforeunload',warn);
+   dispose();
    await APP.reload();APP.render()
   },
   fold(){root.classList.toggle('fold')},save,undo:()=>travel(true),redo:()=>travel(false),fit,
@@ -423,8 +433,8 @@ export async function open(o,data){
   })},
   async publish(){
    if(!confirm('Atualizar os padrões da empresa para novas plantas?'))return;
-   const {h,t,panel,postX,postY,spacing,corners,cuts,lintel,labor}=p.settings;
-   data.catalog=await API.put('/api/catalogo-planta',{versao:data.catalog.versao,panels:p.panels,settings:{h,t,panel,postX,postY,spacing,corners,cuts,lintel,labor}});msg('Padrões publicados.')
+   const {h,t,panel,postX,postY,spacing,between,corners,cuts,lintel,labor}=p.settings;
+   data.catalog=await API.put('/api/catalogo-planta',{versao:data.catalog.versao,panels:p.panels,settings:{h,t,panel,postX,postY,spacing,between,corners,cuts,lintel,labor}});msg('Padrões publicados.')
   },
   async template(){
    const nome=prompt('Nome do modelo');if(!nome)return;
@@ -437,7 +447,7 @@ export async function open(o,data){
   const k=b.dataset.c;
   try{
    if(b.dataset.tool)return configure(b.dataset.tool);
-   if(k in commands)return await commands[k]();
+   if(Object.hasOwn(commands,k))return await commands[k]();
    if(['done','undone','wallDone','baseDone'].includes(k))return await record(k);
    if(k.startsWith('restore'))return replace(await API.get(url+'/versoes/'+k.slice(7)));
    if(k.startsWith('apply'))return replace(library[+k.slice(5)].p);
@@ -477,7 +487,7 @@ export async function open(o,data){
     const action={z:e.shiftKey?'redo':'undo',y:'redo',c:'copy',v:'paste',s:'save'}[k];
     if(action){e.preventDefault();Promise.resolve(commands[action]()).catch(e=>msg(e.message))}return
    }
-   if(k==='escape'){configure('Selecionar');return}
+   if(k==='escape'){if(layout==='3D'){sel=[];piece=null;paint()}else configure('Selecionar');return}
    if(start&&/^[\d.,]$/.test(k)){typed+=k;msg(typed+' m');return}
    if(start&&k==='backspace'){typed=typed.slice(0,-1);msg(typed+' m');return}
    if(start&&k==='enter'&&typed){e.preventDefault();numeric(typed);return}
@@ -487,7 +497,12 @@ export async function open(o,data){
  };
  const warn=e=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);
  const ro=new ResizeObserver(()=>draw());ro.observe(map);
- const local=localStorage.getItem(cache);
+ function dispose(){
+  closed=true;clearTimeout(timer);ro.disconnect();scene?.dispose();root.remove();window.removeEventListener('beforeunload',warn);delete APP.closePlan
+ }
+ APP.closePlan=dispose;
+ let local;try{local=localStorage.getItem(cache)}catch{}
+
  if(local&&edit)try{
   const d=JSON.parse(local);if(confirm('Recuperar rascunho local da revisão '+d.rev+'? A atual é '+data.rev+'.'))apply(d.p)
  }catch(e){msg(e.message)}

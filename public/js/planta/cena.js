@@ -61,7 +61,7 @@ export function cena(host,select){
     visible.set(w.id,Math.max(visible.get(w.id)||0,alpha));
     for(const [a,b,A,B] of e.parts){
      const d=e.panel&&opt.seams?Math.min(.009,(A-a)*.1,(B-b)*.1):0;
-     box(id,G.at(w,a+d),G.at(w,A-d),b+d,B-b-2*d,w.t,w.color||0xedebe4,alpha)
+     box(id,G.at(w,a+d),G.at(w,A-d),b+d,B-b-2*d,w.t,opt.cuts&&e.cropped?0xe7a944:w.color||0xedebe4,alpha)
     }
    }else if(e.item){
     const i=e.item,[a,b,A,B]=G.bounds([i.a,i.b]),n=i.kind==='Escada'?10:1;
@@ -69,6 +69,14 @@ export function cena(host,select){
    }else if(e.path&&!opt.hideRoof){
     const pts=e.path.slice(0,-1),tri=T.ShapeUtils.triangulateShape(pts.map(([x,y])=>new T.Vector2(x,y)),[]);
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts.flatMap(([x,y,h])=>[x,h,y]),3));geo.setIndex(tri.flat());geo.computeVertexNormals();
+    // Fechamento vertical ilustrativo das bordas externas inclinadas.
+    const base=p.settings.level;
+    for(let i=0;i<pts.length;i++){
+     const [x,y,h]=pts[i],[a,b,k]=pts[(i+1)%pts.length];
+     if(Math.max(h,k)<=base||m.pieces.some(q=>q!==e&&q.path?.some(([u,v],j)=>u===a&&v===b&&q.path[j+1]?.[0]===x&&q.path[j+1]?.[1]===y)))continue;
+     const face=new T.BufferGeometry();face.setAttribute('position',new T.Float32BufferAttribute([x,base,y,x,h,y,a,k,b,a,base,b],3));face.setIndex([0,1,2,0,2,3]);face.computeVertexNormals();
+     const side=new T.Mesh(face,material(0xd8d4c9,alpha*f));side.userData.id=id;mesh.add(side)
+    }
     const roof=new T.Mesh(geo,material(opt.selected===id?0x24b69e:0x596775,alpha*f));roof.userData.id=id;roof.castShadow=true;mesh.add(roof)
    }
   }
