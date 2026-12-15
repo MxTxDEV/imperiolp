@@ -1,3 +1,4 @@
+import { roomDialog, opening } from './assistente.js';
 import { render, line, sheet, fmt } from './desenho.js';
 const G = window.PlantaMotor,
   { esc, can } = APP,
@@ -140,7 +141,7 @@ export async function open(o, data) {
        `<button title="${k}" data-tool="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>${k}</button>`,
    )
    .join('')}</div>
- <div class="pl-stage"><div class="pl-map"><svg xmlns="http://www.w3.org/2000/svg"></svg><span class="pl-tip"></span></div>
+ <div class="pl-stage"><div class="pl-map"><svg xmlns="http://www.w3.org/2000/svg"></svg><span class="pl-tip"></span><div class="pl-guidebar"></div><div class="pl-live" hidden></div></div>
  <div class="pl-three" hidden><div class="pl-view"></div><div class="pl-float">${[
    ['top', 'Superior'],
    ['front', 'Frente'],
@@ -157,11 +158,45 @@ export async function open(o, data) {
     fields = $('.pl-fields'),
     three = $('.pl-three'),
     host = $('.pl-view');
+  const narrow = window.matchMedia('(max-width:680px)');
+  const syncPanel = () => root.classList.toggle('fold', narrow.matches);
+  syncPanel();
+  narrow.addEventListener('change', syncPanel);
   document.body.append(root);
   root.focus();
   const msg = (t) => {
     $('[data-msg]').textContent = notice = t;
   };
+  const bar = $('.pl-guidebar'),
+    live = $('.pl-live');
+  bar.onpointerdown = bar.onpointerup = bar.onwheel = (e) => e.stopPropagation();
+  function controls() {
+    live.hidden = true;
+    const chain = ['Parede', 'Perímetro'].includes(tool);
+    let content = '';
+    if (edit && tool === 'Selecionar' && !p.walls.length && !p.items.length && !p.ref)
+      content =
+        button('room', '+ Cômodo por medidas', 'primary') +
+        button('outline', 'Desenhar perímetro') +
+        button('templates', 'Modelos');
+    if (edit && tool === 'Cômodo' && (start || !p.walls.length))
+      content = button('room', 'Definir medidas', 'primary') + button('finish', 'Sair');
+    if (chain && start) {
+      content =
+        '<input aria-label="Distância em metros" data-distance inputmode="decimal" placeholder="Metros">' +
+        ['←', '↑', '↓', '→'].map((v, i) => button('dir' + i, v)).join('') +
+        (first && G.dist(first, start) > 0.001 ? button('connect', 'Fechar traçado') : '') +
+        button('finish', 'Concluir');
+    }
+    if (edit && sel.length === 1 && selected() && !selected().kind)
+      content = button('extendA', 'Continuar do início') + button('extendB', 'Continuar do fim');
+    bar.hidden = !content;
+    if (bar.dataset.html !== content || bar.anchor !== start) {
+      bar.innerHTML = content;
+      bar.dataset.html = content;
+      bar.anchor = start;
+    }
+  }
   function indicator() {
     $('[data-save]').textContent = dirty ? 'Pendente' : data.rev ? 'Salvo · v' + data.rev : edit ? 'Nova planta' : 'Leitura';
     $('[data-c=undo]').disabled = !undo.length;
@@ -305,6 +340,10 @@ export async function open(o, data) {
     if (start && ['Parede', 'Perímetro', 'Cômodo'].includes(tool) && (!p.settings.h || !p.settings.t))
       tip.textContent = 'Início marcado · clique no segundo ponto para definir as medidas';
     tip.hidden = !!sel.length && !start;
+    if (tool === 'Cômodo')
+      tip.textContent = start ? 'Indique o canto oposto ou defina as medidas' : 'Marque o primeiro canto do cômodo';
+    if (['Porta', 'Janela', 'Abertura'].includes(tool)) tip.textContent = 'Aproxime o cursor da parede para conferir o vão';
+    controls();
   }
   function updateScene() {
     if (!scene || three.hidden) return;
@@ -454,8 +493,7 @@ export async function open(o, data) {
             ['free', 'Desativar encaixe', 'checkbox'],
           ]) +
           '<p>Use Shift para travar o eixo. Digite a distância em metros e pressione Enter. Esc encerra o traçado.</p>';
-      if (start && ['Parede', 'Perímetro'].includes(tool))
-        html += '<label>Comprimento (m)<input data-length type="number" step="any"></label>' + button('length', 'Aplicar medida');
+
       html +=
         '<div class="pl-row">' +
         (a || sel.length > 1 ? button('copy', 'Copiar') + button('delete', 'Excluir') : '') +
@@ -616,7 +654,15 @@ export async function open(o, data) {
           .join('') +
         '<label>Importar projeto JSON<input data-json type="file" accept=".json"></label>';
     const expanded = [...fields.querySelectorAll('details[open] summary')].map((n) => n.textContent);
-    fields.innerHTML = html + m.warnings.map((t) => '<p class="warn">' + esc(t) + '</p>').join('');
+    const warnings = m.warnings.map((t) => '<p class="warn">' + esc(t) + '</p>').join('');
+    if (edit && tab === 'Desenho' && innerWidth <= 680) html = button('fold', 'Voltar ao desenho', 'primary') + html;
+    fields.innerHTML =
+      html +
+      (warnings && p.walls.length
+        ? tab === 'Desenho'
+          ? '<details><summary>Conferir projeto (' + m.warnings.length + ')</summary>' + warnings + '</details>'
+          : warnings
+        : '');
     fields.querySelectorAll('details').forEach((d) => {
       if (expanded.includes(d.firstChild.textContent)) d.open = true;
     });
@@ -763,6 +809,11 @@ export async function open(o, data) {
     return a.map((v) => +v.toFixed(6));
   }
   function configure(k) {
+    fields.parentNode.scrollTop = 0;
+    if (!['Mover', 'Selecionar', 'Medir'].includes(k)) {
+      mode = 'Projeto final';
+      time = null;
+    }
     tool = k;
     start = first = cursor = piece = lastTyped = null;
     typed = '';
@@ -823,7 +874,9 @@ export async function open(o, data) {
       const near = nearest(a);
       if (!near || near.d > Math.max(0.25, 14 / zoom)) throw Error('Posicione sobre uma parede.');
       if (!draft.h || !draft.width || draft.sill == null) throw Error('Informe largura, altura e peitoril.');
-      const g = { ...draft, id: G.id(), wall: near.w.id, d: near.t - draft.width / 2 };
+      const placement = opening(near.w, near.t, draft, p.gaps);
+      if (placement.error) throw Error(placement.error);
+      const g = { ...draft, id: G.id(), wall: near.w.id, d: placement.d };
       const n = clone(p);
       n.gaps.push(g);
       apply(n);
@@ -989,7 +1042,9 @@ export async function open(o, data) {
     drag = null;
     draw();
   };
+  map.onpointerleave = () => (live.hidden = true);
   map.onpointermove = (e) => {
+    if (bar.contains(e.target)) return;
     if (drag?.pan) {
       ox = drag.ox + e.clientX - drag.x;
       oy = drag.oy + e.clientY - drag.y;
@@ -1003,19 +1058,47 @@ export async function open(o, data) {
     const [x, y] = cursor,
       r = 6 / zoom;
     let hint = '';
+    if (bar.contains(e.target)) return;
+    live.hidden = true;
+    function badge(message, error = false) {
+      live.hidden = false;
+      live.textContent = message;
+      live.classList.toggle('bad', error);
+      const rect = map.getBoundingClientRect();
+      live.style.left = Math.max(6, Math.min(e.clientX - rect.left + 15, rect.width - live.offsetWidth - 6)) + 'px';
+      live.style.top = Math.max(6, e.clientY - rect.top - 46) + 'px';
+    }
+    const moving = drag?.id && find(p, drag.id);
+    if (['Porta', 'Janela', 'Abertura'].includes(tool) || moving?.wall) {
+      const near = nearest(raw(e)),
+        gap = moving?.wall ? moving : draft;
+      if (near && near.d <= Math.max(0.25, 14 / zoom)) {
+        const { w, t } = near,
+          { d, error } = opening(w, t, gap, p.gaps);
+        const color = error ? '#ba4040' : '#068374';
+        hint = line(w.a, w.b, color, Math.max(w.t, 9 / zoom), 'opacity=".4"');
+        if (d != null) hint += line(G.at(w, d), G.at(w, d + gap.width), color, Math.max(w.t, 10 / zoom));
+        badge(error || fmt(d) + ' m  |  ' + fmt(gap.width) + ' m  |  ' + fmt(G.len(w) - d - gap.width) + ' m', !!error);
+      }
+    }
     if (start) {
       const L = G.dist(start, cursor);
-      hint =
-        (['Cômodo', 'Varanda', 'Escada'].includes(tool)
-          ? `<polygon points="${G.rect(start, cursor).join(' ')}" fill="#189a9015" stroke="#108778" stroke-width="${2 / zoom}"/>`
-          : line(start, cursor, '#13857b', p.settings.t || 2 / zoom)) +
-        `<text x="${x + r}" y="${y - r}" font-size="${14 / zoom}" fill="#126560">${fmt(L)} m</text>`;
+      const dx = Math.abs(x - start[0]),
+        dy = Math.abs(y - start[1]);
+      badge(
+        ['Cômodo', 'Varanda', 'Escada'].includes(tool)
+          ? fmt(dx) + ' × ' + fmt(dy) + ' m · ' + fmt(dx * dy) + ' m²'
+          : fmt(L) + ' m · ' + Math.round((Math.atan2(start[1] - y, x - start[0]) * 180) / Math.PI) + '°',
+      );
+      hint = ['Cômodo', 'Varanda', 'Escada'].includes(tool)
+        ? `<polygon points="${G.rect(start, cursor).join(' ')}" fill="#189a9015" stroke="#108778" stroke-width="${2 / zoom}"/>`
+        : line(start, cursor, '#13857b', p.settings.t || 2 / zoom);
     }
     if (drag?.id && drag.end) {
       const w = find(p, drag.id);
       hint = line(w[drag.end === 'a' ? 'b' : 'a'], cursor);
     }
-    if (drag?.id && !drag.end) hint = line(drag.from, cursor);
+    if (drag?.id && !drag.end && !moving?.wall) hint = line(drag.from, cursor);
     if (start || drag || tool !== 'Selecionar')
       hint += `<path d="M${x} ${y - 2000}v4000M${x - 2000} ${y}h4000" fill="none" stroke="#188778" stroke-dasharray="${r}" stroke-width="${1 / zoom}"/><circle cx="${x}" cy="${y}" r="${r}" fill="white" stroke="#188778" stroke-width="${2 / zoom}"/>`;
     g.innerHTML = hint;
@@ -1057,8 +1140,10 @@ export async function open(o, data) {
           if (obj.wall) {
             if (!sel.includes(obj.wall)) {
               const { w, t } = nearest(a);
+              const placement = opening(w, t, obj, n.gaps);
+              if (placement.error) throw Error(placement.error);
               obj.wall = w.id;
-              obj.d = t - obj.width / 2;
+              obj.d = placement.d;
             }
           } else if (obj.kind) {
             obj.a = shift(obj.a);
@@ -1105,7 +1190,72 @@ export async function open(o, data) {
     apply(clone(n));
     fit();
   }
+  function extend(k) {
+    const a = selected()[k];
+    configure('Parede');
+    start = first = a;
+    paint();
+  }
+  function directed(i) {
+    const input = $('[data-distance]'),
+      d = Number(input.value.replace(',', '.'));
+    if (!(d > 0 && d <= 1000)) {
+      input.focus();
+      throw Error('Informe a distância em metros.');
+    }
+    const [dx, dy] = [
+      [-1, 0],
+      [0, -1],
+      [0, 1],
+      [1, 0],
+    ][i];
+    lastTyped = null;
+    root.focus();
+    addPoint([start[0] + d * dx, start[1] + d * dy]);
+  }
   const commands = {
+    extendA: () => extend('a'),
+    extendB: () => extend('b'),
+    finish: () => configure('Selecionar'),
+    connect: () => addPoint(first),
+    outline: () => configure('Perímetro'),
+    templates: () => {
+      root.classList.remove('fold');
+      return loadTab('Modelos');
+    },
+    room() {
+      const origin = start || [0, 0];
+      roomDialog(root, p.settings, !!start, (dx, dy, h, t, name) => {
+        const n = clone(p),
+          end = [origin[0] + dx, origin[1] + dy],
+          pts = G.rect(origin, end);
+        n.settings.h = h;
+        n.settings.t = t;
+        pts.forEach((a, i) =>
+          n.walls.push({
+            id: G.id(),
+            a,
+            b: pts[(i + 1) % 4],
+            h,
+            t,
+            internal: !!n.settings.internal,
+            panel: n.settings.panel || '',
+          }),
+        );
+        G.split(n);
+        const center = [origin[0] + dx / 2, origin[1] + dy / 2];
+        const rooms = G.model(n).rooms;
+        if (rooms.length <= m.rooms.length) throw Error('Esse contorno não cria um novo ambiente.');
+        if (name) {
+          const room = rooms.find((r) => G.inside(center, r.poly[0]) && !r.label);
+          if (!room) throw Error('Confira o centro do cômodo e as paredes existentes.');
+          n.labels.push({ id: G.id(), a: room.a, name });
+        }
+        apply(n);
+        configure('Selecionar');
+        fit();
+      });
+    },
     async close() {
       try {
         await save();
@@ -1138,7 +1288,7 @@ export async function open(o, data) {
     paste,
     delete: remove,
     join: () => mutate((n) => G.join(n, ...sel.map((id) => find(n, id)))),
-    length: () => numeric($('[data-length]').value),
+
     clear() {
       piece = null;
       sel = [];
@@ -1195,6 +1345,7 @@ export async function open(o, data) {
     if (!b) return;
     const k = b.dataset.c;
     try {
+      if (k?.startsWith('dir')) return directed(+k.slice(3));
       if (b.dataset.tool) return configure(b.dataset.tool);
       if (Object.hasOwn(commands, k)) return await commands[k]();
       if (['done', 'undone', 'wallDone', 'baseDone'].includes(k)) return await record(k);
@@ -1273,7 +1424,18 @@ export async function open(o, data) {
   root.onkeydown = (e) => {
     e.stopPropagation();
     if (e.target.matches('input,select,textarea')) {
-      if (e.key === 'Enter' && e.target.matches('[data-length]')) commands.length();
+      if (e.target.matches('[data-distance]')) {
+        const i = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].indexOf(e.key);
+        try {
+          if (i >= 0) {
+            e.preventDefault();
+            directed(i);
+          } else if (e.key === 'Enter') numeric(e.target.value);
+          else if (e.key === 'Escape') configure('Selecionar');
+        } catch (err) {
+          msg(err.message);
+        }
+      }
       return;
     }
     const k = e.key.toLowerCase();
@@ -1294,13 +1456,25 @@ export async function open(o, data) {
         } else configure('Selecionar');
         return;
       }
-      if (start && /^[\d.,]$/.test(k)) {
+      if (
+        start &&
+        ['Parede', 'Perímetro'].includes(tool) &&
+        ['arrowleft', 'arrowup', 'arrowdown', 'arrowright'].includes(k) &&
+        typed
+      ) {
+        e.preventDefault();
+        directed(['arrowleft', 'arrowup', 'arrowdown', 'arrowright'].indexOf(k));
+        return;
+      }
+      if (start && !['Cômodo', 'Varanda', 'Escada'].includes(tool) && /^[\d.,]$/.test(k)) {
         typed += k;
+        if ($('[data-distance]')) $('[data-distance]').value = typed;
         msg(typed + ' m');
         return;
       }
       if (start && k === 'backspace') {
         typed = typed.slice(0, -1);
+        if ($('[data-distance]')) $('[data-distance]').value = typed;
         msg(typed + ' m');
         return;
       }
@@ -1309,7 +1483,7 @@ export async function open(o, data) {
         numeric(typed);
         return;
       }
-      if (k === 'delete' || k === 'backspace') remove();
+      if ((k === 'delete' || k === 'backspace') && sel.length) remove();
       if (edit && k === 'p') configure('Parede');
     } catch (err) {
       msg(err.message);
@@ -1341,6 +1515,7 @@ export async function open(o, data) {
     closed = true;
     clearTimeout(timer);
     ro.disconnect();
+    narrow.removeEventListener('change', syncPanel);
     scene?.dispose();
     root.remove();
     window.removeEventListener('beforeunload', warn);

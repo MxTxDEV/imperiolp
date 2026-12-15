@@ -4,6 +4,14 @@ Abra **Obras → detalhe → Planta da obra**. No cadastro também é possível 
 
 ## Primeiro desenho
 
+Para começar com um ambiente retangular, escolha **Cômodo por medidas**. Informe o nome, largura e comprimento entre eixos, altura e espessura das paredes. Confira a área livre estimada e confirme. Para começar em um canto específico, selecione **Cômodo**, toque no ponto da grade e use **Definir medidas**. A direção indica para onde o ambiente cresce.
+
+Para desenhar por trechos, escolha **Desenhar perímetro** e marque o primeiro ponto. Digite o comprimento em metros (por exemplo, 3,20) na barra sobre a grade e toque numa seta. Repita para cada lado e use **Fechar traçado** para ligar ao início ou **Concluir** para deixar aberto. Para retomar, selecione uma parede e escolha uma das pontas.
+
+Ao posicionar uma porta ou janela com o mouse, confira as folgas laterais e a largura na grade. Verde indica que o vão cabe. Em vermelho, ajuste a posição ou as medidas antes de inserir.
+
+### Desenho com o cursor
+
 1. Marque dois pontos com Parede, Cômodo ou Perímetro. Se faltarem medidas, informe a altura e a espessura na janela e confirme em **Aplicar e desenhar**. Para definir os valores antes de desenhar, em **Desenho**, informe a altura e a espessura das paredes em metros ou selecione uma placa cadastrada. Para preparar um catálogo, use **Projeto → Nova placa** e preencha os dados técnicos. Quem possui permissão de configuração pode publicar os padrões da empresa. Cada projeto guarda uma cópia.
 2. Selecione **Parede**, clique no início, indique a direção com o cursor e digite a distância em metros. Enter confirma e Esc encerra. Shift trava o eixo e Alt suspende o encaixe. **Cômodo** usa dois cantos opostos.
 3. Clique dentro de um ambiente fechado para nomeá-lo. Confira a classificação interna ou externa dos trechos. Selecione uma parede para alterar suas medidas ou arraste uma extremidade para deslocar o encontro.

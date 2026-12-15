@@ -341,3 +341,110 @@
 .pl-editor .pl-tip {
   white-space: normal;
 }
+.pl-editor .pl-guidebar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: 95%;
+  padding: 7px;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: 0 5px 20px #12243830;
+  cursor: default;
+}
+.pl-guidebar input {
+  width: 94px;
+}
+.pl-guidebar [data-c^='dir'] {
+  font-size: 18px;
+  width: 38px;
+  padding: 5px;
+}
+.pl-live {
+  position: absolute;
+  pointer-events: none;
+  padding: 6px 10px;
+  color: white;
+  background: #075c55;
+  border-radius: 7px;
+  max-width: 95%;
+  font-weight: 600;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pl-live.bad {
+  background: #963932;
+}
+.pl-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.pl-room output {
+  color: var(--gold);
+  font-weight: bold;
+}
+.pl-room {
+  max-height: 90dvh;
+}
+.pl-editor .pl-tools button {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px;
+  font-size: 12px;
+}
+.pl-tools button:is([data-tool='Parede'], [data-tool='Porta'], [data-tool='Pilar'], [data-tool='Texto'], [data-tool='Apagar']) {
+  margin-top: 10px;
+}
+.pl-editor .pl-tools {
+  padding: 10px 6px;
+}
+.pl-editor .pl-tools svg {
+  flex: none;
+}
+.pl-editor .pl-tools button.on {
+  background: var(--gold);
+  color: #201b12;
+  font-weight: 650;
+}
+.pl-editor aside .pl-tabs {
+  position: sticky;
+  top: -14px;
+  background: var(--panel);
+  padding: 10px 0;
+  z-index: 1;
+}
+@media (min-width: 921px) {
+  .pl-editor {
+    grid-template-columns: 136px minmax(0, 1fr) 304px;
+  }
+  .pl-editor.fold {
+    grid-template-columns: 136px minmax(0, 1fr);
+  }
+}
+@media (max-width: 920px) {
+  .pl-editor .pl-tools button {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 0;
+    font-size: 11px;
+  }
+  .pl-editor .pl-guidebar {
+    bottom: 6px;
+    font-size: 11px;
+  }
+  .pl-editor .pl-guidebar button {
+    padding: 6px;
+  }
+  .pl-editor .pl-guidebar [data-c^='dir'] {
+    width: 30px;
+  }
+}
