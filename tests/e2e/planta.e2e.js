@@ -119,6 +119,18 @@ const { chromium } = require('playwright'),
     await page.reload();
     await page.waitForSelector('[data-maquete] canvas');
     await page.click('[data-planta]');
+    for (const kind of ['Planta PDF', 'Materiais PDF']) {
+      const next = page.waitForEvent('popup');
+      await page.selectOption('[data-export]', kind);
+      const popup = await next;
+      await popup.waitForSelector('footer');
+      assert.match(await popup.title(), /Obra Teste/);
+      assert.match(await popup.locator('body').innerText(), /Quarto 1/);
+      const pdf = await popup.pdf({ preferCSSPageSize: true, printBackground: true });
+      assert.ok(pdf.length > 1000);
+      if (process.env.SHOTS) require('fs').writeFileSync(process.env.SHOTS + '/' + kind.split(' ')[0] + '.pdf', pdf);
+      await popup.close();
+    }
     await click('Dividida');
     await page.waitForSelector('.pl-view canvas');
     await page.waitForTimeout(1200);

@@ -1258,7 +1258,13 @@ export async function open(o, data) {
         const kind = el.value;
         el.selectedIndex = 0;
         if (kind === 'Maquete PNG' && three.hidden) await switchView('3D');
-        await (await import('./arquivos.js')).output(kind, p, m, data.company + ' · ' + o.nome, report(), memory, scene?.canvas);
+        await (
+          await import('./arquivos.js')
+        ).output(kind, p, m, data.company + ' · ' + o.nome, report(), memory, scene?.canvas, {
+          company: data.company,
+          name: o.nome,
+          revision: dirty ? 'Rascunho' : data.rev ? 'Revisão ' + data.rev : 'Nova planta',
+        });
       }
     } catch (err) {
       msg(err.message);

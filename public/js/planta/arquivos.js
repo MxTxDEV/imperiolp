@@ -59,7 +59,7 @@ async function excel(rows) {
   };
   download(new Blob([zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])))]), 'estimativas.xlsx');
 }
-export async function output(kind, p, m, title, rows, memory, canvas) {
+export async function output(kind, p, m, title, rows, memory, canvas, info) {
   if (kind === 'JSON') return download(new Blob([JSON.stringify(p)]), 'planta.json');
   if (kind === 'Excel') return excel([[title, 'Estimativas'], ...rows]);
   const svg = sheet(p, m, title),
@@ -83,12 +83,6 @@ export async function output(kind, p, m, title, rows, memory, canvas) {
     if (!canvas) throw Error('Maquete indisponível.');
     return canvas.toBlob((b) => download(b, kind + '.png'));
   }
-  const win = window.open('', '_blank');
-  if (!win) throw Error('Permita a abertura da janela de impressão.');
-  win.document.body.innerHTML =
-    '<style>body{font:14px Arial;color:#223847}svg{width:100%;height:85vh}td{padding:6px;border-bottom:1px solid #ddd}table{width:100%}</style>' +
-    (kind === 'Planta PDF'
-      ? svg + 'Cotas em metros · Sem escala fixa'
-      : `<h2>${APP.esc(title)}</h2><h3>Estimativas de materiais</h3><table>${rows.map(([a, b]) => '<tr><td>' + APP.esc(a) + '</td><td>' + APP.esc(b) + '</td></tr>').join('')}</table><p>${APP.esc(memory)}</p>`);
-  win.print();
+  const { printProject } = await import('./impressao.js');
+  printProject(kind, p, m, rows, memory, info);
 }
