@@ -9,8 +9,7 @@ const ARROW = '<svg class="mod-go" viewBox="0 0 24 24" width="16" height="16" fi
 /* Descrição de cada tela (uma linha) e o agrupamento — só apresentação. Tela que não estiver aqui cai em "Outros": nunca some. */
 const DESC = {
   dashboard: 'Indicadores de obras, vendas, estoque e finanças, com filtros, comparação de períodos e insights.',
-  obras: 'Cadastro das obras, orçamento, cronograma e custo apropriado.',
-  andamento: 'Passos de cada obra, avanço físico, materiais previstos e baixa de estoque.',
+  obras: 'Obras em tabela, orçamento e custo e, dentro de cada obra, o andamento: passos, avanço, materiais e equipe.',
   empreendimentos: 'Condomínios e loteamentos, unidades, tabela de preços e situação de venda.',
   vendas: 'Clientes, reservas, vendas de unidades e parcelas a receber.',
   estoque: 'Materiais, entradas, saídas, ajustes, custo médio e estoque mínimo.',
@@ -28,7 +27,7 @@ const DESC = {
   admin: 'Usuários, perfis de acesso, auditoria, configurações e backup.',
 };
 const GRUPOS = [
-  ['Obras e operação', ['obras', 'andamento', 'estoque', 'compras', 'contratos', 'diario', 'tarefas']],
+  ['Obras e operação', ['obras', 'estoque', 'compras', 'contratos', 'diario', 'tarefas']],
   ['Comercial', ['empreendimentos', 'vendas']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
   ['Pessoas e cadastros', ['funcionarios', 'fornecedores', 'documentos']],

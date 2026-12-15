@@ -14,8 +14,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* sidebar */
 .side{width:250px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:20px 14px;z-index:30}
 .brand{display:flex;gap:12px;align-items:center;padding:0 8px 22px}
-.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2a1d00;display:grid;place-items:center;font-family:Sora;font-weight:800;font-size:1.3rem}
-.brand b{font-family:Sora;font-size:1.1rem;display:block;line-height:1.1}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--gold2),var(--gold));color:#2a1d00;display:grid;place-items:center;font-family:Sora,Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;font-weight:800;font-size:1.3rem}
+.brand b{font-family:Sora,Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;font-size:1.1rem;display:block;line-height:1.1}
 .brand small{color:var(--mut);font-size:.7rem}
 nav{flex:1;overflow:auto;display:flex;flex-direction:column;gap:3px}
 nav a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:var(--mut);text-decoration:none;font-weight:500;transition:.15s}
@@ -58,7 +58,7 @@ main{padding:28px 32px;max-width:none}
 .card h3 small{color:var(--mut);font-family:Inter;font-weight:500;font-size:.75rem}
 .kpi{position:relative;overflow:hidden}
 .kpi .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:1.2rem;margin-bottom:12px}
-.kpi .v{font-family:Sora;font-size:1.65rem;font-weight:700;line-height:1.1}
+.kpi .v{font-family:Sora,Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;font-size:1.65rem;font-weight:700;line-height:1.1}
 .kpi .l{color:var(--mut);font-size:.8rem;margin-top:3px}
 .kpi .d{font-size:.75rem;margin-top:8px;font-weight:600}
 .up{color:var(--green)}.down{color:var(--red)}.warn{color:var(--orange)}
@@ -92,7 +92,7 @@ td .acts{justify-content:flex-end;flex-wrap:nowrap}
 /* obra cards */
 .ocard{cursor:pointer;transition:.2s}
 .ocard:hover{transform:translateY(-4px);border-color:var(--gold)}
-.ocard h4{font-family:Sora;font-size:1.05rem;margin-bottom:2px}
+.ocard h4{font-family:Sora,Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;font-size:1.05rem;margin-bottom:2px}
 .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
 .meta div small{display:block;color:var(--mut);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em}
 .meta div b{font-size:.9rem}
@@ -354,3 +354,24 @@ tbody tr:hover{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
   .app:not(.pinned) .side:not(:hover):not(:has(:focus-visible)) nav{scrollbar-width:none;scrollbar-gutter:auto}
   .app:not(.pinned) .side:not(:hover):not(:has(:focus-visible)) nav::-webkit-scrollbar{display:none}
 }
+
+/* ---- obras em tabela ---- */
+.ob-t{min-width:900px;font-size:.82rem}
+.ob-t th,.ob-t td{padding:6px 12px}
+.ob-th{cursor:pointer;user-select:none;white-space:nowrap}
+.ob-th:hover,.ob-th:focus-visible,.ob-th.on{color:var(--gold2);outline:0}
+.ob-tr{cursor:pointer}
+.ob-tr:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.ob-tr.late{box-shadow:inset 3px 0 0 var(--red)}
+.ob-n b{display:block;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-n small,.ob-t td small{display:block;color:var(--mut);font-size:.68rem;line-height:1.2;white-space:nowrap}
+.ob-t td small.down{color:var(--red)}
+.ob-r{white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.ob-t .num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ob-mb{display:flex;align-items:center;gap:8px;min-width:120px}
+.ob-mb .bar{flex:1;height:6px}
+.ob-mb b{font-size:.76rem;width:34px;text-align:right}
+.ob-t .pill{font-size:.66rem;padding:2px 8px}
+.ob-pag{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+
+.ob-crumb{font-size:.78rem;color:var(--mut);margin-bottom:6px}.ob-crumb a{color:var(--gold2);text-decoration:none}.ob-crumb a:hover{text-decoration:underline}
