@@ -52,7 +52,8 @@ async function passosDeObras(ids) {
   }
   return out;
 }
-const obraAtiva = async id => { const o = await q.one('SELECT * FROM obras WHERE id = ?', id); if (!o) throw U.notFound('Obra não encontrada.'); return o; };
+async function livre(id){if(await q.val('SELECT id FROM casas WHERE obra=?',id))throw U.conflict('Use as etapas de Casas 70%.')}
+const obraAtiva = async id => { await livre(id); const o = await q.one('SELECT * FROM obras WHERE id = ?', id); if (!o) throw U.notFound('Obra não encontrada.'); return o; };
 
 async function modeloPadrao(ctx, obraId, silencioso) {
   return tx(async () => {
@@ -67,7 +68,7 @@ async function modeloPadrao(ctx, obraId, silencioso) {
     if (!silencioso) await audit(ctx, 'criar', 'passos', obraId, `Modelo padrão de passos aplicado em ${o.nome}`);
   });
 }
-async function lerPasso(id) { const p = await q.one('SELECT * FROM passos WHERE id = ?', id); if (!p) throw U.notFound('Passo não encontrado.'); return p; }
+async function lerPasso(id) { const p = await q.one('SELECT * FROM passos WHERE id = ?', id); if (!p) throw U.notFound('Passo não encontrado.'); await livre(p.obraId); return p; }
 function aplicarStatus(p, status, pct) {
   if (status === 'Concluído') return { status, pct: 100, dataConc: p.status === 'Concluído' && p.dataConc ? p.dataConc : U.hoje() };
   if (status === 'Pendente') return { status, pct: 0, dataConc: null };

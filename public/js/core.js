@@ -124,6 +124,7 @@ async function openForm(ent, id, opts) {
   opts = opts || {}; const E = APP.META.entidades[ent]; if (!E) return toast('Cadastro indisponível para o seu perfil.', 'erro');
   let reg = {};
   if (id) { try { reg = await API.get(`/api/${ent}/${id}`); } catch (e) { return falha(e); } } else for (const [k, d] of Object.entries(E.campos)) if (d.padrao !== undefined && !d.readonly) reg[k] = d.padrao; Object.assign(reg, !id && opts.valores);
+  if(ent==='obras'&&!id) opts.ocultar=[...(opts.ocultar||[]),'tipoObra','planta'];
   const campos = Object.entries(E.campos).filter(([k, d]) => !d.readonly && (id ? !d.virtual && !d.criarSo : true) && !(opts.ocultar || []).includes(k));
   const titulo = ent === 'obras' ? (id ? 'Editar obra' : 'Nova obra') : (id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase();
   const planta = ent === 'obras' && can('obras:ver') ? '<label class="full chk"><input id="abrirPlanta" type="checkbox"><span>Abrir planta da obra após salvar</span></label>' : '';

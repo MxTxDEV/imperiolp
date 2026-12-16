@@ -19,7 +19,7 @@
   APP.planta = async (id) => {
     try {
       if (document.querySelector('.pl-editor')) return;
-      const obra = APP.by(APP.S.obras, id);
+      const obra = APP.by(APP.S.obras, id) || APP.S.casas.find(c=>c.id===id);
       if (!obra) throw Error('Obra indisponível.');
       const [editor, data] = await Promise.all([load(), API.get('/api/plantas/' + id)]);
       await editor.open(obra, data);

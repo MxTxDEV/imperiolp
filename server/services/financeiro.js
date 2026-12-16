@@ -20,7 +20,7 @@ function dividir(totalC, n) { const base = Math.floor(totalC / n); const out = A
 function vencimentos(primeiro, n, periodicidade, intervalo) { return Array.from({ length: n }, (_, i) => (periodicidade === 'dias' ? U.addDays(primeiro, i * (intervalo || 30)) : U.addMonths(primeiro, i))); }
 
 /** Cria 1..n títulos. Retorna os ids. `origemChave` torna a operação idempotente. */
-async function criarContas(ctx, d) {
+async function criarContas(ctx, d, interno) {
   return tx(async () => {
     const erros = {};
     if (!['Pagar', 'Receber'].includes(d.tipo)) erros.tipo = 'Informe se é a pagar ou a receber.';
@@ -36,6 +36,7 @@ async function criarContas(ctx, d) {
     await checarRef('fornecedores', d.fornId, 'fornId', erros); await checarRef('clientes', d.clienteId, 'clienteId', erros);
     const ctr = d.contratoId ? await q.one('SELECT * FROM contratos WHERE id = ?', d.contratoId) : null;
     if (d.contratoId && !ctr) erros.contratoId = 'Contrato não encontrado.';
+    if(ctr&&!interno?.automatico&&await q.val('SELECT id FROM casas WHERE contrato=?',ctr.id))throw U.conflict('Cobranças automáticas de Casas 70%.');
     if (ctr) {
       if (ctr.status !== 'Vigente') erros.contratoId = `O contrato está "${ctr.status}"; só contratos vigentes recebem lançamentos.`;
       if (d.obraId && d.obraId !== ctr.obraId) erros.obraId = 'A obra não é a do contrato.';
@@ -71,6 +72,7 @@ async function liquidar(ctx, contaId, d) {
     const data = d.data || U.hoje(); if (!U.isDate(data)) erros.data = 'Data inválida.'; else if (data > U.hoje()) erros.data = 'Não dá para registrar baixa com data futura.';
     const par = k => { const v = d[k] == null || d[k] === '' ? 0 : d[k]; if (!U.isMoney(v) || v < 0) { erros[k] = 'Valor inválido.'; return 0; } return U.toC(v); };
     const descontoC = par('desconto'), jurosC = par('juros'), multaC = par('multa');
+    if(descontoC && await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',contaId))throw U.bad('Casas 70% exige recebimento integral.');
     if (!erros.valor && descontoC > valorC) erros.desconto = 'O desconto não pode ser maior que o valor baixado.';
     const bancoId = d.bancoId || 'banco_caixa'; const banco = await q.one('SELECT id, ativo FROM bancos WHERE id = ?', bancoId); if (!banco || !banco.ativo) erros.bancoId = 'Conta de caixa/banco inválida.';
     if (Object.keys(erros).length) throw U.invalid(erros);
@@ -84,6 +86,7 @@ async function liquidar(ctx, contaId, d) {
 async function estornarLiquidacao(ctx, id, motivo) {
   return tx(async () => {
     const l = await q.one('SELECT l.*, c.descricao FROM liquidacoes l JOIN contas c ON c.id = l.contaId WHERE l.id = ?', id); if (!l) throw U.notFound('Baixa não encontrada.');
+    if(await q.val('SELECT c.laudo FROM casas c JOIN parcelasCasa p ON p.casa=c.id WHERE p.conta=?',l.contaId))throw U.conflict('Obra já entregue com laudo.');
     if (l.estornadaEm) throw U.conflict('Esta baixa já foi estornada.');
     motivo = String(motivo || '').trim(); if (motivo.length < 3) throw U.invalid({ motivo: 'Informe o motivo do estorno.' });
     await q.run('UPDATE liquidacoes SET estornadaEm = ?, estornadaPor = ?, motivoEstorno = ? WHERE id = ?', U.nowIso(), ctx.user.id, motivo.slice(0, 300), id);
@@ -92,6 +95,7 @@ async function estornarLiquidacao(ctx, id, motivo) {
 }
 async function cancelarConta(ctx, id, motivo, silencioso) {
   return tx(async () => {
+    if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas 70%.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
     if (c.status === 'Cancelada') { if (silencioso) return; throw U.conflict('A conta já está cancelada.'); }
     if (await q.val('SELECT COUNT(*) FROM liquidacoes WHERE contaId = ? AND estornadaEm IS NULL', id)) throw U.conflict('Há baixas vigentes nesta conta. Estorne as baixas antes de cancelar.');
@@ -103,6 +107,7 @@ async function cancelarConta(ctx, id, motivo, silencioso) {
 const EDITAVEIS_SEMPRE = ['descricao', 'doc', 'obs', 'vencimento', 'competencia', 'catId', 'obraId', 'empId', 'passoId'];
 async function atualizarConta(ctx, id, d) {
   return tx(async () => {
+    if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas 70%.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
     if (+d.versao !== c.versao) throw U.conflict('Esta conta foi alterada por outra pessoa. Recarregue.', { versaoAtual: c.versao });
     if (c.status === 'Cancelada') throw U.conflict('Conta cancelada não pode ser alterada.');

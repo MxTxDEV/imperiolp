@@ -30,7 +30,7 @@ async function vazio() { for (const t of ['obras', 'fornecedores', 'materiais', 
 async function carregarExemplo(ctx) {
   if (!await vazio()) throw U.conflict('O sistema já tem dados. Os dados de exemplo só podem ser carregados em um sistema vazio.');
   return db.tx(async () => {
-    const H = U.hoje(), d = n => U.addDays(H, n), mk = (ent, corpo) => crud.criar(ENTIDADES[ent], corpo, ctx);
+    const H = U.hoje(), d = n => U.addDays(H, n), mk = (ent, corpo) => crud.criar(ENTIDADES[ent], corpo, {...ctx,exemplo:true});
 
     /* fornecedores e clientes */
     const F = {}, FORN = [['Cimentos Brasil S.A.', 'Aglomerantes', 3], ['Aços Paulista', 'Aço', 5], ['Pedreira Santa Luzia', 'Agregados', 2], ['Cerâmica Vale Verde', 'Alvenaria', 7], ['Hidroelétrica Casa Forte', 'Hidráulica / Elétrica', 4], ['Acabamentos Prime', 'Acabamento', 10], ['Segura Obra EPI', 'EPI', 3]];

@@ -26,6 +26,7 @@ const ring = (p, size = 92) => { const r = size / 2 - 7, c = 2 * Math.PI * r, le
 
 /* Detalhe da obra (antigo módulo Andamento): abre pela tabela de Obras em #/obras?id=... */
 function obraDetalhe(id) {
+  const casa=S.casas.find(c=>c.obra===id); if(casa)return APP.casaDetalhe(by(S.obras,id),casa);
   const o = by(S.obras, id), ps = o.passos || [], p = prog(o);
   const tabs = can('andamento:ver') ? ((o.tipoObra === 'Placas'||o.temPlanta) ? ['Holograma'] : []).concat(['Passos', 'Materiais e custos', 'Contratos', 'Cronograma', 'Equipe e tarefas']) : ['Equipe e tarefas'], tab = tabs.includes(state.tab.and) ? state.tab.and : tabs[0];
   const done = ps.filter(x => x.status === 'Concluído').length, late = ps.filter(passoLate).length;
@@ -157,8 +158,8 @@ PAGES.obras = () => {
   if (state.tab.obrasLista) return APP.listPage({ ent: 'obras', titulo: 'Obras (lista completa)', cols: [{ k: 'nome', h: 'Obra', o: 'nome', f: r => `<b>${esc(r.nome)}</b>` }, { h: 'Situação', f: r => pill(r.status) }, 'matricula', 'empId', 'orcamento', { h: 'Gasto', f: r => brl(r.gasto) }, { h: 'Avanço', f: r => r.prog + '%' }, 'previsao', 'resp'], acoesTopo: '<button class="btn ghost" data-act="obrasCards">▦ Ver em cartões</button>' });
   const f = fil('obras'), qq = state.q.toLowerCase(), rows = S.obras.filter(o => (f === 'Todos' || o.status === f || (f === 'Atrasadas' && isLate(o))) && (!qq || (o.nome + ' ' + (o.matricula || '') + ' ' + o.resp + ' ' + nm(S.empreendimentos, o.empId)).toLowerCase().includes(qq)));
   const ativas = S.obras.filter(o => o.status === 'Em andamento');
-  return header('Obras', 'Acompanhe andamento, orçamento, equipe e consumo de cada obra. O gasto é calculado sozinho a partir do estoque consumido e das contas da obra.', `<button class="btn ghost" data-act="obrasLista">☰ Lista e arquivadas</button><button class="btn ghost" data-ls="csv:obras">⬇ CSV</button>${can('obras:criar') ? '<button class="btn" data-act="new" data-k="obras">+ Nova obra</button>' : ''}`) + `
-  <div class="grid g-kpi">${kpi('🏗️', 'blue', ativas.length, 'Em andamento')}${kpi('⏰', 'red', S.obras.filter(isLate).length, 'Atrasadas')}${kpi('✅', 'green', S.obras.filter(o => o.status === 'Concluída').length, 'Concluídas')}${kpi('💰', 'gold', brlS(S.obras.reduce((s, o) => s + o.gasto, 0)), 'Custo apropriado')}</div>
+  return header('Obras', 'Acompanhe andamento, orçamento, equipe e consumo de cada obra. O gasto é calculado sozinho a partir do estoque consumido e das contas da obra.', `<button class="btn ghost" data-act="obrasLista">☰ Lista e arquivadas</button><button class="btn ghost" data-ls="csv:obras">⬇ CSV</button>${can('obras:criar') ? '<button class="btn" data-act="new" data-k="obras">+ Obra padrão</button>' : ''}`) + `
+  ${APP.casasInicio()}<div class="grid g-kpi">${kpi('🏗️', 'blue', ativas.length, 'Em andamento')}${kpi('⏰', 'red', S.obras.filter(isLate).length, 'Atrasadas')}${kpi('✅', 'green', S.obras.filter(o => o.status === 'Concluída').length, 'Concluídas')}${kpi('💰', 'gold', brlS(S.obras.reduce((s, o) => s + o.gasto, 0)), 'Custo apropriado')}</div>
   ${chips('obras', ['Todos', 'Em andamento', 'Planejamento', 'Pausada', 'Concluída', 'Atrasadas'])}
   ${obrasTabela(rows)}`;
 };

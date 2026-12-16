@@ -51,6 +51,6 @@ async function baixar(id) {
   return { __raw: true, status: 200, body: buf, headers: { 'Content-Type': d.mime, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(d.nome)}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } };
 }
 async function excluir(ctx, id) {
-  return tx(async () => { const d = await q.one('SELECT * FROM documentos WHERE id = ?', id); if (!d) throw U.notFound('Documento não encontrado.'); await q.run('DELETE FROM documentos WHERE id = ?', id); fs.rmSync(path.join(dir(), d.arquivo), { force: true }); await audit(ctx, 'excluir', 'documentos', id, `Documento excluído: ${d.nome}`); });
+  return tx(async () => { const d = await q.one('SELECT * FROM documentos WHERE id = ?', id); if (!d) throw U.notFound('Documento não encontrado.'); if(await q.val('SELECT id FROM casas WHERE laudo=?',id))throw U.conflict('Laudo de entrega vinculado.'); await q.run('DELETE FROM documentos WHERE id = ?', id); fs.rmSync(path.join(dir(), d.arquivo), { force: true }); await audit(ctx, 'excluir', 'documentos', id, `Documento excluído: ${d.nome}`); });
 }
 module.exports = { enviar, listar, baixar, excluir, TIPOS, ENTIDADES_OK };

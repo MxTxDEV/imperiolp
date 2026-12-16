@@ -308,3 +308,10 @@ tbody tr:hover{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
 .ob-pag{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 
 .ob-crumb{font-size:.78rem;color:var(--mut);margin-bottom:6px}.ob-crumb a{color:var(--gold2);text-decoration:none}.ob-crumb a:hover{text-decoration:underline}
+.casas{margin:16px 0}
+.casas summary{cursor:pointer;font-weight:700;color:var(--gold);padding:6px 0}
+.casas p,.casas form{margin:14px 0}
+.casas section{border-top:1px solid var(--line);padding:20px 0 8px;margin-top:16px}
+.casas .li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;overflow-wrap:anywhere}
+.casas .li small{display:block;color:var(--mut);margin-top:4px}
+.casas section>small,.casas .li>span{color:var(--gold)}

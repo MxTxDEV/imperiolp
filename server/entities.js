@@ -125,7 +125,10 @@ const ENTIDADES = {
     },
     lista: { cols: ['nome', 'matricula', 'empId', 'tipoObra', 'orcamento', 'inicio', 'previsao', 'resp'], busca: ['nome', 'matricula', 'resp', 'endereco'], ordem: 'nome' },
     vinculos: [vf('passos', 'obraId', 'Passos'), vf('contratos', 'obraId', 'Contratos'), vf('contas', 'obraId', 'Contas financeiras'), vf('movimentacoes', 'obraId', 'Movimentações de estoque'), vf('funcionarios', 'obraId', 'Funcionários alocados'), vf('tarefas', 'obraId', 'Tarefas'), vf('diario', 'obraId', 'Diário de obra'), vf('pedidos', 'obraId', 'Pedidos de compra'), vf('folhaItens', 'obraId', 'Itens de folha'), vf('alocacoes', 'obraId', 'Histórico de alocações')],
-    validar(d) { const e = {}; if (d.inicio && d.previsao && d.previsao < d.inicio) e.previsao = 'A previsão de término não pode ser antes do início.'; return e; },
+    async validar(d,atual,ctx) { const e = {};
+      if(d.tipoObra==='Placas' && atual?.tipoObra!=='Placas' && !ctx.casa && !ctx.exemplo) throw U.bad('Inicie a planta em Obras → Casas 70%.');
+      if(atual && await q.val('SELECT id FROM casas WHERE obra=?',atual.id) && ((d.tipoObra && d.tipoObra!=='Placas') || (d.orcamentoC!=null && d.orcamentoC!==atual.orcamentoC)))throw U.bad('Tipo e orçamento vinculados a Casas 70%.');
+      if (d.inicio && d.previsao && d.previsao < d.inicio) e.previsao = 'A previsão de término não pode ser antes do início.'; return e; },
     decorar: (itens) => require('./services/obras').decorarObras(itens),
     async depois(id, atual, d, virt, ctx) { if (virt.usarModelo) await require('./services/obras').modeloPadrao(ctx, id, true); },
   },
@@ -140,7 +143,7 @@ const ENTIDADES = {
     },
     lista: { cols: ['nome', 'obraId', 'empresa', 'tipo', 'status', 'valor', 'inicio', 'fim'], busca: ['nome', 'empresa'], ordem: 'nome' },
     vinculos: [vf('contas', 'contratoId', 'Contas financeiras'), vf('medicoes', 'contratoId', 'Medições')],
-    async validar(d, atual) { const e = {}; if (d.inicio && d.fim && d.fim < d.inicio) e.fim = 'O término não pode ser antes do início.'; if (atual && d.valorC !== undefined) { const comp = await q.val("SELECT COALESCE(SUM(valorC),0) FROM contas WHERE contratoId = ? AND status = 'Aberta'", atual.id); if (d.valorC < comp) e.valor = `O valor não pode ficar abaixo do que já foi lançado (${U.fromC(comp).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}).`; } return e; },
+    async validar(d, atual) { const e = {}; if(atual&&await q.val('SELECT id FROM casas WHERE contrato=?',atual.id))throw U.conflict('Contrato vinculado a Casas 70%.'); if (d.inicio && d.fim && d.fim < d.inicio) e.fim = 'O término não pode ser antes do início.'; if (atual && d.valorC !== undefined) { const comp = await q.val("SELECT COALESCE(SUM(valorC),0) FROM contas WHERE contratoId = ? AND status = 'Aberta'", atual.id); if (d.valorC < comp) e.valor = `O valor não pode ficar abaixo do que já foi lançado (${U.fromC(comp).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}).`; } return e; },
     decorar: (itens) => require('./services/contratos').decorarContratos(itens),
   },
   tarefas: {

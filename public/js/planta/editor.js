@@ -82,8 +82,8 @@ export async function preview(host, o, data) {
 }
 export async function open(o, data) {
   if (document.querySelector('.pl-editor')) return;
-  const edit = can('obras:editar'),
-    execute = can('andamento:editar') && can('andamento:ver'),
+  const casa=APP.S.casas.find(c=>c.obra===o.id||c.id===o.id), edit = can('obras:editar') && (!casa||casa.fase==='Orçamento'),
+    execute = !casa && can('andamento:editar') && can('andamento:ver'),
     url = '/api/plantas/' + o.id,
     cache = 'planta:' + APP.ME.id + ':' + o.id;
   const root = document.createElement('div'),

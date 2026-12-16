@@ -30,6 +30,11 @@ async function reconstruir(obra, row) {
   return p;
 }
 async function atual(obra, rev) {
+  if(obra.startsWith('casa_')){
+    const r=await q.one('SELECT rev,desenho,dados FROM casas WHERE id=? AND obra IS NULL'+(rev!=null?' FOR UPDATE':''),obra);
+    if(!r)throw U.notFound('Projeto indisponível.');
+    return {seq:0,rev:r.rev,p:JSON.parse(r.desenho),fase:JSON.parse(r.dados).fase};
+  }
   if (!(await q.one('SELECT id FROM obras WHERE id=?', obra))) throw U.notFound('Obra não encontrada.');
   const row = await q.one('SELECT rev,desenho,base FROM plantas WHERE obra=? ORDER BY rev DESC LIMIT 1', obra);
   const seq = (await q.val('SELECT MAX(seq) FROM execucoes WHERE obra=?', obra)) || 0;
@@ -68,6 +73,13 @@ const salvar = (ctx) =>
     conferir(state, b);
     const hashes = assinaturas(b.p),
       rev = b.rev + 1;
+    if(state.fase){
+      if(state.fase!=='Orçamento')throw U.conflict('Planta já orçada.');
+      await q.run('UPDATE casas SET desenho=?,rev=? WHERE id=?',JSON.stringify(b.p),rev,obra);
+      await audit(ctx,'editar','casas',obra,'Planta v'+rev);
+      return {rev,events:[]};
+    }
+    if(await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Planta contratada. Consulte Casas 70%.');
     if (!!state.p?.settings.manual !== !!b.p.settings.manual && !can(ctx.user, 'andamento:editar')) throw U.forbidden();
     if (state.seq && !b.confirmar) {
       const active = new Map(),
@@ -104,6 +116,7 @@ const registrar = (ctx) =>
       b = ctx.body,
       state = await atual(obra, b.rev);
     conferir(state, b);
+    if(state.fase||await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Registre a execução em Casas 70%.');
     if (!state.p?.settings.manual) throw U.bad('Ative o acompanhamento manual.');
     const hashes = assinaturas(state.p);
     if (
@@ -183,4 +196,4 @@ function rotas(route) {
     }),
   );
 }
-module.exports = { rotas };
+module.exports = { rotas, salvar };
