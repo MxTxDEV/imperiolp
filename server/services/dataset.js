@@ -19,7 +19,7 @@ async function calcular(user) {
   if (ver('obras') || ver('painel') || ver('andamento')) {
     const obs = await lista('obras'), ps = await obrasSvc.passosDeObras(obs.map(o => o.id));
     const plantas = new Set(ver('obras') ? (await q.all('SELECT DISTINCT obra FROM plantas')).map(r=>r.obra) : []);
-    S.obras = obs.map(o => ({ temPlanta: plantas.has(o.id), id: o.id, nome: o.nome, empId: o.empId || '', status: o.status, tipoObra: o.tipoObra, planta: o.planta, pausada: o.pausada, orcamento: o.orcamento, gasto: o.gasto, custoMaterial: o.custoMaterial, custoContas: o.custoContas, prog: o.prog, inicio: o.inicio, previsao: o.previsao, resp: o.resp, endereco: o.endereco, versao: o.versao, passos: ps.get(o.id) || [] }));
+    S.obras = obs.map(o => ({ temPlanta: plantas.has(o.id), id: o.id, nome: o.nome, empId: o.empId || '', status: o.status, tipoObra: o.tipoObra, planta: o.planta, pausada: o.pausada, orcamento: o.orcamento, gasto: o.gasto, custoMaterial: o.custoMaterial, custoContas: o.custoContas, prog: o.prog, inicio: o.inicio, previsao: o.previsao, resp: o.resp, matricula: o.matricula, endereco: o.endereco, versao: o.versao, passos: ps.get(o.id) || [] }));
   }
   if (ver('estoque') || ver('painel') || ver('andamento')) {
     S.materiais = (await lista('materiais')).map(m => ({ id: m.id, nome: m.nome, cat: m.categoria, un: m.unidade, qtd: m.estoque, min: m.minimo, custo: m.custoMedio, forn: m.fornId || '', local: m.local, versao: m.versao }));

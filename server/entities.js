@@ -8,6 +8,20 @@ const T = (label, extra) => Object.assign({ t: 'text', label }, extra);
 const vf = (...l) => l; // vínculos: [tabela, coluna, rótulo, filtroExtra]
 
 const ENTIDADES = {
+  imoveis: {
+    prefixo: 'imv', tabela: 'imoveis', modulo: 'imoveis', rotulo: 'Imóvel próprio', plural: 'Imóveis próprios', titulo: 'nome', arquivavel: true,
+    campos: {
+      nome: T('Nome do imóvel', { obrig: 1, max: 140, full: 1 }), matricula: T('Matrícula', { max: 100 }), cartorio: T('Cartório de registro', { max: 160 }),
+      tipo: { t: 'enum', label: 'Tipo', opcoes: ['Terreno', 'Casa', 'Apartamento', 'Sala comercial', 'Galpão', 'Imóvel rural', 'Outro'], padrao: 'Terreno' },
+      status: { t: 'enum', label: 'Situação', opcoes: ['Disponível', 'Em uso', 'Alugado', 'Em obras', 'À venda', 'Vendido'], padrao: 'Disponível' },
+      proprietario: T('Titular / proprietário', { max: 140 }), inscricao: T('Inscrição imobiliária / IPTU', { max: 100 }),
+      cep: { t: 'cep', label: 'CEP' }, endereco: T('Endereço', { max: 200, full: 1 }), bairro: T('Bairro', { max: 80 }), cidade: T('Cidade', { max: 80 }), uf: { t: 'uf', label: 'UF' },
+      areaTerreno: { t: 'num', label: 'Área do terreno (m²)', min: 0, padrao: 0 }, areaConstruida: { t: 'num', label: 'Área construída (m²)', min: 0, padrao: 0 },
+      aquisicao: { t: 'date', label: 'Data de aquisição' }, valorAquisicao: { t: 'money', label: 'Valor de aquisição (R$)', padrao: 0 }, valorEstimado: { t: 'money', label: 'Valor estimado (R$)', padrao: 0 },
+      obs: { t: 'textarea', label: 'Observações', max: 2000, full: 1 },
+    },
+    lista: { cols: ['nome', 'matricula', 'tipo', 'status', 'cidade', 'areaTerreno', 'valorEstimado'], busca: ['nome', 'matricula', 'cartorio', 'endereco', 'cidade', 'proprietario', 'inscricao'], ordem: 'nome' },
+  },
   empreendimentos: {
     prefixo: 'emp', tabela: 'empreendimentos', modulo: 'empreendimentos', rotulo: 'Empreendimento', plural: 'Empreendimentos', titulo: 'nome', arquivavel: true,
     campos: {
