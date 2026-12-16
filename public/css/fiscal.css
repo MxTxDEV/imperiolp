@@ -26,3 +26,16 @@
 @media(max-width:900px){.fx-item{grid-template-columns:1fr 1fr}.fx-item .grow{grid-column:1/-1}.fx-item .fx-rm{margin-top:0}}
 #cfgFiscal.form{display:flex;flex-direction:column;gap:16px}
 .fx-card .form{margin:0}
+
+.rx,.rx-fontes,.rx-fonte { display:grid; gap:16px; min-width:0 }
+.rx { margin-top:16px; grid-template-columns:minmax(0,1fr) }
+.rx-fontes { grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)) }
+.rx .card { min-width:0; overflow-wrap:anywhere }
+.rx-top,.rx-info { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between }
+.rx-info { font-size:.85rem; border-top:1px solid var(--line); padding-top:10px }
+.rx-info span { color:var(--mut) }
+.rx-fonte { gap:10px; align-content:start }
+.rx-fonte .btn { justify-self:start }
+.rx .tw { max-width:100%; overflow:auto }
+.rx small { color:var(--mut) }
+.fx-cfg .fx-card p + p,.fx-cfg .fx-card p + .acts { margin-top:12px }

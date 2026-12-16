@@ -22,6 +22,7 @@ const vendasMat = require('./services/vendas-material');
 const alertas = require('./services/alertas');
 const dataset = require('./services/dataset');
 const log = require('./log');
+require('./services/recebidas').rotas(route);
 require('./services/plantas').rotas(route);
 require('./services/casas').rotas(route);
 require('./services/exclusoes').rotas(route);

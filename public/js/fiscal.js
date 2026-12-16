@@ -19,11 +19,14 @@ const num2 = n => (+n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, 
 const pnum = v => { let s = String(v == null ? '' : v).trim().replace(/\s|R\$/g, ''); if (!s) return ''; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return isFinite(n) ? n : NaN; };
 const toStr = v => (v == null ? '' : String(v).replace('.', ','));
 
-const abas = () => [['Notas', 'fiscal:ver'], ['Operações fiscais', 'fiscal:config'], ['Configuração', 'fiscal:config']].filter(([, p]) => can(p));
+const abas = () => [['Recebidas', 'fiscal:ver'], ['Emitidas', 'fiscal:ver'], ['Certificado A1','fiscal:config'], ['Operações fiscais', 'fiscal:config'], ['Configuração', 'fiscal:config']].filter(([, p]) => can(p));
 PAGES.fiscal = async () => {
-  const ab = abas(), tab = ab.some(([t]) => t === state.tab.fiscal) ? state.tab.fiscal : 'Notas', m = await meta(true);
+  const ab = abas(), tab = ab.some(([t]) => t === state.tab.fiscal) ? state.tab.fiscal : 'Recebidas';
   const tabs = ab.length > 1 ? `<div class="chips">${ab.map(([t]) => `<button class="chip ${tab === t ? 'on' : ''}" data-act="tab" data-k="fiscal" data-v="${t}">${t}</button>`).join('')}</div>` : '';
-  const h = header('Notas fiscais', 'NF-e de material e NFS-e de serviço, emitidas pelo ID Fiscal. A tributação vem das operações fiscais cadastradas por você: o sistema nunca a deduz.');
+  const h = header('Fiscal', 'Consulte notas recebidas pelo CNPJ e acompanhe as emissões pelo ID Fiscal.');
+  if (tab === 'Recebidas') return h + tabs + await APP.recebidas();
+  if (tab === 'Certificado A1') return h + tabs + await APP.certificadoFiscal();
+  const m = await meta(true);
   const faixa = `<div class="fx-amb ${m.ambiente === 'PRODUCAO' ? 'prod' : 'homol'}" role="status">${m.ambiente === 'PRODUCAO' ? '<b>PRODUÇÃO</b> — as notas emitidas têm valor fiscal.' : '<b>Homologação</b> — ambiente de teste: as notas não têm valor fiscal.'}</div>`;
   if (tab === 'Operações fiscais') return h + tabs + faixa + await operacoes();
   if (tab === 'Configuração') return h + tabs + faixa + await configuracao();
@@ -244,7 +247,7 @@ async function configuracao() {
     <div class="acts"><button type="button" class="btn" data-act="fxCfgSalvar">Salvar configuração</button><button type="button" class="btn ghost" data-act="fxCfgTestar" ${c.chaveLegivel ? '' : 'disabled'}>Testar conexão</button></div>
   </form>
   <div class="card fx-card"><h3>Cadastro no ID Fiscal e certificado digital</h3>
-    <p class="sm mut">Envia o emitente ao ID Fiscal${c.provisionado ? ' (já cadastrado em ' + hora(c.provisionadoEm) + '; reenviar atualiza)' : ''}. O certificado A1 (.pfx/.p12) é enviado direto ao ID Fiscal e <b>não fica guardado aqui</b>${c.certEnviadoEm ? ` — último envio em ${hora(c.certEnviadoEm)}` : ''}.</p>
+    <p class="sm mut">Envia o emitente ao ID Fiscal${c.provisionado ? ' (já cadastrado em ' + hora(c.provisionadoEm) + '; reenviar atualiza)' : ''}. O certificado A1 (.pfx/.p12) é enviado ao ID Fiscal para emissão. Para consultar notas recebidas, use a aba <b>Certificado A1</b>${c.certEnviadoEm ? ` — último envio em ${hora(c.certEnviadoEm)}` : ''}.</p>
     <form class="form" id="provFiscal" novalidate>
       <label class="full">Certificado A1 (.pfx ou .p12)<input type="file" name="certArq" accept=".pfx,.p12,application/x-pkcs12"><span class="err" data-err="certificado"></span></label>
       ${lbl('Senha do certificado', 'senha', `<input name="senha" type="password" autocomplete="new-password">`)}

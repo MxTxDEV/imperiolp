@@ -17,7 +17,8 @@ async function iniciar(opts = {}) {
   return new Promise(resolve => server.listen(opts.port ?? cfg.port, opts.host || cfg.host, () => {
     const addr = server.address(); log.info('Império ERP no ar', { url: `http://${addr.address}:${addr.port}`, dados: cfg.dataDir });
     let timer = null, timerFiscal = null;
-    if (!opts.semBackupAutomatico) { timerFiscal = setInterval(() => { require('./services/fiscal').reconciliar(); }, 60000); timerFiscal.unref(); }   // relê no ID Fiscal as notas em andamento
+    if (!opts.semBackupAutomatico) { timerFiscal = setInterval(() => { require('./services/fiscal').reconciliar();
+      require('./services/recebidas').automatico().catch(()=>log.error('Falha na rotina de notas recebidas')); }, 60000); timerFiscal.unref(); }   // relê no ID Fiscal as notas em andamento
     if (!opts.semBackupAutomatico) {
       const admin = require('./services/admin');
       const fazer = async () => { try { await admin.snapshot('auto'); await admin.limparBackupsAutomaticos(14); } catch (e) { log.error('backup automático falhou', { erro: e.message }); } };

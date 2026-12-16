@@ -47,11 +47,23 @@ serializadas também no banco (trava consultiva), então estoque e saldos não f
 
 ## Notas fiscais (NF-e de material e NFS-e de serviço)
 
-Módulo **Notas fiscais** (tela de Módulos). A emissão é **só pelo ID Fiscal** (serviço externo que assina e transmite à SEFAZ/prefeitura): o Império guarda o cadastro, o rascunho, o histórico e o estado devolvido; não há motor próprio nem plano B. Notas **avulsas** (formulário livre, sem vínculo com estoque, compras ou financeiro).
+### Notas recebidas pelo CNPJ
+
+Em **Módulos → Fiscal → Certificado A1**, informe o CNPJ, a UF e o ambiente. Selecione um arquivo PFX ou P12 com chave privada RSA e digite a senha. A raiz do CNPJ no nome comum do titular deve coincidir com a empresa. Para notas reais, selecione Produção. Essa configuração é independente da emissão. Existe uma configuração de consulta ativa por instalação.
+
+Em **Recebidas**, use **Buscar NF-e** para a distribuição da SEFAZ ou **Buscar NFS-e** para o ADN nacional, conforme a integração do município. O sistema guarda o último NSU por CNPJ, tipo e ambiente. A primeira consulta começa em zero e depende dos documentos ainda disponíveis na origem. Evite consultar o mesmo CNPJ simultaneamente por outros sistemas. A opção automática continua em segundo plano, com pelo menos 62 minutos de espera após a fila ficar em dia. Uma rejeição 656 suspende novas tentativas por 65 minutos.
+
+**Aguardando XML** mostra os resumos distribuídos pela SEFAZ. O recebimento de um XML completo com a mesma chave atualiza a linha. A aplicação não envia manifestação do destinatário. **Importar XML** aceita NF-e e NFS-e nacional, confere o CNPJ de destino e o ambiente, mas não valida a assinatura nem consulta a autorização de arquivos manuais. As notas recebidas não geram lançamentos no financeiro ou no estoque.
+
+A permissão `fiscal:ver` dá acesso à listagem e aos arquivos. Use `fiscal:importar` para buscar ou enviar XML e `fiscal:config` para gerenciar o A1. A senha do PFX é descartada. A identidade de consulta é cifrada com AES-256-GCM, usando a chave-mestra do servidor. Use HTTPS e mantenha a chave-mestra fora do banco. Os backups exportados incluem notas e NSUs, sem o segredo do A1. Após restaurar, cadastre novamente o certificado. Se necessário, configure a cadeia de confiança oficial pelo `NODE_EXTRA_CA_CERTS`, mantendo a verificação TLS ativa.
+
+### Emissão
+
+Módulo **Fiscal** (tela de Módulos). A emissão é **só pelo ID Fiscal** (serviço externo que assina e transmite à SEFAZ/prefeitura): o Império guarda o cadastro, o rascunho, o histórico e o estado devolvido; não há motor próprio nem plano B. Notas **avulsas** (formulário livre, sem vínculo com estoque, compras ou financeiro).
 
 1. *Configuração*: endereço e chave de API do ID Fiscal (ficam **cifradas no banco**, a chave-mestra é um arquivo gerado sozinho em `/data/fiscal.key` — ou `FISCAL_KEY`, opcional), dados do emitente e "Cadastrar emitente no ID Fiscal" (envia o certificado A1 direto ao ID Fiscal; **ele não fica guardado aqui**). Nenhuma variável de ambiente é obrigatória.
 2. *Operações fiscais*: a tributação (códigos, alíquotas, CST/CSOSN, CFOP, IBS/CBS) vem do seu contador e é cadastrada aqui. **O sistema nunca sugere nem deduz imposto**; sem operação completa não emite.
-3. *Notas*: rascunho → "Enviar ao ID Fiscal" → situação. Só **Autorizada** (confirmada pelo ID Fiscal) vale como emitida; "recebida/processando" é "aguardando retorno". Resultado incerto (queda de rede) nunca duplica: consulta antes de repetir, com a mesma chave. Cancelamento exige justificativa e só vale quando o ID Fiscal confirma. XML baixável.
+3. *Emitidas*: rascunho → "Enviar ao ID Fiscal" → situação. Só **Autorizada** (confirmada pelo ID Fiscal) vale como emitida; "recebida/processando" é "aguardando retorno". Resultado incerto (queda de rede) nunca duplica: consulta antes de repetir, com a mesma chave. Cancelamento exige justificativa e só vale quando o ID Fiscal confirma. XML baixável.
 4. Começa em **homologação** (sem valor fiscal). Produção exige confirmação digitada e a liberação do próprio ID Fiscal.
 
 Limites declarados: nunca foi exercitado contra o ID Fiscal real nem contra SEFAZ/prefeitura (os testes usam um ID Fiscal simulado, `tests/helpers/idfiscal-fake.js`, com o contrato lido do cliente do Construsil); não há DANFE/DANFSe em PDF (só XML e a tela da nota); a chave de API não entra em backup — depois de restaurar, digite-a de novo.

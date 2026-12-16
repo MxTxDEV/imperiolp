@@ -46,7 +46,7 @@ const DESC = {
   contratos: 'Contratos de empreitada e fornecimento, medições e retenções.',
   contas: 'Títulos a pagar e a receber, baixas, estornos e vencimentos.',
   financeiro: 'Fluxo de caixa, saldos por conta bancária e previsão dos próximos meses.',
-  fiscal: 'Emissão de NF-e de material e NFS-e de serviço pelo ID Fiscal, com cancelamento e XML.',
+  fiscal: 'NF-e e NFS-e recebidas, certificado digital e emissões pelo ID Fiscal.',
   folha: 'Folha mensal por obra: gerar, ajustar, fechar e lançar no financeiro.',
   funcionarios: 'Equipe, cargos, salários, vínculo com obra e histórico de alocação.',
   fornecedores: 'Cadastro de fornecedores, prazos e histórico de compras.',
