@@ -116,7 +116,7 @@ Use **Adicionar fotos** para selecionar até 12 imagens por imóvel (JPG, PNG ou
 
 ### Tipos de imóvel e identificadores
 
-Em **Imóveis próprios**, use **Novo tipo** ou selecione **Cadastrar novo tipo** no formulário. Nesse segundo caso o tipo é gravado junto com o imóvel. É necessário ter permissão para criar imóveis. A referência é opcional e aparece entre Tipo e Situação na lista e no CSV. A busca aceita referência, CNO e CIB. Obras e o cadastro de obra das Casas 70% também aceitam CNO e CIB como texto.
+Em **Imóveis próprios**, use **Novo tipo** ou selecione **Cadastrar novo tipo** no formulário. Nesse segundo caso o tipo é gravado junto com o imóvel. É necessário ter permissão para criar imóveis. A referência é opcional e aparece entre Tipo e Situação na lista e no CSV. O CNO da obra e o CIB aparecem após Situação na tabela de Imóveis próprios e no CSV. A busca aceita referência, CNO e CIB. Obras e o cadastro de obra das Casas 70% também aceitam CNO e CIB como texto.
 
 ### Acesso dos usuários
 

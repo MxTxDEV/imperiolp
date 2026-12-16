@@ -35,7 +35,7 @@ const ENTIDADES = {
       aquisicao: { t: 'date', label: 'Data de aquisição' }, valorAquisicao: { t: 'money', label: 'Valor de aquisição (R$)', padrao: 0 }, valorEstimado: { t: 'money', label: 'Valor estimado (R$)', padrao: 0 },
       obs: { t: 'textarea', label: 'Observações', max: 2000, full: 1 },
     },
-    lista: { cols: ['nome', 'matricula', 'tipo', 'referencia', 'status', 'cidade', 'areaTerreno', 'valorEstimado'], busca: ['nome', 'matricula', 'referencia', 'tipo', 'cno', 'cib', 'cartorio', 'endereco', 'cidade', 'proprietario', 'inscricao'], ordem: 'nome' },
+    lista: { cols: ['nome', 'matricula', 'tipo', 'referencia', 'status', 'cno', 'cib', 'cidade', 'areaTerreno', 'valorEstimado'], busca: ['nome', 'matricula', 'referencia', 'tipo', 'cno', 'cib', 'cartorio', 'endereco', 'cidade', 'proprietario', 'inscricao'], ordem: 'nome' },
   },
   empreendimentos: {
     prefixo: 'emp', tabela: 'empreendimentos', modulo: 'empreendimentos', rotulo: 'Empreendimento', plural: 'Empreendimentos', titulo: 'nome', arquivavel: true,

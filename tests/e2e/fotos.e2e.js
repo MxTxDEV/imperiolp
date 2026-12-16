@@ -51,8 +51,12 @@ const { subir } = require('../helpers'),
     await p.click('[data-capa]');
     await p.click('#frmOk');
     await p.waitForSelector('.im-capa img');
-    assert.deepEqual((await p.locator('thead th').allTextContents()).slice(3, 6), ['Tipo', 'Referência', 'Situação']);
-    assert.deepEqual((await p.locator('tbody td').allTextContents()).slice(3, 6), ['Chácara', 'CH-002', 'Disponível']);
+    assert.deepEqual((await p.locator('thead th').allTextContents()).slice(3, 8), [
+      'Tipo', 'Referência', 'Situação', 'CNO da obra', 'CIB',
+    ]);
+    assert.deepEqual((await p.locator('tbody td').allTextContents()).slice(3, 8), [
+      'Chácara', 'CH-002', 'Disponível', '001.234', 'AB-123',
+    ]);
     await p.selectOption('[data-lsf="imoveis:tipo"]', 'Chácara');
     await p.click('.im-capa');
     await p.waitForFunction(() => document.querySelector('.im-palco img')?.naturalWidth > 0);
@@ -69,6 +73,8 @@ const { subir } = require('../helpers'),
     await shot('galeria-edit');
     assert.equal(await p.inputValue('#frm [name=cib]'), 'AB-123');
     assert.equal(await p.inputValue('#frm [name=cno]'), '001.234');
+    await p.fill('#frm [name=cno]', '000.456');
+    await p.fill('#frm [name=cib]', 'XY-009');
     await p.locator('.im-socios').scrollIntoViewIfNeeded();
     await p.waitForSelector('.im-socios [data-lista] input');
     assert.equal(await p.locator('.im-socios [data-lista] input:checked').count(), 2);
@@ -79,6 +85,8 @@ const { subir } = require('../helpers'),
     await p.click('#frmOk');
     await p.getByText('1 foto', { exact: true }).waitFor();
     await p.reload();
+    await p.getByRole('cell', { name: '000.456', exact: true }).waitFor();
+    await p.getByRole('cell', { name: 'XY-009', exact: true }).waitFor();
     await p.click('.im-capa');
     await p.waitForFunction(() => document.querySelector('.im-palco img')?.naturalWidth > 0);
     assert.match(await p.innerText('.im-info'), /1 de 1/);

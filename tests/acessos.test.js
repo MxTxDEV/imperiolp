@@ -63,7 +63,9 @@ test('Tipos, referência, CNO e CIB nos cadastros', async (t) => {
   const { id } = await ok(a.post(path, { ...dados, tipo: 'Chácara' }));
   for (const termo of ['ref-0001', dados.cno, dados.cib])
     assert.equal((await ok(a.get(path + '?busca=' + termo))).itens[0].id, id);
-  assert.match((await ok(a.get(path + '/exportar.csv'))).toString(), /"Tipo";"Referência";"Situação"/);
+  const csv = (await ok(a.get(path + '/exportar.csv'))).toString();
+  assert.match(csv, /"Tipo";"Referência";"Situação";"CNO da obra";"CIB"/);
+  assert.match(csv, /"01\.123";"ABC-123"/);
   const obra = await ok(a.post('/api/obras', { ...dados, inicio: '2026-01-01', previsao: '2026-12-31' }));
   assert.equal((await ok(a.get('/api/obras/' + obra.id))).cno, dados.cno);
   const backup = await ok(a.get('/api/backup/exportar'));
