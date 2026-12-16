@@ -183,6 +183,8 @@ const { chromium } = require('playwright'),
     await shot('totais');
     await click('Execução');
     await page.check('[data-key=manual]');
+    await click("save");
+    await page.waitForFunction(() => document.querySelector("[data-save]").textContent.includes("Salvo"));
     await click('clear');
     await page.selectOption('[data-piece]', 'terra');
     await click('done');

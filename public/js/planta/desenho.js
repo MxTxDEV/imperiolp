@@ -51,6 +51,10 @@ export function render(p, m, sel = [], opt = {}) {
       const id = 'room:' + i;
       svg += `<g data-id="${id}"><path d="${path(r.poly)}" fill="${active(id) ? '#9ee0d8' : '#e4efef'}" fill-opacity="${ref?.hidden === false ? 0.32 : 0.84}" fill-rule="evenodd"/><g transform="translate(${r.a})">${text([0, -0.045], r.label?.name || 'Ambiente ' + (i + 1), 0.17)}${text([0, 0.18], fmt(r.area) + ' m²', 0.14, '#54747c')}</g></g>`;
     });
+  for (const stair of m.landings || []) {
+    const [a,b,c,d] = G.bounds([stair.a, stair.b]);
+    svg += `<g pointer-events="none" class="pl-landing"><rect x="${a}" y="${b}" width="${c-a}" height="${d-b}" stroke="#17776b" stroke-width=".03" stroke-dasharray=".08 .04" fill="#c6efe9" fill-opacity=".7"/>${text([(a+c)/2,(b+d)/2], 'Desce', .14, '#10574d')}</g>`;
+  }
   const auto = m.pieces.filter((e) => e.item?.kind === 'Pilar' && !p.items.includes(e.item)).map((e) => e.item);
   const sections = new Map((m.roof?.sections || []).map((x) => [x.id, x]));
   for (const i of [...p.items, ...auto]) {

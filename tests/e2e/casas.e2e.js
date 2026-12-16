@@ -48,11 +48,14 @@ const { chromium } = require('playwright'),
     await page.click('.pl-room .primary');
     await page.waitForSelector('.pl-room', { state: 'detached' });
     assert.equal(await page.locator('.pl-map line[data-id]').count(), 7);
+    await page.click('[data-c=addFloor]');
+    await page.click('dialog [value=copy]');
     await page.click('[data-c=save]');
     await page.waitForFunction(() => document.querySelector('[data-save]').textContent.includes('Salvo'));
     await page.click('[data-c=close]');
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/projeto.png' });
     await page.waitForSelector('[data-previa] svg');
+    assert.match(await page.locator('[data-previa]').innerText(), /2 pavimentos/);
     await voltar(1);
     await fill('cliente', 'Cliente');
     await fill('escopo', 'Casa');

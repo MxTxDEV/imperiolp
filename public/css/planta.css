@@ -503,3 +503,23 @@
 .pl-gal-fundo{display:flex!important;align-items:center;gap:8px;font-size:.76rem;color:var(--mut)}
 .pl-gal-fundo input{width:auto}
 @media (max-width:680px){.pl-gal-lista{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.pl-gal-img{height:120px}.pl-galeria .pl-pair{grid-template-columns:1fr}}
+
+.pl-editor .pl-levels { display:flex; gap:5px; flex:none; align-items:center }
+.pl-editor [data-floor] { color:var(--gold); border-color:var(--gold); min-width:98px }
+.pl-editor header > button,.pl-editor header > select { flex:none }
+.pl-editor [data-c=discard] { background:transparent; color:var(--mut) }
+.pl-editor [data-c=discard]:hover { color:var(--red); border-color:var(--red) }
+.pl-editor .pl-dimensions .pl-row { flex-wrap:wrap }
+@media(min-width:681px) and (max-width:1350px) {
+  .pl-editor { grid-template-rows:auto minmax(0,1fr) 32px }
+  .pl-editor header { flex-wrap:wrap; padding:6px }
+}
+@media(max-width:680px) {
+  .pl-editor { grid-template-rows:auto minmax(0,1fr) 30px }
+  .pl-editor header { display:flex; flex-wrap:wrap; padding:4px; gap:3px }
+  .pl-editor header [data-save] { order:1; flex:1; min-width:60px; font-size:10px }
+  .pl-editor header .pl-levels { order:1; flex:1 0 auto }
+  .pl-editor header [data-c=undo],.pl-editor header [data-c=redo] { min-width:24px }
+  .pl-editor header :is([data-c="2D"],[data-c="3D"],[data-c=Dividida],[data-c=minus],[data-c=plus],[data-c=fit],[data-export]) { order:2; flex:auto }
+  .pl-editor aside { top:0; grid-row:2; bottom:0 }
+}

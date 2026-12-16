@@ -2,6 +2,16 @@
 
 Abra **Obras → detalhe → Planta da obra**. No cadastro também é possível marcar a abertura do editor após salvar. O holograma esquemático continua disponível nas obras de placas sem planta personalizada.
 
+## Andares e salvamento
+
+O desenho existente é o **Térreo**. No seletor de pavimento, use **+ Adicionar andar** para criar o próximo piso acima do último. Escolha **Em branco** para desenhar do zero ou **Copiar andar inferior** para reaproveitar paredes, ambientes e vãos. Ao copiar, a cobertura passa ao novo piso e a escada fica no piso original. O limite é de 30 pavimentos por projeto, sujeito ao tamanho máximo de 4 MB por envio.
+
+Desenhe a **Escada** no piso de partida marcando dois cantos. A altura acompanha a parede mais alta desse piso. O andar seguinte mostra **Desce** e desconta o vão da área útil. Confira o alinhamento em **Dividida** ou **3D**. A geometria é ilustrativa e requer conferência técnica.
+
+A edição e as exportações de planta e materiais usam o pavimento selecionado. A maquete, o JSON e a proposta de Casas 70% incluem o conjunto. Na proposta, cada pavimento tem prancha e quadro de medidas.
+
+**Salvar** e **Salvar e sair** gravam todos os andares juntos. **Sair sem salvar** descarta as mudanças desde o último salvamento após confirmação. O rascunho automático fica no navegador, por usuário e obra, enquanto houver espaço. Se a sessão for interrompida, reabra a planta no mesmo navegador para recuperá-lo. Salve a planta antes de registrar a execução manual.
+
 ## Primeiro desenho
 
 Para começar com um ambiente retangular, escolha **Cômodo por medidas**. Informe o nome, largura e comprimento entre eixos, altura e espessura das paredes. Confira a área livre estimada e confirme. Para começar em um canto específico, selecione **Cômodo**, toque no ponto da grade e use **Definir medidas**. A direção indica para onde o ambiente cresce.

@@ -30,8 +30,19 @@ function calcular(p) {
   }
 }
 function assinaturas(p) {
-  const m = calcular(p);
-  return new Map(m.pieces.map((e) => [e.id, crypto.createHash('sha256').update(JSON.stringify(e)).digest('hex')]));
+  const hashes = new Map();
+  try {
+    for (const [i, floor] of G.levels(p).entries()) {
+      const m = calcular(floor);
+      for (const e of m.pieces) {
+        const id = i ? i + '/' + e.id : e.id;
+        hashes.set(id, crypto.createHash('sha256').update(JSON.stringify(e)).digest('hex'));
+      }
+    }
+  } catch (e) {
+    throw U.bad(e.message);
+  }
+  return hashes;
 }
 async function reconstruir(obra, row) {
   if (!row) return null;

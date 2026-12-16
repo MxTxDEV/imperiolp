@@ -81,20 +81,38 @@ export function cena(host, select) {
   }
   function update(p, m, progress, opt = {}) {
     clear();
-    const [x, y, X, Y] = m.bounds,
-      H = Math.max(0, ...p.walls.map((w) => w.h));
+    const levels = opt.levels || [{ p, m, progress }];
+    const [x, y, X, Y] = G.bounds(levels.flatMap(({ m: { bounds: [a,b,c,d] } }) => [[a,b],[c,d]]));
+    const H = levels.reduce((h, floor) => h + G.rise(floor.p), 0);
     span = Math.max(2, Math.hypot(X - x, Y - y), H * 1.8);
     target.set((x + X) / 2, H * 0.4, (y + Y) / 2);
     sun.target.position.copy(target);
     sun.position.copy(target).add(new T.Vector3(span, 2 * span, span * 0.45));
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: span * 5 });
     sun.shadow.camera.updateProjectionMatrix();
+    let z = 0;
+    levels.forEach(({ p, m, progress }, index) => {
+      const from = mesh.children.length;
+      drawLevel(p, m, progress, {
+        ...opt, index, upper: index < levels.length - 1,
+        selected: index === (opt.index || 0) ? opt.selected : null,
+      });
+      for (const child of mesh.children.slice(from)) {
+        child.position.y += z;
+        child.userData.floor = index;
+      }
+      z += G.rise(p);
+    });
+    world.add(mesh);
+    draw();
+  }
+  function drawLevel(p, m, progress, opt) {
     const batches = new Map(),
       dummy = new T.Object3D();
     function box(id, a, b, z, h, t, color, alpha = 1) {
       const w = { a, b };
       if (!G.len(w) || !h || !t) return;
-      const mat = material(opt.selected === id ? '#24b69e' : color, alpha);
+      const mat = material(id && opt.selected === id ? '#24b69e' : color, alpha);
       if (!batches.has(mat)) batches.set(mat, []);
       dummy.position.set((a[0] + b[0]) / 2, z + h / 2, (a[1] + b[1]) / 2);
       dummy.rotation.y = -G.angle(w);
@@ -104,9 +122,9 @@ export function cena(host, select) {
     }
     const [cx, , cy] = target.toArray(),
       r = span * 0.88;
-    box(null, [cx - r, cy], [cx + r, cy], -0.19, 0.09, 2 * r, 0xaabbab);
+    if (!opt.index) box(null, [cx - r, cy], [cx + r, cy], -0.19, 0.09, 2 * r, 0xaabbab);
     const terra = progress.get('terra');
-    if (terra)
+    if (!opt.index && terra)
       box(
         'terra',
         [cx - r * 0.74, cy],
@@ -148,9 +166,10 @@ export function cena(host, select) {
       } else if (e.item) {
         const i = e.item,
           [a, b, A, B] = G.bounds([i.a, i.b]),
-          n = i.kind === 'Escada' ? 10 : 1;
+          height = i.kind === 'Escada' && opt.upper ? G.rise(p) : i.h,
+          n = i.kind === 'Escada' ? Math.min(100, Math.ceil(height / 0.18)) : 1;
         for (let j = 0; j < n; j++) {
-          const h = (i.h * (j + 1)) / n;
+          const h = (height * (j + 1)) / n;
           box(
             id,
             [a, b + ((B - b) * (j + 0.5)) / n],
@@ -207,7 +226,7 @@ export function cena(host, select) {
       }
     }
     if (progress.get('fundfloor'))
-      for (const { poly } of m.rooms) {
+      for (const poly of m.rooms.flatMap(room => room.surfaces || [room.poly])) {
         const curve = (r) => r.map(([x, y]) => new T.Vector2(x, -y)),
           shape = new T.Shape(curve(poly[0]));
         shape.holes = poly.slice(1).map((r) => new T.Path(curve(r)));
@@ -241,8 +260,6 @@ export function cena(host, select) {
       o.receiveShadow = true;
       mesh.add(o);
     }
-    world.add(mesh);
-    draw();
   }
   function view(k) {
     if (k === 'fit') {
@@ -347,7 +364,7 @@ export function cena(host, select) {
         const d = h.object.userData,
           id = d.ids?.[h.instanceId] || d.id;
         if (id) {
-          select(id);
+          select(id, d.floor);
           break;
         }
       }

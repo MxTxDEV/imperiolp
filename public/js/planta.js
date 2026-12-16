@@ -20,9 +20,11 @@
     await load();
     const { render, fmt } = await import('./planta/desenho.js');
     if (!alvo.isConnected) return;
-    const m = window.PlantaMotor.model(p),
+    const G = window.PlantaMotor, floors = G.levels(p),
+      models = floors.map((f,i) => G.floorModel(f, floors[i-1])),
+      m = models[0],
       [x, y, X, Y] = m.bounds;
-    alvo.innerHTML = `<svg role="img" aria-label="Planta baixa" viewBox="${x - 0.5} ${y - 0.5} ${X - x + 1} ${Y - y + 1}">${render({ ...p, ref: null }, m, [], { mini: true, hideRoof: true })}</svg><small>${m.rooms.length} ambientes · ${fmt(m.totals['Útil (m²)'])} m² úteis · ${p.gaps.length} vãos</small>`;
+    alvo.innerHTML = `<svg role="img" aria-label="Planta baixa" viewBox="${x - 0.5} ${y - 0.5} ${X - x + 1} ${Y - y + 1}">${render({ ...p, ref: null }, m, [], { mini: true, hideRoof: true })}</svg><small>${floors.length > 1 ? floors.length + ' pavimentos · ' : ''}${models.reduce((s,v) => s + v.rooms.length,0)} ambientes · ${fmt(models.reduce((s,v) => s + v.totals['Útil (m²)'],0))} m² úteis · ${floors.reduce((s,f) => s + f.gaps.length,0)} vãos</small>`;
   };
   APP.planta = async (id, tridimensional = false) => {
     try {

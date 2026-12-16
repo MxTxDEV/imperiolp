@@ -41,12 +41,13 @@ const options = (arr, value) =>
     })
     .join('');
 const phases = (o) => HOLO.estado(o.passos);
-function status(o, data, p, m, mode, time) {
+function status(o, data, p, m, mode, time, index = 0) {
+  const prefix = index ? index + '/' : '';
   const r = G.progress(
     p,
     m,
     phases(o),
-    data.events.filter((t) => t.valido),
+    data.events.filter(t => t.valido && t.elemento.startsWith(prefix)).map(t => ({ ...t, elemento: t.elemento.slice(prefix.length) })),
     mode,
     time,
   );
@@ -54,6 +55,12 @@ function status(o, data, p, m, mode, time) {
   if (base.length && base.every((e) => r.result.get(e.id) === 1)) r.result.set('fundfloor', 1);
   else if (mode === 'Comparativo' && time == null) r.result.set('fundfloor', 0.16);
   return r;
+}
+function building(o, data, floors, mode, time) {
+  return floors.map((p, i) => {
+    const m = G.floorModel(p, floors[i - 1]);
+    return { p, m, progress: status(o, data, p, m, mode, time, i).result };
+  });
 }
 export async function preview(host, o, data) {
   const { cena } = await import('./cena.js'),
@@ -66,7 +73,7 @@ export async function preview(host, o, data) {
     if (!document.fullscreenElement) APP.planta(o.id);
   });
   if (!scene) return { dispose() {} };
-  scene.update(p, m, r.result, { seams: true });
+  scene.update(p, m, r.result, { seams: true, levels: building(o, data, G.levels(p), 'Andamento real', null) });
   const parent = host.closest('.hg');
   parent.querySelector('.hg-foot').textContent =
     (p.settings.manual ? 'Execução registrada · ' + r.pct + '% físico' : 'Simulação pelos passos da obra') +
@@ -100,15 +107,19 @@ export async function open(o, data) {
     cache = 'planta:' + APP.ME.id + ':' + o.id;
   const root = document.createElement('div'),
     $ = (q) => root.querySelector(q);
-  let p = data.p || {
+  let floors = G.levels(data.p || {
       walls: [],
       items: [],
       gaps: [],
       labels: [],
       settings: comPadrao(clone(data.catalog.settings)),
       panels: clone(data.catalog.panels),
-    },
+    }),
+    index = 0,
+    p = floors[0],
     m = G.model(p);
+  const project = () => floors.length === 1 ? floors[0] : { ...floors[0], floors: floors.slice(1) };
+  const state = () => ({ floors, index });
   let pickingWall = false,
     tool = 'Selecionar',
     sel = [],
@@ -119,7 +130,7 @@ export async function open(o, data) {
     scene,
     layout = '2D',
     dirty = false,
-    timer,
+    draftSaved = false,
     saving,
     closed = false;
   let start,
@@ -143,7 +154,8 @@ export async function open(o, data) {
     library = [];
   root.className = 'pl-editor';
   root.tabIndex = -1;
-  root.innerHTML = `<header>${button('close', casa && edit ? 'Salvar e voltar' : '✕')}${button('fold', 'Painel')}<strong>${esc(o.nome)}</strong><small data-save></small>${edit ? button('save', 'Salvar') : ''}
+  root.innerHTML = `<header>${button('close', edit ? 'Salvar e sair' : 'Fechar')}${edit ? button('discard', 'Sair sem salvar') : ''}${button('fold', 'Painel')}<strong>${esc(o.nome)}</strong><small data-save></small>${edit ? button('save', 'Salvar') : ''}
+ <div class="pl-levels"><select data-floor aria-label="Pavimento"></select>${edit ? button('addFloor', '+ Adicionar andar') : ''}</div>
  ${button('undo', '↶')}${button('redo', '↷')}<div class="push"></div>
  ${['2D', 'Dividida', '3D'].map((k) => button(k, k)).join('')}
  ${button('minus', '−')}${button('fit', 'Enquadrar')}${button('plus', '+')}
@@ -222,27 +234,26 @@ export async function open(o, data) {
     }
   }
   function indicator() {
-    $('[data-save]').textContent = dirty ? 'Pendente' : data.rev ? 'Salvo · v' + data.rev : edit ? 'Nova planta' : 'Leitura';
+    $('[data-save]').textContent = dirty ? (draftSaved ? 'Rascunho local' : 'Não salvo') : data.rev ? 'Salvo · v' + data.rev : edit ? 'Nova planta' : 'Leitura';
     $('[data-c=undo]').disabled = !undo.length;
     $('[data-c=redo]').disabled = !redo.length;
   }
   function changed() {
     dirty = true;
-    indicator();
-    clearTimeout(timer);
+    draftSaved = false;
     try {
-      localStorage.setItem(cache, JSON.stringify({ rev: data.rev, p }));
+      localStorage.setItem(cache, JSON.stringify({ rev: data.rev, p: project(), index }));
+      draftSaved = true;
     } catch {
       msg('Sem espaço para recuperação local.');
     }
-    timer = setTimeout(() => save().catch((e) => msg(e.message)), 1400);
+    indicator();
   }
   async function save() {
-    clearTimeout(timer);
     if (saving) await saving;
     if (!dirty || !edit || closed) return;
-    const snapshot = p,
-      b = { rev: data.rev, seq: data.seq, p: snapshot };
+    const snapshot = floors,
+      b = { rev: data.rev, seq: data.seq, p: project() };
     saving = (async () => {
       let r;
       try {
@@ -252,7 +263,7 @@ export async function open(o, data) {
         r = await API.put(url, { ...b, confirmar: true });
       }
       Object.assign(data, r);
-      dirty = snapshot !== p;
+      dirty = snapshot !== floors;
       if (!dirty) {
         try {
           localStorage.removeItem(cache);
@@ -268,13 +279,16 @@ export async function open(o, data) {
       saving = null;
     }
   }
-  function apply(next, normalize = false, keep = false) {
+  function apply(next, normalize = false) {
     if (!edit || closed) return;
     if (normalize) {
       if (next.walls.some((w) => G.len(w) < 0.001)) throw Error('Parede sem comprimento.');
       G.split(next);
     }
-    const nextModel = G.model(next);
+    if (index + 1 < floors.length) {
+      for (const t of next.items) if (t.kind === 'Escada') t.h = G.rise(next);
+    }
+    const nextModel = G.floorModel(next, floors[index - 1]);
     if (
       normalize &&
       nextModel.rooms.length < m.rooms.length &&
@@ -282,11 +296,12 @@ export async function open(o, data) {
       !confirm('A edição abre ou une ambientes fechados. Continuar?')
     )
       return;
-    if (!keep) {
-      undo.push(p);
-      if (undo.length > 60) undo.shift();
-      redo = [];
-    }
+    remember();
+    floors = floors.map((floor, i) => {
+      if (i === index) return next;
+      if (floor.settings.manual === next.settings.manual) return floor;
+      return { ...floor, settings: { ...floor.settings, manual: next.settings.manual } };
+    });
     p = next;
     m = nextModel;
     changed();
@@ -302,20 +317,88 @@ export async function open(o, data) {
       paint();
     }
   }
+  function remember() {
+    undo.push(state());
+    if (undo.length > 60) undo.shift();
+    redo = [];
+  }
+  function activate(i, next = floors) {
+    const model = G.floorModel(next[i], next[i - 1]);
+    floors = next;
+    index = i;
+    p = floors[index];
+    m = model;
+    drag = piece = first = start = cursor = lastTyped = null;
+    typed = '';
+    pickingWall = refMode = false;
+    sel = [];
+    tab = 'Desenho';
+    tool = 'Selecionar';
+    msg('');
+    paint();
+    if (!map.hidden) fit();
+  }
+  function loadProject(value, i = 0) {
+    const next = G.levels(value);
+    next.forEach((f, j) => G.floorModel(f, next[j - 1]));
+    remember();
+    activate(next[i] ? i : 0, next);
+    changed();
+  }
   function travel(back) {
-    const from = back ? undo : redo,
-      to = back ? redo : undo;
-    if (from.length) {
-      to.push(p);
-      sel = [];
-      start = null;
-      apply(from.pop(), false, true);
-    }
+    const from = back ? undo : redo, to = back ? redo : undo;
+    if (!from.length) return;
+    to.push(state());
+    const previous = from.pop();
+    activate(previous.index, previous.floors);
+    changed();
+  }
+  function addFloor() {
+    if (!edit) return;
+    if (floors.length >= 30) return msg('Limite de 30 pavimentos.');
+    const below = floors.at(-1), name = G.levelName(floors.length);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'pl-dimensions';
+    dialog.innerHTML = `<h3>Adicionar ${name}</h3>
+      <p>Acima de ${G.levelName(floors.length - 1)} · desnível de ${fmt(G.rise(below))} m pela altura das paredes.</p>
+      <p>A escada do piso inferior abre um vão neste andar. Ao copiar, a cobertura passa para o novo piso.</p>
+      <div class="pl-row"><button value="cancel">Cancelar</button><button value="blank">Em branco</button>
+      <button value="copy" class="primary">Copiar andar inferior</button></div>`;
+    root.append(dialog);
+    dialog.onclose = () => dialog.remove();
+    dialog.onclick = e => {
+      e.stopPropagation();
+      const action = e.target.closest('button')?.value;
+      if (!action) return;
+      dialog.close();
+      if (action === 'cancel') return;
+      const n = clone(below);
+      const base = { ...below, settings: { ...below.settings } };
+      delete n.ref;
+      if (action === 'blank') {
+        n.walls = [];
+        n.gaps = [];
+        n.labels = [];
+        n.items = [];
+        delete n.settings.roof;
+      } else {
+        n.items = n.items.filter(t => t.kind !== 'Escada');
+        base.items = base.items.filter(t => t.kind !== 'Telhado');
+        delete base.settings.roof;
+      }
+      const height = G.rise(base);
+      base.items = base.items.map(t => t.kind === 'Escada' ? { ...t, h: height } : t);
+      remember();
+      activate(floors.length, [...floors.slice(0, -1), base, n]);
+      changed();
+      msg(name + ' criado. Use Desfazer para remover.');
+    };
+    dialog.showModal();
   }
   const find = (n, id) => [...n.walls, ...n.items, ...n.gaps].find((e) => e.id === id),
     selected = () => find(p, sel[0]);
   function fit() {
-    const [x, y, X, Y] = p.ref && !p.walls.length ? [...p.ref.a, p.ref.a[0] + p.ref.width, p.ref.a[1] + p.ref.height] : m.bounds;
+    const [x, y, X, Y] = index && !p.walls.length && !p.ref ? G.model(floors[index - 1]).bounds : p.ref && !p.walls.length ? [...p.ref.a, p.ref.a[0] + p.ref.width, p.ref.a[1] + p.ref.height] : m.bounds;
     zoom = Math.max(0.01, Math.min(135, (map.clientWidth - 40) / (X - x + 1.5), (map.clientHeight - 40) / (Y - y + 1.5)));
     ox = map.clientWidth / 2 - ((x + X) * zoom) / 2;
     oy = map.clientHeight / 2 - ((y + Y) * zoom) / 2;
@@ -339,10 +422,11 @@ export async function open(o, data) {
     svg.setAttribute('viewBox', [x, y, w, h].join(' '));
     const grid = (size, name, color) =>
       `<pattern id="${name}" width="${size}" height="${size}" patternUnits="userSpaceOnUse"><path d="M${size} 0H0V${size}" fill="none" stroke="${color}" stroke-width="${1.3 / zoom}"/></pattern><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${name})"/>`;
-    const prog = mode === 'Projeto final' && time === null ? null : status(o, data, p, m, mode, time).result;
+    const prog = mode === 'Projeto final' && time === null ? null : status(o, data, p, m, mode, time, index).result;
     svg.innerHTML =
       grid(step, 'pl-minor', '#e0e7eb') +
       grid(step * 5, 'pl-major', '#c5d2da') +
+      (index && !p.walls.length ? '<g pointer-events="none" opacity=".24">' + floors[index - 1].walls.map(w => line(w.a,w.b,'#526978',w.t)).join('') + '</g>' : '') +
       render(p, m, piece ? [...sel, piece] : sel, { progress: prog, hideRoof: visual.hideRoof, ids: tab === 'Medições' }) +
       (start
         ? `<circle class="pl-anchor" pointer-events="none" cx="${start[0]}" cy="${start[1]}" r="${6 / zoom}" fill="#098779" stroke="white" stroke-width="${2 / zoom}"/>`
@@ -374,10 +458,11 @@ export async function open(o, data) {
   }
   function updateScene() {
     if (!scene || three.hidden) return;
-    const r = status(o, data, p, m, mode, time);
-    scene.update(p, m, r.result, { ...visual, selected: piece || sel[0], final: mode === 'Projeto final' && time == null });
+    const r = status(o, data, p, m, mode, time, index);
+    scene.update(p, m, r.result, { ...visual, index, levels: building(o, data, floors, mode, time), selected: piece || sel[0], final: mode === 'Projeto final' && time == null });
   }
-  function select(id) {
+  function select(id, floor = index) {
+    if (floor !== index) activate(floor);
     const part = m.pieces.find((e) => e.id === id);
     piece = part?.id;
     sel = [part?.wall?.id || part?.section || id];
@@ -400,6 +485,7 @@ export async function open(o, data) {
     if (!map.hidden) fit();
   }
   function paint() {
+    $('[data-floor]').innerHTML = options(floors.map((_, i) => [i, G.levelName(i)]), index);
     root.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
     root.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', [tab, layout].includes(b.dataset.c)));
     draw();
@@ -547,7 +633,7 @@ export async function open(o, data) {
           html += form('element', { ...a, width: Math.abs(a.a[0] - a.b[0]), depth: Math.abs(a.a[1] - a.b[1]) }, [
             ['width', 'Largura (m)'],
             ['depth', 'Profundidade (m)'],
-            ['h', 'Altura (m)'],
+            ...(a.kind === 'Escada' && index < floors.length - 1 ? [] : [['h', 'Altura (m)']]),
             ['color', 'Cor', 'color'],
           ]);
       } else if (tool === 'Telhado')
@@ -575,7 +661,7 @@ export async function open(o, data) {
                   ['depth', 'Profundidade (m)'],
                   ['h', 'Altura (m)'],
                 ]
-              : [['h', 'Altura (m)']],
+              : tool === 'Escada' && index < floors.length - 1 ? [] : [['h', 'Altura (m)']],
           );
       else
         html =
@@ -709,6 +795,11 @@ export async function open(o, data) {
           html += stat(t.tile.name + ' · ' + fmt(t.area) + ' m²', t.count + ' un. · ' + fmt(t.ripas) + ' m de ripas');
       }
     }
+    if (tab === 'Desenho' && (tool === 'Escada' || selected()?.kind === 'Escada')) {
+      html += index + 1 < floors.length
+        ? '<p>Subida para ' + G.levelName(index + 1) + ' · ' + fmt(G.rise(p)) + ' m. O vão acompanha a escada.</p>'
+        : '<p>Adicione um andar acima para conectar esta escada.</p>';
+    }
     if (tab === 'Medições')
       html =
         '<h3>Estimativas</h3>' +
@@ -719,7 +810,7 @@ export async function open(o, data) {
         memory +
         '</p>';
     if (tab === 'Execução') {
-      const r = status(o, data, p, m, mode, time),
+      const r = status(o, data, p, m, mode, time, index),
         list = m.pieces.filter((e) => !sel.length || sel.includes(e.wall?.id) || sel.includes(e.id) || e.id === piece);
       html =
         '<h3>Visualização</h3>' +
@@ -786,6 +877,11 @@ export async function open(o, data) {
         button('templates', 'Abrir galeria de modelos', 'primary') +
         button('template', 'Salvar cópia como modelo') +
         '<div data-results></div>';
+    if (tab === 'Desenho' && (tool === 'Escada' || selected()?.kind === 'Escada')) {
+      html += index + 1 < floors.length
+        ? '<p>Subida para ' + G.levelName(index + 1) + ' · ' + fmt(G.rise(p)) + ' m. O vão acompanha a escada.</p>'
+        : '<p>Adicione um andar acima para conectar esta escada.</p>';
+    }
     if (tab === 'Medições')
       html =
         '<h3>Quadro de medidas</h3>' +
@@ -832,7 +928,7 @@ export async function open(o, data) {
     fields.parentNode.scrollTop = pos;
   }
   const memory =
-    'Útil = polígonos fechados entre faces internas. Construída = útil + união das paredes em planta, sem varandas soltas. Paredes internas e externas conforme a classificação na seleção. Bruta = comprimento no eixo × altura. Líquida = bruta − vãos. Cada célula restante conta uma placa, mesmo recortada. Compra = arredondamento para cima por modelo com perdas. Sem reaproveitamento. Desconto de pilares automáticos só se ativado no Projeto. Cobertura = projeção × √(1 + inclinação²). Telhado desenhado: cada retângulo recebe o beiral nos quatro lados e a altura da base informada; onde dois telhados se encontram vale a água mais alta e a área do encontro é estimada. Cumeeira, espigões e calhas saem da geometria. Telhas = área real ÷ (comprimento útil × largura útil), com a perda informada. Ripas = área real ÷ comprimento útil da telha. Caibros = área real ÷ espaçamento informado. Rincões, rufos, estrutura principal e inclinação mínima exigem projeto técnico. Valores parciais sujeitos à validação técnica.';
+    'Útil = polígonos fechados entre faces internas, descontados os vãos de escada do piso inferior. Construída = útil + união das paredes em planta, sem varandas soltas. Paredes internas e externas conforme a classificação na seleção. Bruta = comprimento no eixo × altura. Líquida = bruta − vãos. Cada célula restante conta uma placa, mesmo recortada. Compra = arredondamento para cima por modelo com perdas. Sem reaproveitamento. Desconto de pilares automáticos só se ativado no Projeto. Cobertura = projeção × √(1 + inclinação²). Telhado desenhado: cada retângulo recebe o beiral nos quatro lados e a altura da base informada; onde dois telhados se encontram vale a água mais alta e a área do encontro é estimada. Cumeeira, espigões e calhas saem da geometria. Telhas = área real ÷ (comprimento útil × largura útil), com a perda informada. Ripas = área real ÷ comprimento útil da telha. Caibros = área real ÷ espaçamento informado. Rincões, rufos, estrutura principal e inclinação mínima exigem projeto técnico. Valores parciais sujeitos à validação técnica.';
   function report() {
     const rows = Object.entries(m.totals).map(([k, v]) => [k, fmt(v)]);
     m.rooms.forEach((r, i) => rows.push([r.label?.name || 'Ambiente ' + (i + 1), fmt(r.area) + ' m²']));
@@ -1023,6 +1119,7 @@ export async function open(o, data) {
     msg('');
     Object.keys(draft).forEach((k) => delete draft[k]);
     draft.kind = k;
+    if (k === 'Escada') draft.h = G.rise(p);
     if (k === 'Pilar') Object.assign(draft, { width: p.settings.postX, depth: p.settings.postY, h: p.settings.h });
     if (k === 'Telhado') Object.assign(draft, roofDraft());
     if (MODELOS_VAO[k]) usarModelo(k, 0);
@@ -1474,11 +1571,10 @@ export async function open(o, data) {
     const nota = $('[data-note]').value,
       file = $('[data-photo]').files[0],
       foto = file ? (await (await import('./arquivos.js')).image(file, 1150)).src : null;
-    await save();
-    if (dirty) return;
+    if (dirty) return msg('Salve a planta antes de registrar a execução.');
     Object.assign(
       data,
-      await API.post(url + '/execucoes', { rev: data.rev, seq: data.seq, ids, nota, foto, feito: cmd !== 'undone' }),
+      await API.post(url + '/execucoes', { rev: data.rev, seq: data.seq, ids: ids.map(id => index ? index + '/' + id : id), nota, foto, feito: cmd !== 'undone' }),
     );
     msg('Registro atualizado.');
     paint();
@@ -1492,13 +1588,14 @@ export async function open(o, data) {
     panel();
   }
   function replace(n, origem) {
-    const vazia = !p.walls.length && !p.items.length;
-    if (!n || !edit || (!vazia && !confirm('Aplicar como nova revisão desta obra?'))) return;
+    const vazia = floors.length === 1 && !p.walls.length && !p.items.length;
+    if (!n || !edit || (!vazia && !confirm(origem ? 'Substituir o desenho deste andar?' : 'Substituir todos os andares no rascunho?'))) return;
     sel = [];
     start = null;
     piece = null;
     tab = 'Desenho';
-    apply(clone(n));
+    if (origem) apply({ ...clone(n), settings: { ...n.settings, manual: !!p.settings.manual } });
+    else loadProject(n);
     fit();
     if (origem) msg('Modelo aplicado: ' + origem + '. Ajuste o que precisar e salve.');
   }
@@ -1597,17 +1694,20 @@ export async function open(o, data) {
         shared,
       );
     },
-    async close() {
-      try {
-        await save();
-      } catch (e) {
-        if (!confirm(e.message + ' Fechar e manter o rascunho local?')) return;
+    addFloor,
+    async discard() {
+      if (saving) return msg('Aguarde o salvamento terminar.');
+      if (dirty && !confirm('Descartar as alterações de todos os andares desde o último salvamento?')) return;
+      if (dirty) {
+        try { localStorage.removeItem(cache); } catch {
+          if (!confirm('Não foi possível limpar o rascunho local. Sair mesmo assim?')) return;
+        }
       }
-      if (dirty && saving) return;
-      if (document.fullscreenElement === root) await document.exitFullscreen();
-      dispose();
-      await APP.reload();
-      APP.render();
+      await leave();
+    },
+    async close() {
+      await save();
+      if (!dirty) await leave();
     },
     fold() {
       root.classList.toggle('fold');
@@ -1761,6 +1861,7 @@ export async function open(o, data) {
     const el = e.target,
       file = el.files?.[0];
     try {
+      if (el.matches('[data-floor]')) return activate(Number(el.value));
       if (el.dataset.group) return property(el);
       if (el.matches('[data-time]')) return panel();
       if (el.matches('[data-piece]')) {
@@ -1789,14 +1890,14 @@ export async function open(o, data) {
         configure('Calibrar');
       }
       if (el.matches('[data-export]')) {
-        const kind = el.value;
+        const kind = el.value, suffix = floors.length > 1 ? ' · ' + G.levelName(index) : '';
         el.selectedIndex = 0;
         if (kind === 'Maquete PNG' && three.hidden) await switchView('3D');
         await (
           await import('./arquivos.js')
-        ).output(kind, p, m, data.company + ' · ' + o.nome, report(), memory, scene?.canvas, {
+        ).output(kind, kind === 'JSON' ? project() : p, m, data.company + ' · ' + o.nome + suffix, report(), memory, scene?.canvas, {
           company: data.company,
-          name: o.nome,
+          name: o.nome + suffix,
           revision: dirty ? 'Rascunho' : data.rev ? 'Revisão ' + data.rev : 'Nova planta',
         });
       }
@@ -1873,7 +1974,7 @@ export async function open(o, data) {
     }
   };
   for (const [k, label] of Object.entries({
-    close: casa && edit ? 'Salvar e voltar' : 'Fechar editor',
+    close: edit ? 'Salvar e sair' : 'Fechar editor',
     full: 'Tela cheia',
     undo: 'Desfazer',
     redo: 'Refazer',
@@ -1894,9 +1995,15 @@ export async function open(o, data) {
   window.addEventListener('beforeunload', warn);
   const ro = new ResizeObserver(() => draw());
   ro.observe(map);
+  async function leave() {
+    if (closed) return;
+    if (document.fullscreenElement === root) await document.exitFullscreen();
+    dispose();
+    await APP.reload();
+    APP.render();
+  }
   function dispose() {
     closed = true;
-    clearTimeout(timer);
     ro.disconnect();
     narrow.removeEventListener('change', syncPanel);
     scene?.dispose();
@@ -1913,7 +2020,7 @@ export async function open(o, data) {
   if (local && edit)
     try {
       const d = JSON.parse(local);
-      if (confirm('Recuperar rascunho local da revisão ' + d.rev + '? A atual é ' + data.rev + '.')) apply(d.p);
+      if (confirm('Recuperar rascunho local da revisão ' + d.rev + '? A atual é ' + data.rev + '.')) loadProject(d.p, d.index);
     } catch (e) {
       msg(e.message);
     }

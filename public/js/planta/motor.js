@@ -810,7 +810,35 @@
       }))
       .filter((v) => v.gaps.length);
   }
+  // A raiz continua sendo o térreo para ler revisões anteriores sem migração.
+  function levels(project) {
+    const { floors = [], ...ground } = project;
+    check(Array.isArray(floors) && floors.length <= 29 && floors.every(p => p && !('floors' in p)), 'Pavimentos inválidos (máximo de 30).');
+    return [ground, ...floors];
+  }
+  const levelName = i => i ? i + 'º andar' : 'Térreo';
+  const rise = p => p.walls.length ? Math.max(...p.walls.map(w => w.h)) : p.settings.h || 2.8;
+  function floorModel(p, below) {
+    const m = model(p);
+    m.landings = below?.items.filter(i => i.kind === 'Escada') || [];
+    if (!m.landings.length) return m;
+    const holes = m.landings.map(i => [rect(i.a, i.b)]);
+    for (const room of m.rooms) {
+      const parts = pc.difference(room.poly, ...holes).sort((a,b) => size(b) - size(a));
+      const remaining = parts.reduce((v, poly) => v + size(poly), 0);
+      const opening = room.area - remaining;
+      if (opening < 1e-8) continue;
+      room.surfaces = parts;
+      room.area = remaining;
+      if (parts.length) room.a = center(parts[0]);
+      m.totals['Útil (m²)'] -= opening;
+      m.totals['Construída estimada (m²)'] -= opening;
+    }
+    return m;
+  }
   const api = {
+    floorModel,
+    levels, levelName, rise,
     elevacoes,
     medidas,
     at,
