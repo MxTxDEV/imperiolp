@@ -4,7 +4,14 @@
 class ApiError extends Error {
   constructor(status, data) { super((data && data.erro) || 'Erro de comunicação com o servidor.'); this.status = status; this.data = data || {}; this.erros = this.data.erros || {}; }
 }
+let gravacoes = 0;
 async function req(method, path, body, opts) {
+  if (method === 'GET') return enviar(method, path, body, opts);
+  gravacoes++;
+  try { return await enviar(method, path, body, opts); }
+  finally { gravacoes--; }
+}
+async function enviar(method, path, body, opts) {
   opts = opts || {};
   const h = { 'X-Requested-With': 'imperio' }; let corpo;
   if (body instanceof Blob || body instanceof ArrayBuffer) { corpo = body; if (opts.tipo) h['Content-Type'] = opts.tipo; }
@@ -21,5 +28,5 @@ const qs = o => { const p = new URLSearchParams(); Object.entries(o || {}).forEa
 async function baixar(path, nome) {
   const b = await req('GET', path, undefined, { blob: true }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
-window.API = { get: (p, q) => req('GET', p + qs(q)), post: (p, b) => req('POST', p, b === undefined ? {} : b), put: (p, b) => req('PUT', p, b), del: p => req('DELETE', p), upload: (p, q, blob, tipo) => req('POST', p + qs(q), blob, { tipo }), baixar, qs, ApiError, silencioso: (m, p, b) => req(m, p, b, { silencioso: true }) };
+window.API = { gravando: () => gravacoes > 0, get: (p, q) => req('GET', p + qs(q)), post: (p, b) => req('POST', p, b === undefined ? {} : b), put: (p, b) => req('PUT', p, b), del: p => req('DELETE', p), upload: (p, q, blob, tipo) => req('POST', p + qs(q), blob, { tipo }), baixar, qs, ApiError, silencioso: (m, p, b) => req(m, p, b, { silencioso: true }) };
 })();

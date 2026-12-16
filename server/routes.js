@@ -40,7 +40,7 @@ route('GET', '/api/meta', ctx => {
   const entidades = {}; for (const [k, e] of Object.entries(ENTIDADES)) { if (!perms.can(ctx.user, e.modulo + ':ver')) continue; entidades[k] = { nome: k, rotulo: e.rotulo, plural: e.plural, modulo: e.modulo, titulo: e.titulo, arquivavel: !!e.arquivavel, lista: e.lista.cols, campos: Object.fromEntries(Object.entries(e.campos).map(([c, d]) => [c, { t: d.t, label: d.label, obrig: !!d.obrig, opcoes: d.opcoes, ref: d.ref, max: d.max, min: d.min, full: !!d.full, readonly: !!d.readonly, virtual: !!d.virtual, criarSo: !!d.criarSo, padrao: d.padrao, perm: d.perm }])) }; }
   return { entidades, catalogo: perms.CATALOGO, usuario: eu(ctx.user), documentoTipos: documentos.TIPOS, fases: obras.FASES };
 });
-route('GET', '/api/versao', ctx => ({ versao: db.dataVersion() }));
+route('GET', '/api/versao', ctx => ({ versao: db.dataVersion(), build: require('./versao') }));
 route('GET', '/api/dataset', async ctx => await dataset.montar(ctx.user));
 route('GET', '/api/alertas', async ctx => await alertas.listar(ctx.user));
 

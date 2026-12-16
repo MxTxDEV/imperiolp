@@ -56,7 +56,7 @@ function modal(title, body, footer, wide) {
   const alvo = m.querySelector('[autofocus], .mb input:not([type=hidden]):not([disabled]), .mb select, .mb textarea') || m.querySelector('.mf .btn:not(.ghost), .mf .btn, .mx'); if (alvo) alvo.focus();
 }
 const modalAberto = () => !$('#modal').hidden;
-function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; if (ultimoFoco && document.contains(ultimoFoco)) { try { ultimoFoco.focus(); } catch (e) { /* ignora */ } } if (APP.pendente) { APP.pendente = false; recarregarETela(); } }
+function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; if (ultimoFoco && document.contains(ultimoFoco)) { try { ultimoFoco.focus(); } catch (e) { /* ignora */ } } }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && modalAberto()) { closeModal(); return; }
@@ -209,13 +209,6 @@ APP.render = render;
 async function recarregarETela() { if (!APP.ME) return; try { await reload(); render(); } catch (e) { falha(e); } }
 window.addEventListener('hashchange', () => { APP.state.q = ''; $('#q').value = ''; window.scrollTo(0, 0); render(); });
 $('#q').addEventListener('input', debounce(e => { APP.state.q = e.target.value; Object.values(LS).forEach(s => { s.pagina = 1; }); render(); }, 280));
-
-/* atualização automática quando outra pessoa altera algo */
-setInterval(async () => {
-  if (!APP.ME || document.hidden) return;
-  try { const v = await API.silencioso('GET', '/api/versao'); if (APP.S && v.versao !== APP.S.versao) { if (modalAberto() || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.closest('#view'))) APP.pendente = true; else await recarregarETela(); } } catch (e) { /* offline: tenta no próximo ciclo */ }
-}, 15000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) recarregarETela(); });
 
 /* ---------- acesso: configuração inicial, login, troca de senha ---------- */
 /** Cena animada da obra (img/obra.svg) injetada inline para o CSS interno animar; em tela estreita enquadra o prédio e o guindaste. */

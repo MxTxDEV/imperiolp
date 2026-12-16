@@ -107,11 +107,13 @@ async function tx(fn) {
     client = driver.kind === 'pg' ? await driver.pool.connect() : null;
     const query = client ? (t, v) => client.query(t, v) : (t, v) => driver.query(t, v);
     await query('BEGIN'); if (client) await query('SELECT pg_advisory_xact_lock(727001)');
-    try { const r = await als.run({ query, exec: client ? t => client.query(t) : t => driver.exec(t), depth: 0 }, fn); await query('COMMIT'); return r; }
+    const state = { query, exec: client ? t => client.query(t) : t => driver.exec(t), depth: 0, mudou: false };
+    try { const r = await als.run(state, fn); await query('COMMIT'); if (state.mudou) version++; return r; }
     catch (e) { try { await query('ROLLBACK'); } catch (_) { /* já desfeito */ } throw e; }
   } finally { if (client) client.release(); solta(); }
 }
-const bump = () => { version++; };
+// Só anuncie dados que já podem ser lidos por outra sessão.
+const bump = () => { const st = als.getStore(); if (st) st.mudou = true; else version++; };
 const dataVersion = () => bootId + '-' + version;
 // resultado em cache enquanto nada foi gravado (versão do dado) e a hora não virou; zera sozinho a cada gravação
 const caches = new Map();

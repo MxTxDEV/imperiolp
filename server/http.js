@@ -9,6 +9,7 @@ const auth = require('./auth');
 const { can } = require('./perms');
 const { HttpError, forbidden } = require('./util');
 
+const build = require('./versao');
 const routes = [];
 /** route('POST', '/api/x/:id', { perm:'obras:editar' | fn(ctx), publica:true, raw:true }, handler) */
 function route(method, pattern, opts, handler) {
@@ -57,6 +58,7 @@ function servirEstatico(req, res, urlPath) {
   if (!dependencias.has(rel) && !abs.startsWith(cfg.publicDir + path.sep) && abs !== cfg.publicDir) { res.statusCode = 403; return res.end('Proibido'); }
   fs.readFile(abs, (err, buf) => {
     if (err) { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.end('Não encontrado'); }
+    if (abs === path.join(cfg.publicDir, 'index.html')) buf = Buffer.from(buf.toString().replace('__IMPERIO_BUILD__', build));
     res.statusCode = 200; res.setHeader('Content-Type', MIME[path.extname(abs)] || 'application/octet-stream'); res.setHeader('Cache-Control', 'no-cache');
     if (buf.length > 2048 && /\bgzip\b/.test(req.headers['accept-encoding'] || '') && /text|javascript|json|svg/.test(res.getHeader('Content-Type'))) { res.setHeader('Content-Encoding', 'gzip'); res.end(zlib.gzipSync(buf)); } else res.end(buf);
   });
@@ -67,7 +69,7 @@ async function atender(req, res) {
   const ip = cfg.trustProxy ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || remoto : remoto;
   try {
     if (!u.pathname.startsWith('/api/')) { if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Método não permitido.'); return servirEstatico(req, res, u.pathname); }
-    if (u.pathname === '/api/saude' && req.method === 'GET') { await require('./db').q.val('SELECT 1'); return enviar(req, res, 200, { ok: true, versao: require('../package.json').version }); }   // para o healthcheck do Coolify
+    if (u.pathname === '/api/saude' && req.method === 'GET') { await require('./db').q.val('SELECT 1'); return enviar(req, res, 200, { ok: true, build, versao: require('../package.json').version }); }   // para o healthcheck do Coolify
     const r = routes.find(x => x.method === req.method && x.re.test(u.pathname));
     if (!r) { const outro = routes.some(x => x.re.test(u.pathname)); throw new HttpError(outro ? 405 : 404, outro ? 'Método não permitido.' : 'Rota não encontrada.'); }
     const m = u.pathname.match(r.re); const params = {}; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
