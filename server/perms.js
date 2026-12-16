@@ -3,7 +3,7 @@
 // administrador na tela Perfis; nenhum perfil além do Administrador vem pré-criado.
 const MODULOS = [
   ['painel', 'Painel geral'], ['obras', 'Obras'], ['imoveis', 'Imóveis próprios'], ['socios', 'Sócios'], ['andamento', 'Andamento e passos'], ['empreendimentos', 'Empreendimentos e unidades'],
-  ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'],
+  ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['vendasmat', 'Vendas de material'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'],
   ['financeiro', 'Financeiro'], ['folha', 'Folha'], ['funcionarios', 'Funcionários'], ['fornecedores', 'Fornecedores'],
   ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'], ['fiscal', 'Notas fiscais'], ['orcamentos', 'Orçamentos de materiais'],
 ];
@@ -14,6 +14,9 @@ CATALOGO.push(
   { key: 'financeiro:liquidar', grupo: 'Financeiro', label: 'Baixar (pagar/receber)' },
   { key: 'financeiro:estornar', grupo: 'Financeiro', label: 'Estornar baixas e cancelar títulos' },
   { key: 'estoque:estornar', grupo: 'Estoque', label: 'Estornar movimentações' },
+  { key: 'vendasmat:confirmar', grupo: 'Vendas de material', label: 'Confirmar venda (tira do estoque e lança as contas a receber)' },
+  { key: 'vendasmat:cancelar', grupo: 'Vendas de material', label: 'Cancelar venda confirmada (devolve ao estoque)' },
+  { key: 'vendasmat:margem', grupo: 'Vendas de material', label: 'Ver custo e margem das vendas' },
   { key: 'folha:fechar', grupo: 'Folha', label: 'Fechar e reabrir folha' },
   { key: 'fiscal:emitir', grupo: 'Notas fiscais', label: 'Enviar notas ao ID Fiscal (emitir)' },
   { key: 'fiscal:cancelar', grupo: 'Notas fiscais', label: 'Cancelar notas autorizadas' },

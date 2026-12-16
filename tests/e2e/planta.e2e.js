@@ -12,6 +12,9 @@ const { chromium } = require('playwright'),
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
       errors = [];
     page.setDefaultTimeout(20000);
+    // A janela de impressão chama window.print() sozinha; no Chromium sem tela isso
+    // segura a página e o page.pdf() do teste falha com "Page is already being printed".
+    await page.context().addInitScript(() => { window.print = () => {}; });
     page.on('response', async (r) => {
       if (r.status() >= 400) console.error(r.url(), r.status());
     });

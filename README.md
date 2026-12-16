@@ -65,10 +65,23 @@ Menu **Orçamentos**: (1) escolha os **materiais** e as quantidades, (2) escolha
 - Preço ausente é "não cotou", nunca zero. Nenhum total é gravado: tudo sai de `public/js/orcamento-calc.js`, o mesmo arquivo na tela e no servidor. Nome do material e do fornecedor ficam como estavam ao salvar; orçamento **fechado** não se edita (dá para reabrir).
 - Permissões: `orcamentos:ver/criar/editar/excluir`. O PDF é gerado no servidor, sem biblioteca (`server/services/pdf.js`).
 
+## Vendas de material
+
+Menu **Vendas de material** (grupo Comercial): a empresa vende material do próprio estoque, com quantos materiais quiser na mesma venda.
+
+1. **Orçamento**: cliente do cadastro (ou só o nome, para venda de balcão), materiais com quantidade e preço de venda (sugere o *preço de venda* do cadastro do material), desconto, frete, validade, condição e entrega. Os totais e a margem aparecem ao vivo; o **PDF** (A4) sai como *Orçamento*. Orçamento não mexe no estoque nem no financeiro.
+2. **Confirmar**: confere o estoque de todos os itens de uma vez (diz tudo o que falta), dá **saída tipo "Venda"** de cada material pelo custo médio (sem obra) e cria as **contas a receber** — à vista (recebida na hora, exige `financeiro:liquidar`), a receber numa data, ou entrada + parcelas mensais / a cada N dias. O PDF passa a ser *Pedido de venda*, com as parcelas e as assinaturas.
+3. **Cancelar**: orçamento só muda de situação; venda confirmada devolve o material ao estoque (estorno das saídas) e cancela as contas em aberto. Se já houve recebimento, estorne-o antes no Financeiro.
+
+- Nada de total gravado: tudo sai de `public/js/venda-calc.js` (tela e servidor usam o mesmo arquivo). Total = materiais − desconto + frete; margem = (materiais − desconto) − custo (frete fora).
+- A saída de uma venda não se estorna pelo Estoque: o botão leva à venda, que é cancelada lá. Contas criadas com `origemChave` `vmat:<id>:…` (não duplicam).
+- Permissões: `vendasmat:ver/criar/editar/excluir`, mais `vendasmat:confirmar`, `vendasmat:cancelar` (venda confirmada) e `vendasmat:margem` (ver custo e margem). O PDF nunca mostra custo nem margem.
+- Nota fiscal não é emitida daqui: continua avulsa no módulo Notas fiscais.
+
 ## Testes
 
 ```bash
-npm test            # 131 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 153 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

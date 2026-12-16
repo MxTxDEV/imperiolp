@@ -12,6 +12,7 @@ const estoque = require('./services/estoque');
 const fin = require('./services/financeiro');
 const contratos = require('./services/contratos');
 const vendas = require('./services/vendas');
+const vendasMat = require('./services/vendas-material');
 const compras = require('./services/compras');
 const folha = require('./services/folha');
 const documentos = require('./services/documentos');
@@ -48,7 +49,7 @@ async function carregarExemplo(ctx) {
     const MATS = [['Cimento CP-II 50kg', 'Aglomerantes', 'saco', 800, 36.9, 1850, 1], ['Aço CA-50 10mm', 'Aço', 'barra', 600, 58, 420, 2], ['Areia média', 'Agregados', 'm³', 60, 118, 140, 3], ['Brita 1', 'Agregados', 'm³', 60, 132, 95, 3], ['Tijolo cerâmico 9x19x19', 'Alvenaria', 'milheiro', 40, 1190, 38, 4],
       ['Bloco de concreto 14cm', 'Alvenaria', 'un', 5000, 4.9, 12500, 4], ['Tubo PVC 100mm', 'Hidráulica', 'barra', 120, 72, 210, 5], ['Fio flexível 2,5mm (100m)', 'Elétrica', 'rolo', 40, 289, 26, 5], ['Tinta acrílica 18L', 'Acabamento', 'lata', 30, 342, 85, 6], ['Porcelanato 80x80', 'Acabamento', 'm²', 400, 94, 920, 6], ['Capacete de segurança', 'EPI', 'un', 50, 24, 34, 7], ['Luva de proteção', 'EPI', 'par', 150, 9.5, 260, 7]];
     const consumo = { 0: 900 + 80, 1: 350, 2: 80 + 50, 3: 60 }; // sacos/barras/m³ que os passos baixados abaixo vão consumir (índice do material)
-    const MT = []; for (const [i, [nome, categoria, unidade, minimo, custo, alvo, forn]] of MATS.entries()) MT.push(await mk('materiais', { nome, categoria, unidade, minimo, fornId: F[forn], local: 'Depósito ' + 'ABCD'[i % 4], estoqueInicial: alvo + (consumo[i] || 0), custoInicial: custo }));
+    const MT = []; for (const [i, [nome, categoria, unidade, minimo, custo, alvo, forn]] of MATS.entries()) MT.push(await mk('materiais', { nome, categoria, unidade, minimo, fornId: F[forn], local: 'Depósito ' + 'ABCD'[i % 4], estoqueInicial: alvo + (consumo[i] || 0), custoInicial: custo, precoVenda: Math.round(custo * 135) / 100 }));
 
     /* obras e passos */
     const OB = [['Império Park - Torre A', 'e1', 18500000, -310, 160, 'Eng. Carlos Mendes', 5, 1, 'Padrão'], ['Império Park - Torre B', 'e1', 17200000, -150, 300, 'Eng. Carlos Mendes', 3, 1, 'Padrão'], ['Villa Imperial - Fase 1', 'e2', 12800000, -280, -12, 'Eng. Juliana Prado', 6, 1, 'Padrão'],
@@ -186,6 +187,23 @@ async function carregarExemplo(ctx) {
         await mk('diario', { obraId: OBRAS[oi].id, data: dia, clima: cl, equipe: Math.round((oi === '0' ? 22 : oi === '1' ? 16 : 10) * (sem === 6 ? 0.5 : 1)) + (i % 4), servicos: lista[i % lista.length], ocorrencias: cl === 'Chuva forte' ? 'Serviço externo parado por 3h por causa da chuva' : i % 11 === 0 ? 'Entrega de material atrasou meio dia' : '' });
         n++;
       }
+    }
+
+    /* vendas de material: à vista, parcelada, um orçamento em aberto e um cancelado */
+    const VM = [
+      [CL[2], -18, [[5, 800, 6.6], [0, 40, 49.9]], 0, 120, { entrada: { valor: 'total', recebida: true, forma: 'PIX' } }],
+      [CL[5], -9, [[9, 60, 126.9], [8, 6, 459], [7, 2, 389]], 150, 80, { entrada: { valor: 1500, recebida: true, forma: 'PIX' }, parcelas: 3, primeiroVencimento: d(21) }],
+      [null, -4, [[2, 3, 159], [3, 2, 178]], 0, 90, { entrada: { valor: 'total', vencimento: d(3) } }],
+      [CL[8], -2, [[4, 2, 1590], [0, 30, 49.9], [2, 2, 159]], 50, 0, null],
+      [CL[11], -6, [[10, 10, 32], [11, 20, 12.9]], 0, 0, 'cancelar']
+    ];
+    for (const [cli, dia, itens, desconto, frete, pag] of VM) {
+      const { id } = await vendasMat.criar(ctx, { clienteId: cli || null, clienteNome: cli ? '' : 'Reforma Rápida (balcão)', clienteContato: cli ? '' : '(11) 97777-1234', data: d(dia), validade: d(dia + 10),
+        condicao: 'PIX, boleto ou cartão', entrega: frete ? 'Entrega na obra em até 2 dias úteis' : 'Retirada no depósito', desconto, frete, itens: itens.map(([m, qtd, precoUnit]) => ({ matId: matId(m), qtd, precoUnit })) });
+      if (pag === 'cancelar') { await vendasMat.cancelar(ctx, id, 'Cliente desistiu da compra'); continue; }
+      if (!pag) continue;
+      if (pag.entrada.valor === 'total') pag.entrada.valor = U.fromC((await vendasMat.carregar(id, ctx.user)).totais.totalC);
+      await vendasMat.confirmar(ctx, id, Object.assign({ data: d(dia) }, pag));
     }
 
     /* mais tarefas */

@@ -38,6 +38,7 @@ const DESC = {
   imoveis: 'Imóveis próprios, documentos, fotos, matrículas, localização e valores.',
   empreendimentos: 'Condomínios e loteamentos, unidades, tabela de preços e situação de venda.',
   vendas: 'Clientes, reservas, vendas de unidades e parcelas a receber.',
+  'vendas-material': 'Orçamento com vários materiais, PDF para o cliente e venda que baixa o estoque e lança as parcelas a receber.',
   estoque: 'Materiais, entradas, saídas, ajustes, custo médio e estoque mínimo.',
   compras: 'Pedidos de compra, recebimento no estoque e contas a pagar geradas.',
   orcamentos: 'Compare fornecedores: escolha os materiais, lance preços e frete e veja quem compensa mais, com PDF.',
@@ -55,7 +56,7 @@ const DESC = {
 };
 const GRUPOS = [
   ['Obras e operação', ['casas', 'obras', 'estoque', 'orcamentos', 'compras', 'contratos', 'diario', 'tarefas']],
-  ['Comercial', ['empreendimentos', 'imoveis', 'vendas']],
+  ['Comercial', ['empreendimentos', 'imoveis', 'vendas', 'vendas-material']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
   ['Cadastros', ['socios', 'tipos-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios',
     'categoriasFin', 'bancos', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],

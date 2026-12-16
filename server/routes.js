@@ -18,6 +18,7 @@ const documentos = require('./services/documentos');
 const admin = require('./services/admin');
 const fiscal = require('./services/fiscal');
 const orcamentos = require('./services/orcamentos');
+const vendasMat = require('./services/vendas-material');
 const alertas = require('./services/alertas');
 const dataset = require('./services/dataset');
 const log = require('./log');
@@ -163,6 +164,22 @@ route('POST', '/api/orcamentos/:id/fechar', { perm: 'orcamentos:editar' }, async
 route('POST', '/api/orcamentos/:id/reabrir', { perm: 'orcamentos:editar' }, async ctx => { await orcamentos.mudarStatus(ctx, ctx.params.id, 'Em cotação'); return { ok: true }; });
 route('GET', '/api/orcamentos/:id/pdf', { perm: 'orcamentos:ver' }, async ctx => {
   const o = await orcamentos.obter(ctx.params.id), buf = require('./services/orcamento-pdf').gerar(o, { geradoPor: ctx.user.nome }), nome = `orcamento-${String(o.numero).padStart(4, '0')}.pdf`;
+  return { __raw: true, status: 200, body: buf, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `${ctx.query.baixar === '1' ? 'attachment' : 'inline'}; filename="${nome}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } };
+});
+
+/* ---------- vendas de material: orçamento -> venda confirmada (estoque + contas a receber) -> cancelamento ---------- */
+route('GET', '/api/vendas-material', { perm: 'vendasmat:ver' }, async ctx => await vendasMat.listar(ctx.query, ctx.user));
+route('GET', '/api/vendas-material/opcoes', { perm: 'vendasmat:ver' }, async ctx => await vendasMat.opcoes(ctx.user));
+route('GET', '/api/vendas-material/resumo', { perm: 'vendasmat:ver' }, async ctx => await vendasMat.resumo(ctx.query, ctx.user));
+route('POST', '/api/vendas-material', { perm: 'vendasmat:criar' }, async ctx => await vendasMat.criar(ctx, ctx.body));
+route('GET', '/api/vendas-material/:id', { perm: 'vendasmat:ver' }, async ctx => await vendasMat.obter(ctx.params.id, ctx.user));
+route('PUT', '/api/vendas-material/:id', { perm: 'vendasmat:editar' }, async ctx => { await vendasMat.atualizar(ctx, ctx.params.id, ctx.body); return { ok: true }; });
+route('DELETE', '/api/vendas-material/:id', { perm: 'vendasmat:excluir' }, async ctx => { await vendasMat.excluir(ctx, ctx.params.id); return { ok: true }; });
+route('POST', '/api/vendas-material/:id/duplicar', { perm: 'vendasmat:criar' }, async ctx => await vendasMat.duplicar(ctx, ctx.params.id));
+route('POST', '/api/vendas-material/:id/confirmar', { perm: 'vendasmat:confirmar' }, async ctx => await vendasMat.confirmar(ctx, ctx.params.id, ctx.body));
+route('POST', '/api/vendas-material/:id/cancelar', { perm: 'vendasmat:ver' }, async ctx => { await vendasMat.cancelar(ctx, ctx.params.id, ctx.body && ctx.body.motivo); return { ok: true }; });
+route('GET', '/api/vendas-material/:id/pdf', { perm: 'vendasmat:ver' }, async ctx => {
+  const v = await vendasMat.obter(ctx.params.id, ctx.user), buf = require('./services/venda-material-pdf').gerar(v, { geradoPor: ctx.user.nome }), nome = `${v.status === 'Orçamento' ? 'orcamento' : 'venda'}-material-${String(v.numero).padStart(4, '0')}.pdf`;
   return { __raw: true, status: 200, body: buf, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `${ctx.query.baixar === '1' ? 'attachment' : 'inline'}; filename="${nome}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } };
 });
 

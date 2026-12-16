@@ -1,6 +1,7 @@
 'use strict';
 // Estoque: a quantidade e o custo médio do material só mudam por movimentações; nada é editado "no braço".
-// Saída exige obra (é o que apropria o custo na obra). Estorno nunca apaga: cria o movimento oposto.
+// Saída exige obra (é o que apropria o custo na obra); a saída por venda é o tipo "Venda" (sem obra, só pela tela de Vendas de material).
+// Estorno nunca apaga: cria o movimento oposto.
 const { q, tx } = require('../db');
 const { audit } = require('../audit');
 const U = require('../util');
@@ -10,7 +11,7 @@ const BRL = c => U.fromC(c).toLocaleString('pt-BR', { style: 'currency', currenc
 const mat = async id => { const m = await q.one('SELECT * FROM materiais WHERE id = ?', id); if (!m) throw U.invalid({ matId: 'Material não encontrado.' }); if (!m.ativo) throw U.invalid({ matId: 'Este material está arquivado.' }); return m; };
 function validarQtd(v, campo = 'qtd') { const n = Number(v); if (!isFinite(n) || n <= 0) throw U.invalid({ [campo]: 'Informe uma quantidade maior que zero.' }); if (n > 1e9) throw U.invalid({ [campo]: 'Quantidade grande demais.' }); return U.round3(n); }
 function validarData(d) { const data = d || U.hoje(); if (!U.isDate(data)) throw U.invalid({ data: 'Data inválida.' }); if (data > U.hoje()) throw U.invalid({ data: 'A data não pode ser futura.' }); return data; }
-async function gravar(ctx, m, { data, tipo, sinal, qtd, custoUnitC, obraId, passoId, fornId, pedidoId, doc, motivo, recId, estornoDe }) {
+async function gravar(ctx, m, { data, tipo, sinal, qtd, custoUnitC, obraId, passoId, fornId, pedidoId, doc, motivo, recId, estornoDe, vendaMatId }) {
   const novoEstoque = U.round3(m.estoque + sinal * qtd);
   if (novoEstoque < -1e-9) throw U.conflict(`Estoque insuficiente de ${m.nome}: há ${m.estoque} ${m.unidade} e a operação pede ${qtd}.`);
   let custoMedioC = m.custoMedioC;
@@ -20,8 +21,8 @@ async function gravar(ctx, m, { data, tipo, sinal, qtd, custoUnitC, obraId, pass
     else custoMedioC = novoEstoque > 0 ? Math.max(0, Math.round((m.estoque * m.custoMedioC - qtd * custoUnitC) / novoEstoque)) : m.custoMedioC;
   }
   const id = U.newId('mov');
-  await q.run('INSERT INTO movimentacoes (id, data, matId, tipo, sinal, qtd, custoUnitC, obraId, passoId, fornId, pedidoId, doc, motivo, recId, estornoDe, estoqueAntes, custoMedioAntesC, criadoEm, criadoPor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, data, m.id, tipo, sinal, qtd, custoUnitC, obraId || null, passoId || null, fornId || null, pedidoId || null, doc || '', motivo || '', recId || null, estornoDe || null, m.estoque, m.custoMedioC, U.nowIso(), ctx.user.id);
+  await q.run('INSERT INTO movimentacoes (id, data, matId, tipo, sinal, qtd, custoUnitC, obraId, passoId, fornId, pedidoId, doc, motivo, recId, estornoDe, vendaMatId, estoqueAntes, custoMedioAntesC, criadoEm, criadoPor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    id, data, m.id, tipo, sinal, qtd, custoUnitC, obraId || null, passoId || null, fornId || null, pedidoId || null, doc || '', motivo || '', recId || null, estornoDe || null, vendaMatId || null, m.estoque, m.custoMedioC, U.nowIso(), ctx.user.id);
   await q.run('UPDATE materiais SET estoque = ?, custoMedioC = ?, versao = versao + 1, atualizadoEm = ? WHERE id = ?', Math.max(0, novoEstoque), custoMedioC, U.nowIso(), m.id);
   return id;
 }
@@ -79,9 +80,10 @@ async function estornar(ctx, movId, motivo, opts) {
     if (o.tipo === 'Estorno') throw U.conflict('Um estorno não pode ser estornado.'); if (o.estornada) throw U.conflict('Esta movimentação já foi estornada.');
     motivo = String(motivo || '').trim(); if (motivo.length < 3) throw U.invalid({ motivo: 'Informe o motivo do estorno.' });
     if (o.recId && o.pedidoId && !(opts && opts.recebimento)) throw U.conflict('Esta entrada veio de um recebimento de pedido. Estorne o recebimento inteiro pelo pedido de compra.');
+    if (o.vendaMatId && !(opts && opts.venda)) throw U.conflict('Esta saída é de uma venda de material. Para devolver ao estoque, cancele a venda em Vendas de material.');
     const m = await q.one('SELECT * FROM materiais WHERE id = ?', o.matId);
     if (o.recId) for (const c of await q.all("SELECT id FROM contas WHERE origemChave LIKE ? AND status = 'Aberta'", 'rec:' + o.recId + '%')) await fin.cancelarConta(ctx, c.id, 'Estorno da entrada de estoque: ' + motivo, true);
-    const id = await gravar(ctx, m, { data: U.hoje(), tipo: 'Estorno', sinal: -o.sinal, qtd: o.qtd, custoUnitC: o.custoUnitC, obraId: o.obraId, passoId: o.passoId, fornId: o.fornId, motivo: motivo.slice(0, 200), estornoDe: o.id });
+    const id = await gravar(ctx, m, { data: U.hoje(), tipo: 'Estorno', sinal: -o.sinal, qtd: o.qtd, custoUnitC: o.custoUnitC, obraId: o.obraId, passoId: o.passoId, fornId: o.fornId, motivo: motivo.slice(0, 200), estornoDe: o.id, vendaMatId: o.vendaMatId });
     await q.run('UPDATE movimentacoes SET estornada = 1 WHERE id = ?', o.id);
     await audit(ctx, 'estornar', 'movimentacoes', o.id, `Estorno de ${o.tipo.toLowerCase()} de ${o.qtd} ${m.unidade} de ${m.nome}: ${motivo}`);
     return { id };
@@ -89,13 +91,13 @@ async function estornar(ctx, movId, motivo, opts) {
 }
 async function listarMovs(query) {
   const w = [], p = {}; const add = (sql, k, v) => { w.push(sql); p[k] = v; };
-  if (query.matId) add('m.matId = @matId', 'matId', query.matId); if (query.obraId) add('m.obraId = @obraId', 'obraId', query.obraId); if (['Entrada', 'Saída', 'Ajuste', 'Estorno'].includes(query.tipo)) add('m.tipo = @tipo', 'tipo', query.tipo);
+  if (query.matId) add('m.matId = @matId', 'matId', query.matId); if (query.obraId) add('m.obraId = @obraId', 'obraId', query.obraId); if (['Entrada', 'Saída', 'Ajuste', 'Estorno', 'Venda'].includes(query.tipo)) add('m.tipo = @tipo', 'tipo', query.tipo);
   if (U.isDate(query.de)) add('m.data >= @de', 'de', query.de); if (U.isDate(query.ate)) add('m.data <= @ate', 'ate', query.ate);
   if (query.busca) { w.push("(mt.nome LIKE @b ESCAPE '\\' OR m.doc LIKE @b ESCAPE '\\' OR m.motivo LIKE @b ESCAPE '\\')"); p.b = '%' + String(query.busca).replace(/[%_\\]/g, x => '\\' + x) + '%'; }
   const ws = w.length ? 'WHERE ' + w.join(' AND ') : '', tam = Math.min(200, Math.max(1, parseInt(query.tamanho) || 50)), pag = Math.max(1, parseInt(query.pagina) || 1);
   const total = await q.val(`SELECT COUNT(*) FROM movimentacoes m JOIN materiais mt ON mt.id = m.matId ${ws}`, ...(ws ? [p] : []));
-  const rows = await q.all(`SELECT m.*, mt.nome matNome, mt.unidade, o.nome obraNome, f.nome fornNome, u.nome porNome FROM movimentacoes m JOIN materiais mt ON mt.id = m.matId LEFT JOIN obras o ON o.id = m.obraId LEFT JOIN fornecedores f ON f.id = m.fornId LEFT JOIN users u ON u.id = m.criadoPor ${ws} ORDER BY m.data DESC, m.criadoEm DESC LIMIT @lim OFFSET @off`, Object.assign({}, p, { lim: tam, off: (pag - 1) * tam }));
-  return { total, pagina: pag, tamanho: tam, itens: rows.map(r => ({ id: r.id, data: r.data, matId: r.matId, matNome: r.matNome, unidade: r.unidade, tipo: r.tipo, sinal: r.sinal, qtd: r.qtd, custoUnit: U.fromC(r.custoUnitC), valor: U.fromC(Math.round(r.qtd * r.custoUnitC)), obraId: r.obraId, obraNome: r.obraNome, passoId: r.passoId, fornId: r.fornId, fornNome: r.fornNome, doc: r.doc, motivo: r.motivo, estornada: !!r.estornada, estornoDe: r.estornoDe, recId: r.recId, pedidoId: r.pedidoId, por: r.porNome, criadoEm: r.criadoEm })) };
+  const rows = await q.all(`SELECT m.*, mt.nome matNome, mt.unidade, o.nome obraNome, f.nome fornNome, u.nome porNome, vm.numero vendaNumero FROM movimentacoes m JOIN materiais mt ON mt.id = m.matId LEFT JOIN obras o ON o.id = m.obraId LEFT JOIN fornecedores f ON f.id = m.fornId LEFT JOIN users u ON u.id = m.criadoPor LEFT JOIN vendasMat vm ON vm.id = m.vendaMatId ${ws} ORDER BY m.data DESC, m.criadoEm DESC LIMIT @lim OFFSET @off`, Object.assign({}, p, { lim: tam, off: (pag - 1) * tam }));
+  return { total, pagina: pag, tamanho: tam, itens: rows.map(r => ({ id: r.id, data: r.data, matId: r.matId, matNome: r.matNome, unidade: r.unidade, tipo: r.tipo, sinal: r.sinal, qtd: r.qtd, custoUnit: U.fromC(r.custoUnitC), valor: U.fromC(Math.round(r.qtd * r.custoUnitC)), obraId: r.obraId, obraNome: r.obraNome, passoId: r.passoId, fornId: r.fornId, fornNome: r.fornNome, doc: r.doc, motivo: r.motivo, estornada: !!r.estornada, estornoDe: r.estornoDe, recId: r.recId, pedidoId: r.pedidoId, vendaMatId: r.vendaMatId, vendaNumero: r.vendaNumero, por: r.porNome, criadoEm: r.criadoEm })) };
 }
 /** O que falta comprar: materiais dos passos ainda não baixados, menos o estoque e o que já está pedido. */
 async function sugestoesCompra() {
