@@ -26,6 +26,13 @@ Ao posicionar uma porta ou janela com o mouse, confira as folgas laterais e a la
 
 **iPad e telas de toque:** dois dedos fazem pinça (zoom) e arrastam a planta, no 2D e na maquete 3D, sem dar zoom na página inteira. Um toque só marca ponto ao tirar o dedo (se o dedo virou pinça, nada é desenhado). No trackpad e na roda do mouse o zoom é suave.
 
+### Modelos de planta (galeria)
+
+Em planta vazia, **Usar um modelo** abre a galeria (também em **Modelos → Abrir galeria de modelos**). Cada modelo aparece com a imagem da planta: clique na imagem para abrir. Os filtros mostram **1 andar**, **2 andares** e **3 ou mais**; quando o modelo tem mais de um andar, a galeria mostra a imagem de cada andar para escolher qual editar. Tudo chega editável (paredes, portas, janelas, aberturas e nomes dos cômodos) e só vira revisão da obra ao salvar.
+
+- **Prontos:** 38 plantas lidas do PDF *Projeto 1* do magicplan (cada "Piso" do PDF é uma casa diferente, de 1 andar). Vêm com o desenho original de fundo para conferir (desmarque na galeria, ou oculte/remova depois em **Desenho → Referência**). Altura de parede 2,80 m, porta 2,10 m e janela 1,20 m com peitoril 1,00 m são padrão de mercado, porque o PDF não traz alturas; trecho aberto entre paredes alinhadas vira **Abertura**. A leitura é automática: confira e ajuste os detalhes finos sobre o desenho de fundo. Para gerar de outro PDF, veja `tools/modelos-planta/LEIAME.md`.
+- **Da equipe:** **Modelos → Salvar cópia como modelo** guarda a planta atual como modelo novo ou como **novo andar** de um modelo já salvo (térreo, 1º andar, 2º andar…).
+
 ### Desenho com o cursor
 
 1. Marque dois pontos com Parede, Cômodo ou Perímetro. Se faltarem medidas, informe a altura e a espessura na janela e confirme em **Aplicar e desenhar**. Para definir os valores antes de desenhar, em **Desenho**, informe a altura e a espessura das paredes em metros ou selecione uma placa cadastrada. Para preparar um catálogo, use **Projeto → Nova placa** e preencha os dados técnicos. Quem possui permissão de configuração pode publicar os padrões da empresa. Cada projeto guarda uma cópia.

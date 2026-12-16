@@ -1,5 +1,6 @@
 import { roomDialog, opening, alinhar } from './assistente.js';
 import { render, line, sheet, fmt } from './desenho.js';
+import { galeria, salvarComo, comoDataUrl } from './modelos.js';
 const G = window.PlantaMotor,
   { esc, can } = APP,
   clone = structuredClone;
@@ -781,9 +782,10 @@ export async function open(o, data) {
     }
     if (tab === 'Modelos')
       html =
-        '<h3>Biblioteca</h3>' +
+        '<h3>Biblioteca</h3><p class="pl-hint">Plantas prontas para começar: escolha pela imagem e, se o modelo tiver mais de um andar, qual andar editar.</p>' +
+        button('templates', 'Abrir galeria de modelos', 'primary') +
         button('template', 'Salvar cópia como modelo') +
-        '<label>Buscar<input data-search></label><label>Área mínima (m²)<input data-area type="number"></label><label>Ambientes<input data-rooms type="number"></label><div data-results></div>';
+        '<div data-results></div>';
     if (tab === 'Medições')
       html =
         '<h3>Quadro de medidas</h3>' +
@@ -888,16 +890,33 @@ export async function open(o, data) {
   function results() {
     const el = $('[data-results]');
     if (!el) return;
+    const meus = library.filter((m) => !m.pronto);
     el.innerHTML =
-      library
-        .map(({ nome, p, model }, i) =>
-          nome.toLowerCase().includes($('[data-search]').value.toLowerCase()) &&
-          model.totals['Construída estimada (m²)'] >= +$('[data-area]').value &&
-          (!$('[data-rooms]').value || model.rooms.length === +$('[data-rooms]').value)
-            ? '<h3>' + esc(nome) + '</h3>' + sheet(p, model, '', true) + (edit ? button('apply' + i, 'Aplicar cópia') : '')
-            : '',
-        )
-        .join('') || '<p>Nenhum modelo encontrado.</p>';
+      '<p class="pl-hint">' +
+      library.length +
+      ' modelos (' +
+      (library.length - meus.length) +
+      ' prontos, ' +
+      meus.length +
+      ' salvos pela equipe).</p>';
+  }
+  async function carregarModelos() {
+    library.splice(0, library.length, ...(await API.get('/api/modelos-planta')));
+  }
+  async function abrirGaleria() {
+    if (!library.length) await carregarModelos();
+    galeria(root, library, async (mod, i, fundo) => {
+      const a = mod.andares[i],
+        n = clone(a.p);
+      for (const k of ['walls', 'gaps', 'items', 'labels']) n[k] ||= [];
+      // modelo pronto não traz configuração: usa a da obra (alturas e placas padrão da empresa)
+      n.settings = mod.pronto ? comPadrao(clone(p.settings)) : { ...comPadrao(clone(p.settings)), ...n.settings };
+      if (!n.panels?.length) n.panels = clone(p.panels);
+      delete n.ref;
+      if (fundo && a.img && a.fundo)
+        n.ref = { src: await comoDataUrl(a.img), ...a.fundo, opacity: 0.35, rotation: 0, lock: true, hidden: false };
+      replace(n, mod.nome + (mod.andares.length > 1 ? ' · ' + (a.nome || i + 1 + 'º andar') : ''));
+    });
   }
   function movePoints(n, changes) {
     for (const w of n.walls) for (const k of ['a', 'b']) w[k] = changes.get(G.key(w[k])) || w[k];
@@ -1469,18 +1488,19 @@ export async function open(o, data) {
     fields.parentNode.scrollTop = 0;
     paint();
     if (k === 'Versões') history.splice(0, history.length, ...(await API.get(url + '/versoes')));
-    if (k === 'Modelos')
-      library.splice(0, library.length, ...(await API.get('/api/modelos-planta')).map((v) => ({ ...v, model: G.model(v.p) })));
+    if (k === 'Modelos') await carregarModelos();
     panel();
   }
-  function replace(n) {
-    if (!n || !edit || !confirm('Aplicar como nova revisão desta obra?')) return;
+  function replace(n, origem) {
+    const vazia = !p.walls.length && !p.items.length;
+    if (!n || !edit || (!vazia && !confirm('Aplicar como nova revisão desta obra?'))) return;
     sel = [];
     start = null;
     piece = null;
     tab = 'Desenho';
     apply(clone(n));
     fit();
+    if (origem) msg('Modelo aplicado: ' + origem + '. Ajuste o que precisar e salve.');
   }
   function extend(k) {
     const a = selected()[k];
@@ -1511,10 +1531,7 @@ export async function open(o, data) {
     finish: () => configure('Selecionar'),
     connect: () => addPoint(first),
     outline: () => configure('Perímetro'),
-    templates: () => {
-      root.classList.remove('fold');
-      return loadTab('Modelos');
-    },
+    templates: () => abrirGaleria(),
     port: () => configure('Porta'),
     windowTool: () => configure('Janela'),
     neighbor() {
@@ -1672,13 +1689,19 @@ export async function open(o, data) {
       msg('Padrões publicados.');
     },
     async template() {
-      const nome = prompt('Nome do modelo');
-      if (!nome) return;
+      await carregarModelos();
       const copy = clone(p);
       delete copy.ref;
       copy.settings.manual = false;
-      await API.post('/api/modelos-planta', { nome, p: copy });
-      await loadTab('Modelos');
+      salvarComo(
+        root,
+        library.filter((m) => !m.pronto),
+        async (dados) => {
+          await API.post('/api/modelos-planta', { ...dados, p: copy });
+          msg(dados.modelo ? 'Andar adicionado ao modelo.' : 'Modelo salvo.');
+          await loadTab('Modelos');
+        },
+      );
     },
   };
   root.onclick = async (e) => {
@@ -1711,7 +1734,6 @@ export async function open(o, data) {
         });
       }
       if (k.startsWith('restore')) return replace(await API.get(url + '/versoes/' + k.slice(7)));
-      if (k.startsWith('apply')) return replace(library[+k.slice(5)].p);
       if (k.startsWith('photo')) {
         const { foto } = await API.get(url + '/foto/' + k.slice(5));
         const img = new Image();

@@ -5,6 +5,16 @@ const U = require('../util');
 const { can } = require('../perms');
 const G = require('../../public/js/planta/motor');
 const crypto = require('node:crypto');
+const fs = require('node:fs'),
+  path = require('node:path');
+const DADOS = path.join(__dirname, '..', 'dados');
+let cacheProntos;
+const prontos = () => (cacheProntos ??= JSON.parse(fs.readFileSync(path.join(DADOS, 'modelos-planta.json'), 'utf8')));
+// modelo salvo: planta sozinha (formato antigo) ou { andares: [{ nome, p }] }
+function andaresDe(desenho) {
+  const d = JSON.parse(desenho);
+  return Array.isArray(d.andares) ? d.andares : [{ nome: 'Térreo', p: d }];
+}
 const empresa = () => q.val("SELECT valor FROM meta WHERE chave='empresaNome'");
 const catalogo = async () =>
   JSON.parse((await q.val("SELECT valor FROM meta WHERE chave='catalogoPlantas'")) || '{"versao":0,"panels":[],"settings":{}}');
@@ -161,13 +171,37 @@ function rotas(route) {
   route('GET', url + '/versoes/:rev', read, async (c) =>
     reconstruir(c.params.id, await q.one('SELECT desenho,base FROM plantas WHERE obra=? AND rev=?', c.params.id, +c.params.rev)),
   );
-  route('GET', '/api/modelos-planta', read, async () =>
-    (await q.all('SELECT * FROM modelos ORDER BY nome')).map((r) => ({ id: r.id, nome: r.nome, p: JSON.parse(r.desenho) })),
-  );
+  // Modelos: os prontos (server/dados, lidos do PDF do magicplan) e os salvos pelos usuários (tabela modelos).
+  // Cada modelo tem um ou mais andares; cada andar é uma planta editável. O modelo antigo guardava só a planta.
+  route('GET', '/api/modelos-planta', read, async () => [
+    ...prontos().map(({ andares, ...m }) => ({
+      ...m,
+      pronto: true,
+      andares: andares.map(({ img, ...a }) => ({ ...a, img: '/api/modelos-planta/imagem/' + img })),
+    })),
+    ...(await q.all('SELECT * FROM modelos ORDER BY nome')).map((r) => ({ id: r.id, nome: r.nome, andares: andaresDe(r.desenho) })),
+  ]);
+  route('GET', '/api/modelos-planta/imagem/:arquivo', read, (c) => {
+    if (!/^\d{2}\.jpg$/.test(c.params.arquivo)) throw U.notFound('Imagem não encontrada.');
+    const body = fs.readFileSync(path.join(DADOS, 'modelos-planta', c.params.arquivo));
+    return { __raw: true, body, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } };
+  });
   route('POST', '/api/modelos-planta', write, (c) =>
     tx(async () => {
-      const { p, nome } = c.body;
+      const { p, nome, modelo } = c.body,
+        andar = String(c.body.andar || '').trim().slice(0, 40);
       calcular(p);
+      if (modelo) {
+        // mais um andar num modelo salvo antes
+        const r = await q.one('SELECT desenho FROM modelos WHERE id=? FOR UPDATE', modelo);
+        if (!r) throw U.notFound('Modelo não encontrado.');
+        const andares = andaresDe(r.desenho);
+        if (andares.length >= 10) throw U.bad('Limite de 10 andares por modelo.');
+        andares.push({ nome: andar || andares.length + 'º andar', p });
+        await q.run('UPDATE modelos SET desenho=? WHERE id=?', JSON.stringify({ andares }), modelo);
+        await audit(c, 'editar', 'modelos', modelo, 'Andar adicionado ao modelo de planta');
+        return { id: modelo };
+      }
       if (!String(nome || '').trim()) throw U.bad('Informe o nome.');
       const id = G.id();
       await q.run(
@@ -175,7 +209,7 @@ function rotas(route) {
         id,
         String(nome).slice(0, 100),
         c.user.id,
-        JSON.stringify(p),
+        JSON.stringify({ andares: [{ nome: andar || 'Térreo', p }] }),
       );
       await audit(c, 'criar', 'modelos', id, 'Modelo de planta');
       return { id };

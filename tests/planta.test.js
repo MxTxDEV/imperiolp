@@ -140,7 +140,9 @@ test('isolamento entre instalações independentes da empresa', async () => {
   const b = await subir();
   try {
     assert.equal((await b.admin.get('/api/plantas/' + obra)).status, 404);
-    assert.deepEqual(await b.ok(b.admin.get('/api/modelos-planta')), []);
+    const modelos = await b.ok(b.admin.get('/api/modelos-planta'));
+    assert.deepEqual(modelos.filter((m) => !m.pronto), []);
+    assert.ok(modelos.length && modelos.every((m) => m.pronto));
     const other = (await massa(b)).obra;
     assert.equal((await b.ok(b.admin.get('/api/plantas/' + other))).catalog.versao, 0);
   } finally {
@@ -353,4 +355,44 @@ test('telhado: revisão pela API guarda telhado e telhas, e o histórico de exec
   const alterada = structuredClone(p);
   alterada.items[0].slope = 45;
   assert.equal((await admin.put(url, { p: alterada, rev: 1, seq: 1 })).status, 409);
+});
+
+test('modelos prontos do magicplan: plantas editáveis, com imagem, e modelo salvo com vários andares', async () => {
+  const prontos = require('../server/dados/modelos-planta.json');
+  assert.equal(prontos.length, 38);
+  for (const m of prontos) {
+    assert.ok(m.andares.length >= 1 && m.nome && m.origem);
+    for (const a of m.andares) {
+      const p = { ...structuredClone(a.p), settings: { h: 2.8, t: 0.15 } };
+      G.validate(p);
+      const copia = structuredClone(p);
+      G.split(copia);
+      assert.deepEqual(copia.walls, p.walls, m.nome + ': paredes já divididas nos encontros');
+      assert.ok(G.model(p).rooms.length >= 1, m.nome + ': ao menos um cômodo fechado');
+      assert.ok(p.walls.every((w) => w.h === 2.8 && w.t > 0));
+      assert.match(a.img, /^\d{2}\.jpg$/);
+      assert.ok(a.fundo.width > 0 && a.fundo.height > 0);
+    }
+  }
+  const a = await subir();
+  try {
+    const lista = await a.ok(a.admin.get('/api/modelos-planta'));
+    assert.equal(lista.filter((m) => m.pronto).length, 38);
+    const img = await a.admin.get(lista[0].andares[0].img);
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get('content-type'), 'image/jpeg');
+    assert.equal((await a.admin.get('/api/modelos-planta/imagem/..%2Fmodelos-planta.json')).status, 404);
+    // a planta pronta é aceita pelo servidor como revisão de uma obra
+    const { obra } = await massa(a);
+    const p = { ...structuredClone(lista[0].andares[0].p), settings: { h: 2.8, t: 0.15 }, panels: rect().panels };
+    await a.ok(a.admin.put('/api/plantas/' + obra, { p, rev: 0, seq: 0 }));
+    // modelo da equipe com dois andares
+    const { id } = await a.ok(a.admin.post('/api/modelos-planta', { nome: 'Sobrado', andar: 'Térreo', p: rect() }));
+    await a.ok(a.admin.post('/api/modelos-planta', { modelo: id, andar: '1º andar', p: rect() }));
+    const sobrado = (await a.ok(a.admin.get('/api/modelos-planta'))).find((m) => m.id === id);
+    assert.deepEqual(sobrado.andares.map((x) => x.nome), ['Térreo', '1º andar']);
+    assert.equal((await a.admin.post('/api/modelos-planta', { modelo: 'nao-existe', p: rect() })).status, 404);
+  } finally {
+    await a.fechar();
+  }
 });
