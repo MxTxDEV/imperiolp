@@ -74,11 +74,17 @@ async function liquidar(ctx, contaId, d) {
     const descontoC = par('desconto'), jurosC = par('juros'), multaC = par('multa');
     if(descontoC && await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',contaId))throw U.bad('Casas 70% exige recebimento integral.');
     if (!erros.valor && descontoC > valorC) erros.desconto = 'O desconto não pode ser maior que o valor baixado.';
-    const bancoId = d.bancoId || 'banco_caixa'; const banco = await q.one('SELECT id, ativo FROM bancos WHERE id = ?', bancoId); if (!banco || !banco.ativo) erros.bancoId = 'Conta de caixa/banco inválida.';
+    const forma = String(d.forma || '').trim();
+    if (forma.length > 120) throw U.invalid({ forma:'Use até 120 caracteres.' });
+    const cadastro = forma && await q.one('SELECT nome,bancoId FROM formasPagamento WHERE lower(nome)=lower(?)',forma);
+    if (cadastro && !cadastro.bancoId && !d.bancoId) throw U.invalid({ bancoId:'Selecione a conta utilizada nesta baixa.' });
+    if (cadastro?.bancoId && d.bancoId && cadastro.bancoId !== d.bancoId)
+      throw U.invalid({ bancoId:'A conta não corresponde à forma de pagamento.' });
+    const bancoId = cadastro?.bancoId || d.bancoId || 'banco_caixa'; const banco = await q.one('SELECT id, ativo FROM bancos WHERE id = ?', bancoId); if (!banco || !banco.ativo) erros.bancoId = 'Conta de caixa/banco inválida.';
     if (Object.keys(erros).length) throw U.invalid(erros);
     const id = U.newId('liq'), caixaC = valorC - descontoC + jurosC + multaC;
     await q.run('INSERT INTO liquidacoes (id, contaId, data, valorC, descontoC, jurosC, multaC, caixaC, forma, bancoId, doc, obs, criadoEm, criadoPor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, contaId, data, valorC, descontoC, jurosC, multaC, caixaC, String(d.forma || '').slice(0, 40), bancoId, String(d.doc || '').slice(0, 60), String(d.obs || '').slice(0, 300), U.nowIso(), ctx.user.id);
+      id, contaId, data, valorC, descontoC, jurosC, multaC, caixaC, cadastro?.nome || forma, bancoId, String(d.doc || '').slice(0, 60), String(d.obs || '').slice(0, 300), U.nowIso(), ctx.user.id);
     await audit(ctx, 'baixar', 'contas', contaId, `Baixa de ${money(valorC).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} em "${c.descricao}"`, null, { liquidacaoId: id, valor: money(valorC), desconto: money(descontoC), juros: money(jurosC), multa: money(multaC) });
     return id;
   });

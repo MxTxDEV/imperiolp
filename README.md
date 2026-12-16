@@ -165,3 +165,9 @@ Em **Casas 70%**, use **Excluir** na lista ou no projeto, inclusive antes de sal
 Revise os vínculos e digite **EXCLUIR**. O sistema confere a prévia novamente antes de gravar. Excluir uma casa remove o projeto, a obra, contratos, etapas, revisões, anexos, compras, movimentos e lançamentos vinculados, inclusive a entrada anterior à obra e as baixas já realizadas. A exclusão recalcula o estoque e altera os saldos internos. Se faltar estoque para desfazer uma entrada, a transação é cancelada. Arquivos são removidos após a confirmação do banco.
 
 Funcionários e outros cadastros compartilhados ficam preservados ao excluir uma obra. A auditoria e os backups existentes permanecem. A operação não cancela pagamentos bancários nem notas fiscais externas. Para corrigir uma operação real preservando o histórico, use o estorno.
+
+### Formas de pagamento
+
+Em **Cadastros → Formas de pagamento → Importar planilha**, selecione um arquivo XLSX com os cabeçalhos **Forma de pagamento** e **Banco** nas colunas A e B da primeira aba. O navegador lê a planilha e exibe a prévia. Revise as grafias semelhantes antes de confirmar. O sistema cria as contas que faltam com saldo inicial zero e preserva os saldos existentes. Uma diferença de vínculo cancela a importação inteira.
+
+Quando a coluna Banco estiver vazia, escolha a conta em cada baixa. Nas linhas com banco informado, o sistema usa a conta vinculada. Para importar, o usuário precisa das permissões de criar e editar no Financeiro.

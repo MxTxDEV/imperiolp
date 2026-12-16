@@ -201,7 +201,7 @@ const ENTIDADES = {
   bancos: {
     prefixo: 'bco', tabela: 'bancos', modulo: 'financeiro', rotulo: 'Conta (caixa/banco)', plural: 'Caixas e bancos', titulo: 'nome', arquivavel: true,
     campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Tipo', opcoes: ['Caixa', 'Banco'], padrao: 'Banco' }, saldoInicial: { t: 'money', label: 'Saldo inicial (R$)', padrao: 0, criarSo: 1 } },
-    lista: { cols: ['nome', 'tipo', 'saldoInicial'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('liquidacoes', 'bancoId', 'Baixas')],
+    lista: { cols: ['nome', 'tipo', 'saldoInicial'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('liquidacoes', 'bancoId', 'Baixas'), vf('formasPagamento', 'bancoId', 'Formas de pagamento')],
     podeArquivar: r => (r.id === 'banco_caixa' ? 'O Caixa é usado pelo sistema.' : null),
   },
 };

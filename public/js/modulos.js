@@ -30,6 +30,7 @@ const DESC = {
   'tipos-imoveis': 'Crie e organize os tipos usados em Imóveis próprios.',
   materiais: 'Insumos, unidades de medida, fornecedores e estoque mínimo.',
   categoriasFin: 'Categorias de receita e despesa e composição do custo da obra.',
+  formas: 'Importe formas de pagamento e confira a conta usada em cada baixa.',
   bancos: 'Caixas e contas bancárias usadas nos pagamentos e recebimentos.',
   'operacoes-fiscais': 'Tributação das operações de venda de materiais e serviços.',
   usuarios: 'Contas de usuário, acesso individual, bloqueios e sessões.',
@@ -59,7 +60,7 @@ const GRUPOS = [
   ['Comercial', ['empreendimentos', 'imoveis', 'vendas', 'vendas-material']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
   ['Cadastros', ['socios', 'tipos-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios',
-    'categoriasFin', 'bancos', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],
+    'categoriasFin', 'bancos', 'formas', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],
   ['Gestão', ['dashboard', 'admin']],
 ];
 

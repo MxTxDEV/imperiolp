@@ -225,7 +225,7 @@ async function confirmar(ctx, id, d) {
     const cat = await categoria(ctx), desc = `Venda de material nº ${nro(v.numero)} — ${v.clienteNome}`.slice(0, 180);
     const baseConta = { tipo: 'Receber', catId: cat, clienteId: v.clienteId || null, competencia: data, doc: `Venda ${nro(v.numero)}` };
     if (entradaC > 0) await fin.criarContas(ctx, Object.assign({}, baseConta, { descricao: restanteC > 0 ? desc + ' (entrada)' : desc, valor: U.fromC(entradaC), vencimento: entVenc, origemChave: chave(id) + 'entrada',
-      jaPago: ent.recebida ? { data: entVenc > U.hoje() ? U.hoje() : entVenc, bancoId: ent.bancoId || undefined, forma: txt(ent.forma, 40) } : undefined }));
+      jaPago: ent.recebida ? { data: entVenc > U.hoje() ? U.hoje() : entVenc, bancoId: ent.bancoId || undefined, forma: ent.forma } : undefined }));
     if (restanteC > 0) await fin.criarContas(ctx, Object.assign({}, baseConta, { descricao: desc, valor: U.fromC(restanteC), vencimento: d.primeiroVencimento, parcelas: n, periodicidade: intervalo, intervaloDias: dias, origemChave: chave(id) + 'parc' }));
     await q.run("UPDATE vendasMat SET status = 'Confirmada', data = ?, confirmadaEm = ?, confirmadaPor = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ?", data, U.nowIso(), ctx.user.id, U.nowIso(), ctx.user.id, id);
     await audit(ctx, 'confirmar', 'vendasMat', id, `Venda de material nº ${nro(v.numero)} confirmada para ${v.clienteNome}: ${BRL(totalC)} (${itens.length} material(is) saíram do estoque)`, null, { total: U.fromC(totalC), entrada: U.fromC(entradaC), parcelas: n });
@@ -314,6 +314,7 @@ async function opcoes(user) {
     materiais: (await q.all('SELECT id, nome, categoria, unidade, estoque, custoMedioC, precoVendaC, fotoEm FROM materiais WHERE ativo = 1 ORDER BY nome')).map(m => ({ id: m.id, nome: m.nome, categoria: m.categoria, unidade: m.unidade, estoque: m.estoque, precoVendaC: m.precoVendaC || null, fotoEm: m.fotoEm || null, custoMedioC: margem ? m.custoMedioC : undefined })),
     clientes: (await q.all('SELECT id, nome, documento, telefone, email, cep, endereco, cidade, uf FROM clientes WHERE ativo = 1 ORDER BY nome')).map(c => ({ id: c.id, nome: c.nome, documento: c.documento ? fmtDoc(c.documento) : '', contato: [fone(c.telefone), c.email].filter(Boolean).join(' · '),
       telefone: fone(c.telefone), cidade: [c.cidade, c.uf].filter(Boolean).join('/'), enderecoTxt: enderecoCliente(c), endereco: { entEndereco: c.endereco || '', entCidade: c.cidade || '', entUf: c.uf || '', entCep: c.cep ? fmtCep(c.cep) : '' } })),
+    formasPagamento: await require('./formas').listar(),
     bancos: await q.all('SELECT id, nome FROM bancos WHERE ativo = 1 ORDER BY nome'),
     podeMargem: margem, podeReceber: perms.can(user, 'financeiro:liquidar'), maxItens: MAX_ITENS,
   };

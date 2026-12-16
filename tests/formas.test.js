@@ -1,0 +1,35 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { subir,U } = require('./helpers');
+const { q } = require('../server/db');
+
+test('Formas de pagamento, vínculos fixos e escolha na baixa', async t => {
+  const api = await subir(), {admin:a,ok} = api;
+  t.after(()=>api.fechar());
+  const url = '/api/financeiro/formas';
+  const longa = 'Transferência bancária para a conta da unidade comercial';
+  const linhas = [{nome:longa,banco:'Banco São João'}, {nome:'Cheque',banco:'Banco Sao Joao'}, {nome:'Boleto',banco:''}];
+  const leitor = await api.usuario('Consulta',['financeiro:ver']);
+  assert.equal((await leitor.post(url,{linhas})).status,403);
+  const id = (await ok(a.post('/api/bancos',{nome:'Banco São João',tipo:'Banco',saldoInicial:123}))).id;
+  assert.deepEqual(await ok(a.post(url,{linhas})),{novas:3,contas:0});
+  assert.deepEqual(await ok(a.post(url,{linhas})),{novas:0,contas:0});
+  assert.equal(await q.val('SELECT saldoInicialC FROM bancos WHERE id=?',id),12300);
+  assert.equal((await a.post(url,{linhas:[{nome:'Teste',banco:'Novo'},{nome:'Cheque',banco:'Novo'}]})).status,409);
+  assert.equal(await q.val("SELECT COUNT(*) FROM bancos WHERE nome='Novo'"),0);
+  const dados = {tipo:'Pagar',catId:'cat_adm',descricao:'Despesa',valor:10,vencimento:U.hoje()};
+  const { ids } = await ok(a.post('/api/contas',dados));
+  const baixar = d=>a.post('/api/contas/'+ids[0]+'/liquidar',d);
+  assert.equal((await baixar({forma:longa,bancoId:'banco_caixa'})).status,422);
+  assert.equal((await baixar({forma:'Boleto'})).status,422);
+  await ok(baixar({forma:longa}));
+  assert.deepEqual(await q.one('SELECT forma,bancoId FROM liquidacoes'),{forma:longa,bancoId:id});
+  for (const bancoId of [id,'banco_caixa']) await ok(a.post('/api/contas',{...dados,jaPago:{forma:'Boleto',bancoId}}));
+  assert.equal(await q.val("SELECT COUNT(DISTINCT bancoId) FROM liquidacoes WHERE forma='Boleto'"),2);
+  assert.equal(await q.val("SELECT bancoId FROM formasPagamento WHERE nome='Boleto'"),null);
+  const backup = await ok(a.get('/api/backup/exportar'));
+  await ok(a.f('POST','/api/backup/importar',backup));
+  await ok(a.post('/api/auth/login',{email:'admin@teste.com',senha:'SenhaForte123'}));
+  assert.equal((await ok(a.get('/api/dataset'))).formasPagamento.length,3);
+});

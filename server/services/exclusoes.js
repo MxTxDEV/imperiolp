@@ -117,6 +117,7 @@ async function planejar(t, id, operador) {
     resumo.push([nome,n]);
     operacoes.push(() => q.run(acao+where,ids[pai]));
   }
+  await vinculo('formasPagamento','bancoId','bancos','Formas de pagamento');
   await vinculo('tarefas','respId','users','Tarefas a desvincular','UPDATE tarefas SET respId=NULL,versao=versao+1');
   await vinculo('parcelasCasa','casa','casas','Parcelas da casa');
   await vinculo('execucoes','obra','obras','Registros de execução');

@@ -200,7 +200,7 @@ const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', '
   ['contratos', '📑', 'Contratos', 'contratos'], ['contas', '🧾', 'Contas a pagar/receber', 'financeiro'], ['financeiro', '💰', 'Financeiro', 'financeiro'], ['fiscal', '📃', 'Notas fiscais', 'fiscal'], ['folha', '👷', 'Folha', 'folha'], ['funcionarios', '🪪', 'Funcionários', 'funcionarios'], ['fornecedores', '🚚', 'Fornecedores', 'fornecedores'], ['tarefas', '✅', 'Tarefas', 'tarefas'], ['diario', '📓', 'Diário de obra', 'diario'], ['documentos', '📎', 'Documentos', 'documentos'], ['admin', '⚙️', 'Administração', 'admin'],
   ['clientes', '👥', 'Clientes', 'clientes'], ['unidades', '🏢', 'Unidades', 'empreendimentos'],
   ['tipos-imoveis', '🏘️', 'Tipos de imóveis próprios', 'imoveis'], ['materiais', '📦', 'Materiais', 'estoque'],
-  ['categoriasFin', '🧾', 'Categorias financeiras', 'financeiro'], ['bancos', '🏦', 'Caixas e bancos', 'financeiro'],
+  ['categoriasFin', '🧾', 'Categorias financeiras', 'financeiro'], ['bancos', '🏦', 'Caixas e bancos', 'financeiro'], ['formas', '💳', 'Formas de pagamento', 'financeiro'],
   ['operacoes-fiscais', '📃', 'Operações fiscais', 'fiscal:config'],
   ['usuarios', '👤', 'Usuários', 'admin:usuarios'], ['perfis', '🔑', 'Perfis de acesso', 'admin:perfis']];
 const visivel = ([, , , m]) => (m === 'modulos' ? true : m === 'admin' ? APP.ME.permissoes.includes('*') || APP.ME.permissoes.some(p => p.startsWith('admin:')) : can(m.includes(':') ? m : m + ':ver'));

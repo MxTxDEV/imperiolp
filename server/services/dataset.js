@@ -36,6 +36,7 @@ async function calcular(user) {
     S.lancamentos = (await q.all(`SELECT l.id, l.contaId, l.data, l.caixaC, c.descricao, c.tipo, c.obraId, c.empId, k.nome cat FROM liquidacoes l JOIN contas c ON c.id = l.contaId JOIN categoriasFin k ON k.id = c.catId WHERE l.estornadaEm IS NULL AND l.data >= ? ORDER BY l.data DESC LIMIT 30000`, desde))
       .map(l => ({ id: l.id, contaId: l.contaId, data: l.data, desc: l.descricao, tipo: l.tipo === 'Receber' ? 'Receita' : 'Despesa', valor: U.fromC(l.caixaC), obraId: l.obraId || '', empId: l.empId || '', cat: l.cat }));
     S.categorias = (await q.all('SELECT id, nome, tipo, apropriaObra, ativo FROM categoriasFin WHERE ativo = 1 ORDER BY tipo, nome')).map(c => ({ id: c.id, nome: c.nome, tipo: c.tipo, apropriaObra: !!c.apropriaObra }));
+    S.formasPagamento = await require('./formas').listar();
     S.bancos = await q.all('SELECT id, nome, tipo FROM bancos WHERE ativo = 1 ORDER BY nome');
   }
   if (ver('clientes') || ver('vendas')) S.clientes = await q.all('SELECT id, nome, documento FROM clientes WHERE ativo = 1 ORDER BY nome LIMIT 5000');
