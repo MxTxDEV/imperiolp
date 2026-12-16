@@ -2,7 +2,7 @@
 // Catálogo de permissões. O perfil "Administrador" tem '*'. Os demais perfis são criados pelo próprio
 // administrador na tela Perfis; nenhum perfil além do Administrador vem pré-criado.
 const MODULOS = [
-  ['painel', 'Painel geral'], ['obras', 'Obras'], ['andamento', 'Andamento e passos'], ['empreendimentos', 'Empreendimentos e unidades'],
+  ['painel', 'Painel geral'], ['obras', 'Obras'], ['imoveis', 'Imóveis próprios'], ['andamento', 'Andamento e passos'], ['empreendimentos', 'Empreendimentos e unidades'],
   ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'],
   ['financeiro', 'Financeiro'], ['folha', 'Folha'], ['funcionarios', 'Funcionários'], ['fornecedores', 'Fornecedores'],
   ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'], ['fiscal', 'Notas fiscais'], ['orcamentos', 'Orçamentos de materiais'],
