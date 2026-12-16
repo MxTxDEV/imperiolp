@@ -11,23 +11,82 @@ const perms = require('../perms');
 const U = require('../util');
 
 /* ---------- usuários ---------- */
-const userApi = u => ({ id: u.id, nome: u.nome, email: u.email, roleId: u.roleId, perfil: u.perfil, ativo: !!u.ativo, ultimoLogin: u.ultimoLogin, senhaTemp: !!u.senhaTemp, versao: u.versao });
-const listarUsuarios = async () => (await q.all('SELECT u.*, r.nome perfil FROM users u JOIN roles r ON r.id = u.roleId ORDER BY u.nome')).map(userApi);
-async function adminsAtivos(excetoId) { return await q.val("SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.roleId WHERE u.ativo = 1 AND r.permissoes LIKE '%\"*\"%' AND u.id <> ?", excetoId || ''); }
-async function criarUsuario(ctx, d) { return tx(async () => await auth.criarUsuario(ctx, { nome: d.nome, email: d.email, senha: d.senha, roleId: d.roleId, senhaTemp: true })); }
+const userApi = u => ({
+  id: u.id, nome: u.nome, email: u.email, roleId: u.roleId, perfil: u.perfil || 'Individual',
+  ativo: !!u.ativo, ultimoLogin: u.ultimoLogin, senhaTemp: !!u.senhaTemp, versao: u.versao,
+  permissoes: JSON.parse(u.permissoesIndividuais ?? u.permissoes ?? '[]'), sessoes: Number(u.sessoes || 0)
+});
+const listarUsuarios = async () => (await q.all(`SELECT u.id,u.nome,u.email,u.roleId,u.ativo,u.ultimoLogin,u.senhaTemp,u.versao,
+  u.permissoesIndividuais,r.nome perfil,r.permissoes,
+  (SELECT count(*) FROM sessions s WHERE s.userId=u.id AND s.expiraEm>?) sessoes
+  FROM users u LEFT JOIN roles r ON r.id=u.roleId ORDER BY u.nome`, U.nowIso())).map(userApi);
+
+// A gestão delegada só pode administrar acessos que o próprio operador possui.
+function conferirAlcada(ctx, lista) {
+  if (lista.some(k => !perms.can(ctx.user, k))) throw U.forbidden();
+}
+async function acesso(ctx, d, u) {
+  const roleId = d.roleId === undefined ? u?.roleId : d.roleId;
+  if (roleId === null) {
+    const lista = d.permissoes === undefined && u?.permissoesIndividuais ? JSON.parse(u.permissoesIndividuais) : d.permissoes;
+    if (!Array.isArray(lista) || lista.includes('*')) throw U.invalid({permissoes:'Escolha as permissões individuais.'});
+    let permissoes;
+    try { permissoes = perms.normalizar(lista); } catch(e) { throw U.invalid({permissoes:e.message}); }
+    conferirAlcada(ctx, permissoes);
+    return { roleId, individuais: JSON.stringify(permissoes) };
+  }
+  const role = await q.one('SELECT permissoes FROM roles WHERE id=? AND ativo=1', roleId);
+  if (!role || d.permissoes !== undefined) throw U.invalid({roleId:'Selecione um perfil ativo ou acesso individual.'});
+  conferirAlcada(ctx, JSON.parse(role.permissoes));
+  return {roleId, individuais:null};
+}
+async function usuarioGerenciavel(ctx,id) {
+  const u = await q.one('SELECT u.*,r.permissoes FROM users u LEFT JOIN roles r ON r.id=u.roleId WHERE u.id=? FOR UPDATE OF u',id);
+  if (!u) throw U.notFound('Usuário não encontrado.');
+  conferirAlcada(ctx,JSON.parse(u.permissoesIndividuais ?? u.permissoes));
+  return u;
+}
+async function encerrarSessoes(ctx,id) {
+  return tx(async()=>{
+    await usuarioGerenciavel(ctx,id);
+    if(id===ctx.user.id) throw U.bad('Use Sair para encerrar seu próprio acesso.');
+    const r=await q.run('DELETE FROM sessions WHERE userId=?',id);
+    await audit(ctx,'editar','users',id,'Sessões encerradas pela administração',null,{quantidade:r.changes});
+    return {encerradas:r.changes};
+  });
+}
+async function criarUsuario(ctx, d) {
+  return tx(async () => {
+    const {roleId,individuais}=await acesso(ctx,d);
+    const id = await auth.criarUsuario(ctx, { nome:d.nome,email:d.email,senha:d.senha,roleId,individuais,senhaTemp:true });
+    if(d.ativo===false) {
+      await q.run('UPDATE users SET ativo=0 WHERE id=?',id);
+      await audit(ctx,'editar','users',id,'Login bloqueado na criação');
+    }
+    return id;
+  });
+}
 async function atualizarUsuario(ctx, id, d) {
   return tx(async () => {
-    const u = await q.one('SELECT * FROM users WHERE id = ?', id); if (!u) throw U.notFound('Usuário não encontrado.'); if (+d.versao !== u.versao) throw U.conflict('Este usuário foi alterado por outra pessoa. Recarregue.');
-    const erros = {}, nome = 'nome' in d ? String(d.nome || '').trim() : u.nome, roleId = d.roleId || u.roleId, ativo = 'ativo' in d ? (d.ativo ? 1 : 0) : u.ativo;
-    if (nome.length < 2) erros.nome = 'Informe o nome.'; const role = await q.one('SELECT * FROM roles WHERE id = ?', roleId); if (!role || !role.ativo) erros.roleId = 'Perfil inválido.';
+    const u=await usuarioGerenciavel(ctx,id);
+    if (+d.versao !== u.versao) throw U.conflict('Este usuário foi alterado por outra pessoa. Recarregue.');
+    const {roleId, individuais}=await acesso(ctx,d,u);
+    const mudou=roleId!==u.roleId || individuais!==u.permissoesIndividuais;
+    const erros = {}, nome = 'nome' in d ? String(d.nome || '').trim() : u.nome, ativo = 'ativo' in d ? (d.ativo ? 1 : 0) : u.ativo;
+    if (nome.length < 2) erros.nome = 'Informe o nome.';
     if (d.novaSenha) { const m = auth.validaSenha(d.novaSenha, u.email); if (m) erros.novaSenha = m; }
-    const eraAdmin = JSON.parse(await q.val('SELECT permissoes FROM roles WHERE id = ?', u.roleId)).includes('*'), seraAdmin = role && JSON.parse(role.permissoes).includes('*') && ativo;
-    if (u.ativo && eraAdmin && !seraAdmin && await adminsAtivos(id) === 0) erros.roleId = 'O sistema precisa de pelo menos um administrador ativo.';
-    if (id === ctx.user.id && !ativo) erros.ativo = 'Você não pode desativar o próprio usuário.';
+    if (id === ctx.user.id && (!ativo || mudou)) erros.roleId = 'Você não pode desativar ou alterar seu próprio acesso.';
+    if (u.ativo && u.roleId==='role_admin' && (!ativo || roleId!=='role_admin') &&
+        !await q.val("SELECT COUNT(*) FROM users WHERE ativo=1 AND roleId='role_admin' AND id<>?",id))
+      erros.roleId = 'O sistema precisa de pelo menos um administrador ativo.';
     if (Object.keys(erros).length) throw U.invalid(erros);
-    await q.run('UPDATE users SET nome = ?, roleId = ?, ativo = ?, senhaHash = ?, senhaTemp = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ?', nome, roleId, ativo, d.novaSenha ? auth.hashSenha(d.novaSenha) : u.senhaHash, d.novaSenha ? 1 : u.senhaTemp, U.nowIso(), ctx.user.id, id);
-    if (!ativo || d.novaSenha || roleId !== u.roleId) await q.run('DELETE FROM sessions WHERE userId = ?', id);
-    await audit(ctx, 'editar', 'users', id, `Usuário alterado: ${u.email}${d.novaSenha ? ' (senha redefinida)' : ''}`);
+    await q.run(`UPDATE users SET nome=?, roleId=?, permissoesIndividuais=?, ativo=?, senhaHash=?, senhaTemp=?,
+      versao=versao+1, atualizadoEm=?, atualizadoPor=? WHERE id=?`, nome,roleId,individuais,ativo,
+      d.novaSenha ? auth.hashSenha(d.novaSenha) : u.senhaHash, d.novaSenha ? 1 : u.senhaTemp, U.nowIso(),ctx.user.id,id);
+    if (!ativo || d.novaSenha || mudou) await q.run('DELETE FROM sessions WHERE userId=?', id);
+    await audit(ctx,'editar','users',id,`Usuário alterado: ${u.email}${d.novaSenha ? ' (senha redefinida)' : ''}`,
+      {nome:u.nome,ativo:!!u.ativo,roleId:u.roleId,individuais:JSON.parse(u.permissoesIndividuais)},
+      {nome,ativo:!!ativo,roleId,individuais:JSON.parse(individuais)});
   });
 }
 /* ---------- perfis ---------- */
@@ -39,6 +98,8 @@ async function salvarPerfil(ctx, id, d) {
     let lista = []; try { lista = perms.normalizar(Array.isArray(d.permissoes) ? d.permissoes : []); } catch (e) { erros.permissoes = e.message; }
     const atual = id ? await q.one('SELECT * FROM roles WHERE id = ?', id) : null; if (id && !atual) throw U.notFound('Perfil não encontrado.');
     if (atual && atual.sistema) throw U.conflict('O perfil Administrador é fixo e não pode ser alterado.');
+    conferirAlcada(ctx, lista);
+    if (atual) conferirAlcada(ctx, JSON.parse(atual.permissoes));
     if (atual && +d.versao !== atual.versao) throw U.conflict('Este perfil foi alterado por outra pessoa. Recarregue.');
     if (Object.keys(erros).length) throw U.invalid(erros);
     if (atual) { await q.run('UPDATE roles SET nome = ?, descricao = ?, permissoes = ?, ativo = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ?', nome, String(d.descricao || '').slice(0, 200), JSON.stringify(lista), 'ativo' in d ? (d.ativo ? 1 : 0) : atual.ativo, U.nowIso(), ctx.user.id, id); await q.run('DELETE FROM sessions WHERE userId IN (SELECT id FROM users WHERE roleId = ?)', id); await audit(ctx, 'editar', 'roles', id, `Perfil alterado: ${nome}`, JSON.parse(atual.permissoes), lista); return id; }
@@ -48,6 +109,7 @@ async function salvarPerfil(ctx, id, d) {
 }
 async function excluirPerfil(ctx, id) {
   return tx(async () => { const r = await q.one('SELECT * FROM roles WHERE id = ?', id); if (!r) throw U.notFound('Perfil não encontrado.'); if (r.sistema) throw U.conflict('O perfil Administrador não pode ser excluído.');
+    conferirAlcada(ctx, JSON.parse(r.permissoes));
     const n = await q.val('SELECT COUNT(*) FROM users WHERE roleId = ?', id); if (n) throw U.conflict(`Há ${n} usuário(s) com este perfil. Troque o perfil deles antes.`); await q.run('DELETE FROM roles WHERE id = ?', id); await audit(ctx, 'excluir', 'roles', id, `Perfil excluído: ${r.nome}`); });
 }
 /* ---------- auditoria ---------- */
@@ -67,7 +129,7 @@ async function salvarConfig(ctx, d) {
     for (const k of Object.keys(CONFIG_CHAVES)) if (k in d) await q.run('INSERT INTO meta (chave, valor) VALUES (?,?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor', k, String(d[k]).trim()); await audit(ctx, 'editar', 'config', null, 'Configurações alteradas', null, d); });
 }
 /* ---------- backup ---------- */
-const TABELAS = ['roles', 'users', 'meta', 'imoveis', 'fotos_imoveis', 'socios', 'imoveis_socios', 'empreendimentos', 'clientes', 'unidades', 'fornecedores', 'materiais', 'obras', 'funcionarios', 'passos', 'passoMateriais', 'pedidos', 'pedidoItens', 'movimentacoes', 'categoriasFin', 'bancos', 'contratos', 'vendas', 'medicoes', 'folhas', 'folhaItens', 'contas', 'liquidacoes', 'tarefas', 'diario', 'documentos', 'alocacoes', 'operacoesFiscais', 'fiscalConfig', 'notasFiscais', 'notasFiscaisHist', 'orcamentos', 'orcamentoItens', 'orcamentoForns', 'orcamentoPrecos', 'basesplanta', 'plantas', 'execucoes', 'modelos', 'casas', 'parcelasCasa', 'auditLog'];
+const TABELAS = ['roles', 'users', 'meta', 'tipos_imoveis', 'imoveis', 'fotos_imoveis', 'socios', 'imoveis_socios', 'empreendimentos', 'clientes', 'unidades', 'fornecedores', 'materiais', 'obras', 'funcionarios', 'passos', 'passoMateriais', 'pedidos', 'pedidoItens', 'movimentacoes', 'categoriasFin', 'bancos', 'contratos', 'vendas', 'medicoes', 'folhas', 'folhaItens', 'contas', 'liquidacoes', 'tarefas', 'diario', 'documentos', 'alocacoes', 'operacoesFiscais', 'fiscalConfig', 'notasFiscais', 'notasFiscaisHist', 'orcamentos', 'orcamentoItens', 'orcamentoForns', 'orcamentoPrecos', 'basesplanta', 'plantas', 'execucoes', 'modelos', 'casas', 'parcelasCasa', 'auditLog'];
 const bdir = () => { const d = path.join(cfg.dataDir, 'backups'); fs.mkdirSync(d, { recursive: true }); return d; };
 /** Lê todas as tabelas de uma vez só (visão consistente, sem gravações no meio). */
 async function lerTudo(comAuditoria) { return tx(async () => { const t = {}; for (const n of TABELAS) { if (n === 'auditLog' && !comAuditoria) continue; t[n] = await q.all(`SELECT * FROM ${n}`); if (n === 'fiscalConfig') t[n].forEach(r => { r.apiKeyEnc = null; }); }   // a chave de API do ID Fiscal nunca vai para backup: depois de restaurar, digite-a de novo
@@ -105,4 +167,4 @@ async function importarJson(ctx, dados) {
   });
   return { snapshot: snap.nome };
 }
-module.exports = { listarUsuarios, criarUsuario, atualizarUsuario, listarPerfis, salvarPerfil, excluirPerfil, listarAuditoria, obterConfig, salvarConfig, snapshot, listarBackups, exportarJson, importarJson, limparBackupsAutomaticos, userApi, TABELAS };
+module.exports = { encerrarSessoes, listarUsuarios, criarUsuario, atualizarUsuario, listarPerfis, salvarPerfil, excluirPerfil, listarAuditoria, obterConfig, salvarConfig, snapshot, listarBackups, exportarJson, importarJson, limparBackupsAutomaticos, userApi, TABELAS };

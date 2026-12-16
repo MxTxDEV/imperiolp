@@ -113,3 +113,15 @@ Em **Comercial → Sócios**, cadastre pessoas ou empresas. Em **Imóveis própr
 Para gerenciar vínculos, o perfil precisa ver Sócios e poder criar ou editar imóveis. A galeria exige acesso a Imóveis próprios. Remover fotos já gravadas exige a permissão de exclusão do módulo.
 
 Use **Adicionar fotos** para selecionar até 12 imagens por imóvel (JPG, PNG ou WebP de até 25 MB cada). Escolha a capa, informe legendas se desejar e salve. O navegador converte as imagens para JPEG com até 1920 pixels no lado maior e 900 KB. Guarde os originais separadamente. As versões otimizadas, miniaturas e vínculos entram no backup. O limite de envio para restaurar um backup é de 128 MiB.
+
+### Tipos de imóvel e identificadores
+
+Em **Imóveis próprios**, use **Novo tipo** ou selecione **Cadastrar novo tipo** no formulário. Nesse segundo caso o tipo é gravado junto com o imóvel. É necessário ter permissão para criar imóveis. A referência é opcional e aparece entre Tipo e Situação na lista e no CSV. A busca aceita referência, CNO e CIB. Obras e o cadastro de obra das Casas 70% também aceitam CNO e CIB como texto.
+
+### Acesso dos usuários
+
+Em **Administração → Usuários → Editar e gerenciar acesso**, escolha um perfil compartilhado ou use **Individual**. **Personalizar para este usuário** copia as permissões do perfil e torna a seleção independente. Para acompanhar novamente as mudanças do perfil, selecione-o e salve. Uma conta individual nova começa sem permissões. O painel geral depende dos módulos liberados para preencher seus indicadores.
+
+Marcar uma ação inclui a leitura do módulo. Retirar a leitura remove as demais ações. A permissão de backup dá acesso a dados de todos os módulos e à restauração da base. Reserve-a a pessoas de confiança. Gestores delegados só podem administrar contas e perfis dentro de suas permissões.
+
+Desmarque **Permitir login** para suspender uma conta. Para exigir novo login sem bloquear a conta, use **Encerrar sessões** na lista. Mudanças de acesso, bloqueio e redefinição de senha encerram as sessões e ficam registradas na auditoria.

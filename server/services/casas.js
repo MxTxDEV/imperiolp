@@ -89,6 +89,8 @@ async function registrar(ctx, r, d, b) {
       previsao: b.previsao,
       endereco: b.endereco,
       matricula: b.matricula,
+      cno: b.cno,
+      cib: b.cib,
       resp: b.resp,
     },
     { ...ctx, casa: true },

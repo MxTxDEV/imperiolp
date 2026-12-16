@@ -405,6 +405,8 @@ function page() {
   setTimeout(() => { anim = false; }, 1200);
   return C.header(`${sau}, Império 👋`, 'Painel geral — central de inteligência de obras, vendas, estoque e finanças.',
     `<button class="btn ghost" ${a('csv')}>⬇ Exportar CSV</button><button class="btn ghost" ${a('print')}>🖨 Imprimir / PDF</button>${C.can('estoque:criar') ? '<button class="btn ghost" data-act="mov" data-v="Entrada">📥 Entrada</button><button class="btn ghost" data-act="mov" data-v="Saída">📤 Saída</button>' : ''}${C.can('obras:criar') ? '<button class="btn" data-act="new" data-k="obras">+ Obra</button>' : ''}`)
+  + (['financeiro','obras','empreendimentos','estoque','funcionarios','tarefas'].every(m=>C.can(m+':ver')) ? '' :
+    '<p class="sm warn">Visão parcial. Indicadores de módulos sem acesso podem aparecer zerados.</p>')
   + filterBar() + `<div class="bi ${anim ? 'bi-anim' : ''}">
   <p class="bi-scope">Período <b>${per}</b> (${M.n} ${M.n > 1 ? 'meses' : 'mês'})${cmp ? ' comparado aos ' + M.prevMonths.length + ' anteriores' : ''}. Receita, despesa e movimentação seguem o período; obras, vendas, estoque e equipe mostram a situação de hoje.${note && anyFilter() ? ' Lançamentos sem vínculo com a obra/empreendimento filtrado ficam de fora.' : ''}</p>
   <div class="bk-grid">${kp.map(kpiCard).join('')}</div>

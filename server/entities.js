@@ -25,7 +25,9 @@ const ENTIDADES = {
     prefixo: 'imv', tabela: 'imoveis', modulo: 'imoveis', rotulo: 'Imóvel próprio', plural: 'Imóveis próprios', titulo: 'nome', arquivavel: true,
     campos: {
       nome: T('Nome do imóvel', { obrig: 1, max: 140, full: 1 }), matricula: T('Matrícula', { max: 100 }), cartorio: T('Cartório de registro', { max: 160 }),
-      tipo: { t: 'enum', label: 'Tipo', opcoes: ['Terreno', 'Casa', 'Apartamento', 'Sala comercial', 'Galpão', 'Imóvel rural', 'Outro'], padrao: 'Terreno' },
+      cno: T('CNO da obra', { max: 30 }), cib: T('CIB', { max: 30 }),
+      tipo: { t: 'enum', label: 'Tipo', catalogo: require('./services/tipos-imoveis').listar, obrig: 1, padrao: 'Terreno' },
+      referencia: T('Referência', { max: 100 }),
       status: { t: 'enum', label: 'Situação', opcoes: ['Disponível', 'Em uso', 'Alugado', 'Em obras', 'À venda', 'Vendido'], padrao: 'Disponível' },
       proprietario: T('Titular / proprietário', { max: 140 }), inscricao: T('Inscrição imobiliária / IPTU', { max: 100 }),
       cep: { t: 'cep', label: 'CEP' }, endereco: T('Endereço', { max: 200, full: 1 }), bairro: T('Bairro', { max: 80 }), cidade: T('Cidade', { max: 80 }), uf: { t: 'uf', label: 'UF' },
@@ -33,7 +35,7 @@ const ENTIDADES = {
       aquisicao: { t: 'date', label: 'Data de aquisição' }, valorAquisicao: { t: 'money', label: 'Valor de aquisição (R$)', padrao: 0 }, valorEstimado: { t: 'money', label: 'Valor estimado (R$)', padrao: 0 },
       obs: { t: 'textarea', label: 'Observações', max: 2000, full: 1 },
     },
-    lista: { cols: ['nome', 'matricula', 'tipo', 'status', 'cidade', 'areaTerreno', 'valorEstimado'], busca: ['nome', 'matricula', 'cartorio', 'endereco', 'cidade', 'proprietario', 'inscricao'], ordem: 'nome' },
+    lista: { cols: ['nome', 'matricula', 'tipo', 'referencia', 'status', 'cidade', 'areaTerreno', 'valorEstimado'], busca: ['nome', 'matricula', 'referencia', 'tipo', 'cno', 'cib', 'cartorio', 'endereco', 'cidade', 'proprietario', 'inscricao'], ordem: 'nome' },
   },
   empreendimentos: {
     prefixo: 'emp', tabela: 'empreendimentos', modulo: 'empreendimentos', rotulo: 'Empreendimento', plural: 'Empreendimentos', titulo: 'nome', arquivavel: true,
@@ -133,10 +135,11 @@ const ENTIDADES = {
       tipoObra: { t: 'enum', label: 'Tipo de obra', opcoes: ['Padrão', 'Placas'], padrao: 'Padrão' },
       planta: { t: 'enum', label: 'Formato da planta (obras de placas)', opcoes: ['Retangular', 'Quadrada', 'Em L', 'Em U'], padrao: 'Retangular' },
       orcamento: { t: 'money', label: 'Orçamento (R$)', padrao: 0 }, inicio: { t: 'date', label: 'Início', obrig: 1 }, previsao: { t: 'date', label: 'Previsão de término', obrig: 1 },
+      cno: T('CNO da obra', { max: 30 }), cib: T('CIB', { max: 30 }),
       matricula: T('Matrícula do imóvel', { max: 100 }), resp: T('Engenheiro responsável', { max: 100 }), endereco: T('Endereço', { max: 200, full: 1 }), pausada: { t: 'bool', label: 'Obra pausada' },
       usarModelo: { t: 'bool', label: 'Criar os passos padrão', virtual: 1, criarSo: 1 },
     },
-    lista: { cols: ['nome', 'matricula', 'empId', 'tipoObra', 'orcamento', 'inicio', 'previsao', 'resp'], busca: ['nome', 'matricula', 'resp', 'endereco'], ordem: 'nome' },
+    lista: { cols: ['nome', 'matricula', 'empId', 'tipoObra', 'orcamento', 'inicio', 'previsao', 'resp'], busca: ['nome', 'matricula', 'cno', 'cib', 'resp', 'endereco'], ordem: 'nome' },
     vinculos: [vf('passos', 'obraId', 'Passos'), vf('contratos', 'obraId', 'Contratos'), vf('contas', 'obraId', 'Contas financeiras'), vf('movimentacoes', 'obraId', 'Movimentações de estoque'), vf('funcionarios', 'obraId', 'Funcionários alocados'), vf('tarefas', 'obraId', 'Tarefas'), vf('diario', 'obraId', 'Diário de obra'), vf('pedidos', 'obraId', 'Pedidos de compra'), vf('folhaItens', 'obraId', 'Itens de folha'), vf('alocacoes', 'obraId', 'Histórico de alocações')],
     async validar(d,atual,ctx) { const e = {};
       if(d.tipoObra==='Placas' && atual?.tipoObra!=='Placas' && !ctx.casa && !ctx.exemplo) throw U.bad('Inicie a planta em Obras → Casas 70%.');

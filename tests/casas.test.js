@@ -30,7 +30,10 @@ test('Casas 70% da planta ao laudo', async () => {
     const func = async (nome) => (await post('funcionarios', { nome })).id;
     const jonathan = await func('Jonathan'),
       carlos = await func('Carlos');
-    const { obra } = await post(path, { fase: 'Cadastro', jonathan, carlos, inicio: dia, previsao: dia });
+    const { obra } = await post(path, { fase: 'Cadastro', jonathan, carlos, inicio: dia, previsao: dia, cno: '0012', cib: 'ABC-34' });
+    const registro = await ok(a.get('/api/obras/' + obra));
+    assert.equal(registro.cno, '0012');
+    assert.equal(registro.cib, 'ABC-34');
     assert.ok((await a.post('/api/obras/' + obra + '/passos', { nome: 'Teste', ini: dia, fim: dia })).status >= 400);
     for (let indice = 0; indice < 15; indice++) {
       const b = { indice, dia, agenda: dia, func: carlos, fase: 'Execução' };

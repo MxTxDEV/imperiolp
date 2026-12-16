@@ -35,6 +35,8 @@ function cookieHeader(token, maxAgeS) {
 }
 async function carregarUsuario(row) {
   if (!row) return null;
+  if (row.roleId === null) return { id: row.id, nome: row.nome, email: row.email, senhaTemp: !!row.senhaTemp,
+    roleId: null, perfil: 'Individual', permissoes: require('./perms').normalizar(JSON.parse(row.permissoesIndividuais)) };
   const role = await q.one('SELECT id, nome, permissoes, ativo FROM roles WHERE id = ?', row.roleId);
   return { id: row.id, nome: row.nome, email: row.email, senhaTemp: !!row.senhaTemp, roleId: row.roleId, perfil: role ? role.nome : '', permissoes: role && role.ativo ? JSON.parse(role.permissoes) : [] };
 }
@@ -77,18 +79,18 @@ async function login(email, senha, ip, ua) {
   return { token, user };
 }
 async function precisaSetup() { return await q.val('SELECT COUNT(*) FROM users') === 0; }
-async function criarUsuario(ctx, { nome, email, senha, roleId, senhaTemp }) {
+async function criarUsuario(ctx, { nome, email, senha, roleId, senhaTemp, individuais = null }) {
   const erros = {};
   nome = String(nome || '').trim(); email = String(email || '').trim().toLowerCase();
   if (nome.length < 2) erros.nome = 'Informe o nome.';
   if (!emailOk(email)) erros.email = 'E-mail inválido.';
   const ps = validaSenha(senha, email); if (ps) erros.senha = ps;
-  const role = await q.one('SELECT id, ativo FROM roles WHERE id = ?', roleId); if (!role || !role.ativo) erros.roleId = 'Perfil inválido.';
+  const role = await q.one('SELECT id, ativo FROM roles WHERE id = ?', roleId); if (roleId === null ? !individuais : !role || !role.ativo) erros.roleId = 'Perfil inválido.';
   if (await q.one('SELECT 1 FROM users WHERE email = ?', email)) erros.email = 'Já existe um usuário com este e-mail.';
   if (Object.keys(erros).length) throw invalid(erros);
   const id = newId('usr'), agora = nowIso();
-  await q.run('INSERT INTO users (id, nome, email, senhaHash, senhaTemp, roleId, criadoEm, atualizadoEm, criadoPor) VALUES (?,?,?,?,?,?,?,?,?)', id, nome, email, hashSenha(senha), senhaTemp ? 1 : 0, roleId, agora, agora, ctx.user ? ctx.user.id : null);
-  await audit(ctx, 'criar', 'users', id, 'Usuário criado: ' + email, null, { nome, email, roleId });
+  await q.run('INSERT INTO users (id, nome, email, senhaHash, senhaTemp, roleId, permissoesIndividuais, criadoEm, atualizadoEm, criadoPor) VALUES (?,?,?,?,?,?,?,?,?,?)', id, nome, email, hashSenha(senha), senhaTemp ? 1 : 0, roleId, individuais, agora, agora, ctx.user ? ctx.user.id : null);
+  await audit(ctx, 'criar', 'users', id, 'Usuário criado: ' + email, null, { nome, email, roleId, individuais: JSON.parse(individuais) });
   return id;
 }
 async function setup(ip, { nome, email, senha }) {

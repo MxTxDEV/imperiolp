@@ -15,14 +15,25 @@ PAGES.admin = async () => {
 };
 async function usuarios() {
   const us = await API.get('/api/usuarios');
-  return `<div class="acts" style="margin-bottom:14px"><button class="btn" data-act="uNovo">+ Novo usuário</button></div><div class="tw"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th></th></tr></thead><tbody>${us.map(u => `<tr${u.ativo ? '' : ' class="arq"'}><td><b>${esc(u.nome)}</b></td><td>${esc(u.email)}</td><td>${esc(u.perfil)}</td><td>${u.ativo ? pill('Ativo') : pill('Cancelada').replace('Cancelada', 'Inativo')}${u.senhaTemp ? ' <small class="warn">senha temporária</small>' : ''}</td><td class="sm mut">${u.ultimoLogin ? hora(u.ultimoLogin) : 'nunca'}</td><td><button class="btn ghost sm" data-act="uEdit" data-id="${u.id}">✏️ Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+  const busca = APP.state.q.trim().toLowerCase();
+  const lista = us.filter(u => [u.nome,u.email,u.perfil].some(v=>v.toLowerCase().includes(busca)));
+  return `<div class="acts" style="margin-bottom:14px"><button class="btn" data-act="uNovo">+ Novo usuário</button>
+    <span class="mut sm">${lista.length} de ${us.length} usuários</span></div>
+    <div class="tw"><table><thead><tr><th>Usuário</th><th>Acesso</th><th>Situação</th><th>Último acesso</th><th>Sessões</th><th></th></tr></thead>
+    <tbody>${lista.map(u => {
+      const gerencia = u.permissoes.every(can);
+      return `<tr${u.ativo ? '' : ' class="arq"'}>
+        <td><b>${esc(u.nome)}</b><br><span class="sm mut">${esc(u.email)}</span></td>
+        <td>${esc(u.perfil)}<br><span class="sm mut">${u.permissoes.includes('*')?'Acesso total':u.permissoes.length+' permissões'}</span></td>
+        <td>${u.ativo ? pill('Ativo') : pill('Cancelada').replace('Cancelada', 'Inativo')}${u.senhaTemp ? ' <small class="warn">senha temporária</small>' : ''}</td>
+        <td class="sm mut">${u.ultimoLogin ? hora(u.ultimoLogin) : 'nunca'}</td><td>${u.sessoes}</td>
+        <td>${gerencia?`<div class="acts"><button class="btn ghost sm" data-act="uEdit" data-id="${u.id}">Editar e gerenciar acesso</button>
+        ${u.sessoes && u.id!==APP.ME.id?`<button class="btn red sm" data-act="uSair" data-id="${u.id}">Encerrar sessões</button>`:''}</div>`:'Acesso protegido'}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
 }
-async function formUsuario(u) {
-  const perfis = can('admin:perfis') || can('admin:usuarios') ? await API.get('/api/perfis') : [];
-  APP.dialogo(u ? 'Editar usuário' : 'Novo usuário', lbl('Nome', 'nome', `<input name="nome" required value="${esc(u ? u.nome : '')}">`, 1) + (u ? '' : lbl('E-mail', 'email', '<input name="email" type="email" required>', 1)) + lbl('Perfil de acesso', 'roleId', `<select name="roleId">${perfis.filter(p => p.ativo || (u && p.id === u.roleId)).map(p => `<option value="${p.id}" ${u && p.id === u.roleId ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`, 1) +
-    (u ? `<label class="chk full"><input type="checkbox" name="ativo" ${u.ativo ? 'checked' : ''}> <span>Usuário ativo (pode entrar no sistema)</span></label>` : '') + lbl(u ? 'Redefinir senha (deixe vazio para manter)' : 'Senha temporária', u ? 'novaSenha' : 'senha', `<input name="${u ? 'novaSenha' : 'senha'}" type="text" autocomplete="off" ${u ? '' : 'required'} placeholder="mínimo 10, com letras e números">`, 1) + '<p class="sm mut full">Quem recebe senha temporária precisa trocá-la no primeiro acesso.</p>',
-    u ? 'Salvar' : 'Criar usuário', async f => { if (u) await API.put('/api/usuarios/' + u.id, { versao: u.versao, nome: f.nome.value, roleId: f.roleId.value, ativo: f.ativo.checked, novaSenha: f.novaSenha.value || undefined }); else await API.post('/api/usuarios', { nome: f.nome.value, email: f.email.value, senha: f.senha.value, roleId: f.roleId.value }); await feito('Usuário salvo.'); });
-}
+ACT.uSair = id => confirmBox('Encerrar todas as sessões deste usuário? Ele precisará entrar novamente.', () =>
+  agir(() => API.post('/api/usuarios/' + id + '/encerrar-sessoes', {}), 'Sessões encerradas.'), 'Encerrar sessões');
+const formUsuario = u => APP.formAcesso(u).catch(falha);
 async function perfis() {
   const ps = await API.get('/api/perfis');
   return `<div class="acts" style="margin-bottom:14px"><button class="btn" data-act="pfNovo">+ Novo perfil</button></div><p class="sm mut" style="margin-bottom:12px">Você cria os perfis conforme a sua operação (por exemplo: engenheiro, financeiro, almoxarife) escolhendo o que cada um pode ver e fazer. O perfil Administrador é fixo.</p><div class="tw"><table><thead><tr><th>Perfil</th><th>Descrição</th><th>Permissões</th><th>Usuários</th><th></th></tr></thead><tbody>${ps.map(p => `<tr><td><b>${esc(p.nome)}</b> ${p.sistema ? '<small class="mut">(fixo)</small>' : ''}</td><td class="sm">${esc(p.descricao)}</td><td class="sm">${p.permissoes.includes('*') ? 'Acesso total' : p.permissoes.length + ' permissões'}</td><td>${p.usuarios}</td><td>${p.sistema ? '' : `<div class="acts"><button class="btn ghost sm" data-act="pfEdit" data-id="${p.id}">✏️ Editar</button><button class="btn red sm" data-act="pfDel" data-id="${p.id}" aria-label="Excluir perfil">🗑</button></div>`}</td></tr>`).join('')}</tbody></table></div>`;

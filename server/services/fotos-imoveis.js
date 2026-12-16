@@ -82,6 +82,10 @@ async function salvar(ctx) {
     if (!f.id) await new Promise(setImmediate);
   }
   return tx(async () => {
+    if (dados.novoTipo !== undefined) {
+      if (!can(ctx.user, 'imoveis:criar')) throw U.forbidden();
+      dados.tipo = await require('./tipos-imoveis').criar(ctx, dados.novoTipo, 'novoTipo');
+    }
     let imovel = id;
     if (id) {
       if ((items || socios !== undefined) && !('nome' in dados))

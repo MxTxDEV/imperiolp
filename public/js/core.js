@@ -37,6 +37,7 @@ APP.refName = (ref, id) => { if (!id) return '—'; const m = REF[ref]; const r 
 APP.refOpts = ref => { const m = REF[ref]; return m && APP.S ? APP.S[m[0]].map(r => ({ v: r.id, l: r[m[1]] })) : []; };
 async function reload(silencioso) {
   const [S, al] = await Promise.all([API.get('/api/dataset'), API.get('/api/alertas')]);
+  if (S.tiposImoveis && APP.META?.entidades.imoveis) APP.META.entidades.imoveis.campos.tipo.opcoes = S.tiposImoveis;
   APP.S = S; APP.alertas = al; return S;
 }
 APP.reload = reload;
@@ -132,9 +133,11 @@ async function openForm(ent, id, opts) {
     `<button class="btn ghost" data-close>Cancelar</button><button class="btn" id="frmOk">Salvar</button>`, campos.length > 10);
   const fm = $('#frm'), fotos = ent==='imoveis' ? APP.editarFotos(fm,reg) : null, socios = ent==='imoveis' && can('socios:ver') ? APP.editarSocios(fm,reg) : null, ok = async () => {
     const b = $('#frmOk'); if (b.disabled) return; const dados = lerCampos(fm, E.campos, !id); if (socios && !socios(dados)) return; b.disabled = true; if (id) dados.versao = reg.versao; fotos?.(dados);
+    if (fm.elements.novoTipo && !fm.elements.novoTipo.disabled) dados.novoTipo = fm.elements.novoTipo.value;
     try { const r = id ? await API.put(`/api/${ent}/${id}`, dados) : await API.post(`/api/${ent}`, dados); closeModal(); await reload(); render(); toast(id ? 'Alterações salvas.' : 'Cadastro criado: ' + E.rotulo.toLowerCase() + '.'); if (opts.aoSalvar) opts.aoSalvar(r && r.id || id); if(fm.querySelector("#abrirPlanta:checked")) APP.planta(id||r.id); }
     catch (e) { b.disabled = false; if (e.status === 422 && Object.keys(e.erros).length) { mostrarErros(fm, e.erros); toast('Corrija os campos destacados.', 'erro'); } else falha(e); }
   };
+  if (ent === "imoveis" && can("imoveis:criar")) APP.tipoImovel(fm);
   $('#frmOk').onclick = ok; fm.onsubmit = e => { e.preventDefault(); ok(); };
 }
 APP.openForm = openForm;

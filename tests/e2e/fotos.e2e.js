@@ -24,8 +24,17 @@ const { subir } = require('../helpers'),
       await p.getByText(nome, { exact: true }).first().waitFor();
     }
     await p.goto(api.base + '/#/imoveis');
+    await p.click('[data-act=novoTipoImovel]');
+    await p.fill('#frm [name=nome]', 'Sítio');
+    await p.click('#frmOk');
+    await p.waitForSelector('[data-lsf="imoveis:tipo"] option[value="Sítio"]', { state: 'attached' });
     await p.locator('[data-ls="novo:imoveis"]').first().click();
     await p.fill('#frm [name=nome]', 'Residência Lago Azul');
+    await p.selectOption('#frm [name=tipo]', '');
+    await p.fill('#frm [name=novoTipo]', 'Chácara');
+    await p.fill('#frm [name=referencia]', 'CH-002');
+    await p.fill('#frm [name=cno]', '001.234');
+    await p.fill('#frm [name=cib]', 'AB-123');
     await p.check('#possuiSocios');
     await p.click('#frmOk');
     await p.getByLabel('Ana', { exact: true }).check();
@@ -42,6 +51,9 @@ const { subir } = require('../helpers'),
     await p.click('[data-capa]');
     await p.click('#frmOk');
     await p.waitForSelector('.im-capa img');
+    assert.deepEqual((await p.locator('thead th').allTextContents()).slice(3, 6), ['Tipo', 'Referência', 'Situação']);
+    assert.deepEqual((await p.locator('tbody td').allTextContents()).slice(3, 6), ['Chácara', 'CH-002', 'Disponível']);
+    await p.selectOption('[data-lsf="imoveis:tipo"]', 'Chácara');
     await p.click('.im-capa');
     await p.waitForFunction(() => document.querySelector('.im-palco img')?.naturalWidth > 0);
     assert.match(await p.innerText('.im-info'), /Sala de estar/);
@@ -55,6 +67,8 @@ const { subir } = require('../helpers'),
     await p.click('[data-gerir]');
     await p.waitForSelector('.im-tile');
     await shot('galeria-edit');
+    assert.equal(await p.inputValue('#frm [name=cib]'), 'AB-123');
+    assert.equal(await p.inputValue('#frm [name=cno]'), '001.234');
     await p.locator('.im-socios').scrollIntoViewIfNeeded();
     await p.waitForSelector('.im-socios [data-lista] input');
     assert.equal(await p.locator('.im-socios [data-lista] input:checked').count(), 2);

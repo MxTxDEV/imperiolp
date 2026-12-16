@@ -27,7 +27,7 @@ async function normalizar(k, d, v, atual) {
     case 'money': { const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v; if (!U.isMoney(n)) return [null, 'Valor inválido (máximo 2 casas decimais).']; if (n < 0) return [null, 'O valor não pode ser negativo.']; return [U.toC(n), null]; }
     case 'date': { if (!U.isDate(v)) return [null, 'Data inválida.']; return [v, null]; }
     case 'bool': return [v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0, null];
-    case 'enum': { if (!d.opcoes.includes(v)) return [null, 'Opção inválida.']; return [v, null]; }
+    case 'enum': { if (!(d.catalogo ? await d.catalogo() : d.opcoes).includes(v)) return [null, 'Opção inválida.']; return [v, null]; }
     case 'ref': { const s = String(v); const r = await q.one(`SELECT * FROM ${d.ref} WHERE id = ?`, s); if (!r) return [null, 'Registro não encontrado.']; if ('ativo' in r && !r.ativo && s !== atual) return [null, 'Este registro está arquivado.']; return [s, null]; }
     default: return [v, null];
   }

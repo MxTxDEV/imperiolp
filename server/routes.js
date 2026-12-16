@@ -25,6 +25,7 @@ require('./services/plantas').rotas(route);
 require('./services/casas').rotas(route);
 require('./services/fotos-imoveis').rotas(route);
 require('./services/socios').rotas(route);
+require('./services/tipos-imoveis').rotas(route);
 
 const eu = u => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, permissoes: u.permissoes, senhaTemp: u.senhaTemp });
 const novoCookie = (token, usuario) => ({ __cookie: auth.cookieHeader(token, require('./config').sessionHours * 3600), data: { usuario: eu(usuario) } });
@@ -38,8 +39,9 @@ route('GET', '/api/auth/eu', { semTroca: true }, ctx => eu(ctx.user));
 route('POST', '/api/auth/senha', { semTroca: true }, async ctx => { await auth.trocarSenha(ctx, ctx.body.atual, ctx.body.nova); return { ok: true }; });
 
 /* ---------- metadados e dados em cache ---------- */
-route('GET', '/api/meta', ctx => {
+route('GET', '/api/meta', async ctx => {
   const entidades = {}; for (const [k, e] of Object.entries(ENTIDADES)) { if (!perms.can(ctx.user, e.modulo + ':ver')) continue; entidades[k] = { nome: k, rotulo: e.rotulo, plural: e.plural, modulo: e.modulo, titulo: e.titulo, arquivavel: !!e.arquivavel, lista: e.lista.cols, campos: Object.fromEntries(Object.entries(e.campos).map(([c, d]) => [c, { t: d.t, label: d.label, obrig: !!d.obrig, opcoes: d.opcoes, ref: d.ref, max: d.max, min: d.min, full: !!d.full, readonly: !!d.readonly, virtual: !!d.virtual, criarSo: !!d.criarSo, padrao: d.padrao, perm: d.perm }])) }; }
+  if (entidades.imoveis) entidades.imoveis.campos.tipo.opcoes = await ENTIDADES.imoveis.campos.tipo.catalogo();
   return { entidades, catalogo: perms.CATALOGO, usuario: eu(ctx.user), documentoTipos: documentos.TIPOS, fases: obras.FASES };
 });
 route('GET', '/api/versao', ctx => ({ versao: db.dataVersion(), build: require('./versao') }));
@@ -112,6 +114,7 @@ route('DELETE', '/api/documentos/:id', { perm: 'documentos:excluir' }, async ctx
 /* ---------- administração ---------- */
 route('GET', '/api/usuarios', { perm: 'admin:usuarios' }, async () => await admin.listarUsuarios());
 route('POST', '/api/usuarios', { perm: 'admin:usuarios' }, async ctx => ({ id: await admin.criarUsuario(ctx, ctx.body) }));
+route('POST', '/api/usuarios/:id/encerrar-sessoes', { perm: 'admin:usuarios' }, ctx => admin.encerrarSessoes(ctx, ctx.params.id));
 route('PUT', '/api/usuarios/:id', { perm: 'admin:usuarios' }, async ctx => { await admin.atualizarUsuario(ctx, ctx.params.id, ctx.body); return { ok: true }; });
 route('GET', '/api/perfis', { perm: c => (perms.can(c.user, 'admin:perfis') ? [] : 'admin:usuarios') }, async () => await admin.listarPerfis());
 route('POST', '/api/perfis', { perm: 'admin:perfis' }, async ctx => ({ id: await admin.salvarPerfil(ctx, null, ctx.body) }));

@@ -189,7 +189,33 @@ PAGES.funcionarios = () => {
 };
 const vinculados = (k,h) => can(k+':ver') ? [{h, f:r=>r[k]?.map(v=>esc(v.nome)+(v.ativo?'':' (arquivado)')).join(', ')||'—'}] : [];
 PAGES.socios = () => APP.listPage({ ent:'socios', titulo:'Sócios', sub:'Pessoas e empresas que participam dos imóveis próprios.', cols:[...APP.META.entidades.socios.lista,...vinculados('imoveis','Imóveis próprios')] });
-PAGES.imoveis = () => APP.listPage({ ent: 'imoveis', cols:[APP.colunaFotos,...APP.META.entidades.imoveis.lista,...vinculados('socios','Sócios')], titulo: 'Imóveis próprios', sub: 'Patrimônio imobiliário: matrículas, localização, situação e valores.', filtros: [{ k: 'tipo', label: 'Tipo', opcoes: ['Terreno', 'Casa', 'Apartamento', 'Sala comercial', 'Galpão', 'Imóvel rural', 'Outro'] }, { k: 'status', label: 'Situação', opcoes: ['Disponível', 'Em uso', 'Alugado', 'Em obras', 'À venda', 'Vendido'] }] });
+APP.tipoImovel = fm => {
+  const select = fm.elements.tipo;
+  select.add(new Option('+ Cadastrar novo tipo', ''));
+  const bloco = document.createElement('label');
+  bloco.innerHTML = '<span>Novo tipo de imóvel</span><input name="novoTipo" maxlength="80" placeholder="Ex. Chácara"><span class="err" data-err="novoTipo"></span>';
+  select.closest('label').after(bloco);
+  const campo = fm.elements.novoTipo;
+  function alternar() {
+    campo.disabled = !!select.value;
+    bloco.style.display = campo.disabled ? 'none' : '';
+    if (!campo.disabled) campo.focus();
+  }
+  select.onchange = alternar;
+  alternar();
+};
+ACT.novoTipoImovel = () => dialogo('Novo tipo de imóvel',
+  lbl('Nome do tipo', 'nome', '<input name="nome" required maxlength="80" placeholder="Ex. Chácara">', 1),
+  'Cadastrar tipo', async fm => {
+    await API.post('/api/imoveis/tipos', { nome: fm.elements.nome.value });
+    await feito('Tipo cadastrado.');
+  });
+PAGES.imoveis = () => APP.listPage({
+  ent: 'imoveis', titulo: 'Imóveis próprios', sub: 'Busque por referência, nome, tipo, matrícula, CNO, CIB ou localização.',
+  cols: [APP.colunaFotos, ...APP.META.entidades.imoveis.lista, ...vinculados('socios', 'Sócios')],
+  acoesTopo: can('imoveis:criar') ? '<button class="btn ghost" data-act="novoTipoImovel">+ Novo tipo</button>' : '',
+  filtros: ['tipo', 'status'].map(k => ({ k, ...APP.META.entidades.imoveis.campos[k] })),
+});
 PAGES.fornecedores = () => APP.listPage({ ent: 'fornecedores', titulo: 'Fornecedores', sub: 'Parceiros de materiais e serviços: prazos e contatos.', cols: [{ k: 'nome', h: 'Fornecedor', o: 'nome', f: r => `<span class="avatar">${APP.initials(r.nome)}</span><b>${esc(r.nome)}</b>` }, 'documento', 'categoria', { h: 'Prazo', o: 'prazo', f: r => r.prazo + ' dias' }, 'telefone', 'email', { h: 'Materiais', f: r => S.materiais.filter(m => m.forn === r.id).length }] });
 PAGES.diario = () => APP.listPage({ ent: 'diario', titulo: 'Diário de obra', sub: 'Registro diário de clima, equipe, serviços e ocorrências. Um registro por obra e por dia.', filtros: [{ k: 'obraId', label: 'Obra', ref: 'obras' }, { k: 'clima', label: 'Clima', opcoes: ['Bom', 'Nublado', 'Chuva leve', 'Chuva forte'] }], cols: [{ h: 'Data', o: 'data', f: r => dt(r.data) }, 'obraId', 'clima', 'equipe', { h: 'Serviços', f: r => esc(r.servicos || '—') }, { h: 'Ocorrências', f: r => r.ocorrencias ? `<span class="warn">${esc(r.ocorrencias)}</span>` : '—' }], formNovo: { valores: { data: todayISO() } }, onde: {} });
 

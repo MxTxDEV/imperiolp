@@ -1,0 +1,72 @@
+.acesso {
+  min-width: 0;
+}
+.acesso [hidden] {
+  display: none !important;
+}
+.acesso .ac-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.acesso .ac-bar input {
+  flex: 2 1 230px;
+  min-width: 0;
+}
+.acesso .ac-bar select {
+  flex: 1 1 130px;
+}
+.acesso .perm-grid {
+  margin-top: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(235px, 100%), 1fr));
+  align-items: start;
+}
+.acesso fieldset {
+  min-width: 0;
+  background: var(--panel2);
+}
+.acesso fieldset legend {
+  color: var(--gold);
+}
+.acesso .perm-grid label.chk {
+  display: flex;
+  flex-direction: row;
+  min-height: 32px;
+  gap: 10px;
+  align-items: center;
+  font-weight: 400;
+}
+.acesso .perm-grid input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--gold);
+}
+.acesso .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.acesso fieldset button {
+  margin-top: 8px;
+}
+.mbox:has(.acesso) {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+  min-width: 0;
+}
+.mbox:has(.acesso) .mb {
+  overflow: auto;
+}
+.mbox:has(.acesso) :is(.mh, .mf) {
+  flex: none;
+}
+@media (max-width: 560px) {
+  .mbox:has(.acesso) :is(.mh, .mb, .mf) {
+    padding: 14px;
+  }
+}

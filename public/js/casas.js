@@ -112,6 +112,7 @@
         input('inicio', 'Início previsto', 'date', todayISO()) +
           input('previsao', 'Previsão de término', 'date') +
           input('endereco', 'Endereço', 'text', c.local) +
+          '<label>CNO da obra<input name="cno" maxlength="30"></label><label>CIB<input name="cib" maxlength="30"></label>' +
           '<label>Matrícula<input name="matricula"></label><label>Engenheiro responsável<input name="resp"></label>' +
           funcionario('jonathan', 'Jonathan · terraplanagem, telhado e entrega') +
           funcionario('carlos', 'Carlos · materiais e sobras') +

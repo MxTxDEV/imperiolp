@@ -45,3 +45,8 @@ tr.arq td{opacity:.55}th.ord{cursor:pointer;user-select:none}th.ord:hover{color:
 @media(min-width:700px){
   .form[data-ent=obras] label.full:has([name=endereco]){grid-column:auto}
 }
+@media(min-width:840px){
+  .form[data-ent=obras]:has([name=usarModelo]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .form[data-ent=obras]:has([name=usarModelo]) label.full:has([name=nome],[name=endereco]){grid-column:span 2}
+  .form[data-ent=obras] label.full:has(#abrirPlanta){grid-column:auto}
+}
