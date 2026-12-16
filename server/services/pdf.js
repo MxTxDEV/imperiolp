@@ -52,6 +52,22 @@ function literal(str) {
 const utf16hex = s => '<FEFF' + Buffer.from(String(s), 'utf16le').swap16().toString('hex').toUpperCase() + '>';
 
 /** PNG 8 bits (RGB ou RGBA, sem entrelaçamento) → { w, h, rgb, alpha } crus. */
+/** Lê só o cabeçalho do JPEG (marcador SOF): largura, altura e componentes. Aceita tons de cinza e RGB (CMYK não). */
+function lerJpeg(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) throw new Error('JPEG inválido');
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) { i++; continue; }
+    const m = buf[i + 1], len = buf.readUInt16BE(i + 2);
+    if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) {
+      const h = buf.readUInt16BE(i + 5), w = buf.readUInt16BE(i + 7), comps = buf[i + 9];
+      if (!w || !h || ![1, 3].includes(comps)) throw new Error('JPEG não suportado');
+      return { w, h, comps, jpeg: buf };
+    }
+    i += 2 + len;
+  }
+  throw new Error('JPEG sem cabeçalho de imagem');
+}
 function lerPng(buf) {
   if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('PNG inválido');
   let p = 8, w = 0, h = 0, tipo = 0, prof = 0, entrelaca = 0; const idat = [];
@@ -97,6 +113,9 @@ class Pdf {
   pagina() { const p = new Pagina(this); this.paginas.push(p); return p; }
   /** Registra um PNG e devolve o nome para `pagina.imagem(nome, ...)`. */
   png(buf) { const im = lerPng(buf), nome = 'Im' + (this.imagens.length + 1); this.imagens.push(Object.assign({ nome }, im)); return nome; }
+  /** Registra um JPEG (vai direto para o PDF com /DCTDecode, sem reprocessar) e devolve o nome; `{w, h}` ficam em pdf.tamanho(nome). */
+  jpeg(buf) { const im = lerJpeg(buf), nome = 'Im' + (this.imagens.length + 1); this.imagens.push(Object.assign({ nome }, im)); return nome; }
+  tamanho(nome) { const im = this.imagens.find(i => i.nome === nome); return im ? { w: im.w, h: im.h } : null; }
   buffer() {
     const objs = []; const add = c => { objs.push(c); return objs.length; };
     const cat = add(null), pages = add(null), f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'), f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
@@ -104,6 +123,7 @@ class Pdf {
     for (const im of this.imagens) {
       let sm = null;
       if (im.alpha) sm = add({ dict: `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, data: zlib.deflateSync(im.alpha) });
+      if (im.jpeg) { imgRefs[im.nome] = add({ dict: `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /${im.comps === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode`, data: im.jpeg }); continue; }
       imgRefs[im.nome] = add({ dict: `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 ${sm ? `/SMask ${sm} 0 R ` : ''}/Filter /FlateDecode`, data: zlib.deflateSync(im.rgb) });
     }
     const xobj = Object.entries(imgRefs).map(([n, r]) => `/${n} ${r} 0 R`).join(' ');

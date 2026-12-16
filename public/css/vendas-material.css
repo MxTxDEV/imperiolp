@@ -38,3 +38,20 @@
 #vmCf [hidden]{display:none!important}
 /* no celular o resumo (total e botões) vem logo depois dos materiais, não no fim da página */
 @media (max-width:980px){.vm-ed{display:flex;flex-direction:column;gap:0}.vm-main{display:contents}.vm-main>*{order:4;min-width:0;max-width:100%}.vm-main>:nth-child(1){order:1}.vm-main>:nth-child(2){order:2}.vm-side{order:3;margin-bottom:16px}}
+/* foto do material (lista do Estoque, venda de material, busca) */
+.mat-nome{display:flex;align-items:center;gap:10px;min-width:0}.mat-nome>span:last-child{min-width:0}
+.mat-foto{flex:0 0 auto;object-fit:cover;border-radius:calc(8px*var(--rk,1));border:1px solid var(--line);background:var(--panel2)}
+.mat-foto.sm{width:34px;height:34px}.mat-foto.md{width:46px;height:46px}
+.mat-foto.vazia{display:inline-grid;place-items:center;color:var(--mut);opacity:.7}.mat-foto.vazia svg{width:45%;height:45%}
+.mat-foto-ed{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center;padding:12px;border:1px dashed var(--line);border-radius:calc(12px*var(--rk,1));background:var(--panel2)}
+.mat-foto-prev{width:120px;height:120px;border-radius:calc(10px*var(--rk,1));overflow:hidden;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;color:var(--mut)}
+.mat-foto-prev img{width:100%;height:100%;object-fit:cover}.mat-foto-prev span{display:grid;justify-items:center;gap:4px}.mat-foto-prev svg{width:34px;height:34px}
+.mat-foto-txt{display:grid;gap:6px}.mat-foto-txt p{margin:0;min-height:1em}
+/* entrega / retirada */
+.vm-modo-ent{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--panel2)}
+.vm-modo-ent label{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;cursor:pointer;font-size:.85rem;color:var(--mut);margin:0}
+.vm-modo-ent label.on{background:rgba(212,168,75,.18);color:var(--txt);font-weight:var(--fw-b)}
+.vm-modo-ent input{position:absolute;opacity:0;pointer-events:none}
+.vm-modo-ent label:has(input:focus-visible){outline:2px solid var(--gold2)}
+.vm-usar-end{margin:-4px 0 12px}
+@media (max-width:640px){.mat-foto-ed{grid-template-columns:84px 1fr}.mat-foto-prev{width:84px;height:84px}.vm-card-h{flex-wrap:wrap}}

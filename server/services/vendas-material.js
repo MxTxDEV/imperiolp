@@ -24,6 +24,15 @@ const nro = n => String(n).padStart(4, '0');
 const podeMargem = user => perms.can(user, 'vendasmat:margem');
 const chave = id => `vmat:${id}:`;
 /** Telefone como a tela mostra: (11) 98888-7777. */
+const fmtDoc = v => { const d = U.onlyDigits(v); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : String(v || ''); };
+const fmtCep = v => { const d = U.onlyDigits(v); return d.length === 8 ? d.slice(0, 5) + '-' + d.slice(5) : String(v || ''); };
+/** Endereço do cadastro do cliente numa linha (retrato gravado na venda). */
+const enderecoCliente = c => [c.endereco, [c.cidade, c.uf].filter(Boolean).join('/'), c.cep ? 'CEP ' + fmtCep(c.cep) : ''].filter(Boolean).join(' · ');
+// Colunas gravadas a partir do corpo (o resto — número, situação, datas de confirmação — é do ciclo de vida).
+const COLS = ['clienteId', 'clienteNome', 'clienteContato', 'clienteDoc', 'clienteEndereco', 'data', 'validade', 'descontoC', 'freteC', 'condicao', 'entrega', 'obs',
+  'entModo', 'entCep', 'entEndereco', 'entNumero', 'entComplemento', 'entBairro', 'entCidade', 'entUf', 'entReferencia', 'entRecebedor', 'entTelefone', 'entPrevisao'];
+const UFS = new Set('AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' '));
+const ENT_TXT = { entEndereco: 140, entNumero: 20, entComplemento: 80, entBairro: 80, entCidade: 80, entReferencia: 160, entRecebedor: 100 };
 const fone = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : String(t || ''); };
 
 /** Categoria "Venda de materiais": criada pela migração; recriada se um backup antigo a tiver tirado. */
@@ -39,12 +48,28 @@ async function categoria(ctx) {
 /** Confere o corpo e devolve o que gravar (com os retratos) ou lança 422 com erro por campo. */
 async function preparar(d, atual) {
   const e = {}, o = { clienteId: d.clienteId || null, clienteNome: txt(d.clienteNome, 140), clienteContato: txt(d.clienteContato, 120), data: d.data || U.hoje(), validade: d.validade || null,
-    condicao: txt(d.condicao, 200), entrega: txt(d.entrega, 200), obs: txt(d.obs, 1000), descontoC: 0, freteC: 0, itens: [] };
+    condicao: txt(d.condicao, 200), entrega: txt(d.entrega, 200), obs: txt(d.obs, 1000), descontoC: 0, freteC: 0, itens: [],
+    clienteDoc: '', clienteEndereco: txt(d.clienteEndereco, 200), entModo: d.entModo === 'Retirada' ? 'Retirada' : 'Entrega', entCep: '', entUf: '', entTelefone: '', entPrevisao: null };
   if (o.clienteId) {
     const c = await q.one('SELECT * FROM clientes WHERE id = ?', o.clienteId);
     if (!c || (!c.ativo && !(atual && atual.clienteId === c.id))) e.clienteId = 'Cliente não encontrado ou arquivado.';
-    else { o.clienteNome = c.nome; if (!o.clienteContato) o.clienteContato = txt([fone(c.telefone), c.email].filter(Boolean).join(' · '), 120); }
+    else { o.clienteNome = c.nome; if (!o.clienteContato) o.clienteContato = txt([fone(c.telefone), c.email].filter(Boolean).join(' · '), 120); o.clienteDoc = c.documento ? fmtDoc(c.documento) : ''; o.clienteEndereco = txt(enderecoCliente(c), 200); }
+  } else if (txt(d.clienteDoc, 30)) {
+    const dg = U.onlyDigits(d.clienteDoc);
+    if (dg.length === 11 ? !U.cpfOk(dg) : dg.length === 14 ? !U.cnpjOk(dg) : true) e.clienteDoc = 'CPF ou CNPJ inválido.'; else o.clienteDoc = fmtDoc(dg);
   }
+  // entrega: na retirada só valem a data e quem retira; na entrega, o endereço precisa ter rua e cidade se algo dele foi preenchido
+  for (const [k, n] of Object.entries(ENT_TXT)) o[k] = txt(d[k], n);
+  const cep = txt(d.entCep, 12), uf = txt(d.entUf, 4).toUpperCase(), tel = txt(d.entTelefone, 20), prev = txt(d.entPrevisao, 10);
+  if (cep) { if (!U.cepOk(cep)) e.entCep = 'CEP deve ter 8 dígitos.'; else o.entCep = fmtCep(cep); }
+  if (uf) { if (!UFS.has(uf)) e.entUf = 'UF inválida.'; else o.entUf = uf; }
+  if (tel) { if (!U.phoneOk(tel)) e.entTelefone = 'Telefone inválido. Use DDD + número.'; else o.entTelefone = fone(U.onlyDigits(tel)); }
+  if (prev) { if (!U.isDate(prev)) e.entPrevisao = 'Data inválida.'; else if (U.isDate(o.data) && prev < o.data) e.entPrevisao = 'A previsão não pode ser antes da data do orçamento.'; else o.entPrevisao = prev; }
+  if (o.entModo === 'Retirada') { for (const k of ['entEndereco', 'entNumero', 'entComplemento', 'entBairro', 'entCidade', 'entReferencia']) o[k] = ''; o.entCep = ''; o.entUf = ''; delete e.entCep; delete e.entUf; }
+  else if (['entNumero', 'entComplemento', 'entBairro', 'entCidade', 'entReferencia'].some(k => o[k]) || cep || uf) {
+    if (!o.entEndereco) e.entEndereco = 'Informe a rua / avenida da entrega.';
+    if (!o.entCidade) e.entCidade = 'Informe a cidade da entrega.';
+  } else if (o.entEndereco && !o.entCidade) e.entCidade = 'Informe a cidade da entrega.';
   if (!e.clienteId && o.clienteNome.length < 2) e.clienteNome = 'Escolha um cliente do cadastro ou escreva o nome de quem está comprando.';
   if (!U.isDate(o.data)) e.data = 'Data inválida.'; else if (o.data > U.hoje()) e.data = 'A data não pode ser futura.';
   if (o.validade && !U.isDate(o.validade)) e.validade = 'Data inválida.'; else if (o.validade && !e.data && o.validade < o.data) e.validade = 'A validade não pode ser antes da data do orçamento.';
@@ -80,7 +105,8 @@ async function gravarItens(id, o) {
 /** A venda inteira no formato que a tela e o PDF usam (dinheiro em centavos). Custo e margem só para quem pode ver. */
 async function carregar(id, user) {
   const v = await q.one('SELECT * FROM vendasMat WHERE id = ?', id); if (!v) return null;
-  const itens = await q.all('SELECT i.*, m.estoque, m.custoMedioC, m.ativo FROM vendaMatItens i JOIN materiais m ON m.id = i.matId WHERE i.vendaId = ? ORDER BY i.ordem', id);
+  const itens = await q.all('SELECT i.*, m.estoque, m.custoMedioC, m.ativo, m.categoria, m.fotoEm FROM vendaMatItens i JOIN materiais m ON m.id = i.matId WHERE i.vendaId = ? ORDER BY i.ordem', id);
+  const nomeUser = async uid => (uid && await q.val('SELECT nome FROM users WHERE id = ?', uid)) || '';
   const movs = await q.all("SELECT * FROM movimentacoes WHERE vendaMatId = ? AND tipo = 'Venda' ORDER BY criadoEm", id);
   const movPorMat = new Map(movs.map(m => [m.matId, m]));
   const confirmada = v.status === 'Confirmada' || (v.status === 'Cancelada' && v.confirmadaEm);
@@ -94,7 +120,10 @@ async function carregar(id, user) {
     id: v.id, numero: v.numero, status: v.status, clienteId: v.clienteId, clienteNome: v.clienteNome, clienteContato: v.clienteContato, data: v.data, validade: v.validade,
     descontoC: v.descontoC, freteC: v.freteC, condicao: v.condicao, entrega: v.entrega, obs: v.obs, versao: v.versao, criadoEm: v.criadoEm, atualizadoEm: v.atualizadoEm,
     confirmadaEm: v.confirmadaEm, canceladaEm: v.canceladaEm, motivoCancelamento: v.motivoCancelamento,
-    itens: itens.map((i, n) => ({ id: i.id, matId: i.matId, nome: i.nome, unidade: i.unidade, qtd: i.qtd, precoUnitC: i.precoUnitC, totalC: t.linhas[n].totalC,
+    clienteDoc: v.clienteDoc, clienteEndereco: v.clienteEndereco, vendedor: await nomeUser(v.criadoPor), confirmadaPorNome: await nomeUser(v.confirmadaPor),
+    entModo: v.entModo, entCep: v.entCep, entEndereco: v.entEndereco, entNumero: v.entNumero, entComplemento: v.entComplemento, entBairro: v.entBairro, entCidade: v.entCidade,
+    entUf: v.entUf, entReferencia: v.entReferencia, entRecebedor: v.entRecebedor, entTelefone: v.entTelefone, entPrevisao: v.entPrevisao,
+    itens: itens.map((i, n) => ({ id: i.id, matId: i.matId, nome: i.nome, unidade: i.unidade, qtd: i.qtd, categoria: i.categoria, fotoEm: i.fotoEm || null, precoUnitC: i.precoUnitC, totalC: t.linhas[n].totalC,
       estoque: i.estoque, ativo: !!i.ativo, falta: v.status === 'Orçamento' ? Math.max(0, U.round3(i.qtd - i.estoque)) : 0,
       custoUnitC: margem ? base[n].custoUnitC : undefined, margemC: margem ? t.linhas[n].margemC : undefined })),
     totais: { subtotalC: t.subtotalC, descontoC: t.descontoC, freteC: t.freteC, totalC: t.totalC, custoC: margem ? t.custoC : undefined, margemC: margem ? t.margemC : undefined, margemPct: margem ? t.margemPct : undefined, custoEstimado: margem ? !confirmada : undefined },
@@ -109,8 +138,8 @@ async function criar(ctx, d) {
   const o = await preparar(d || {}, null);
   return tx(async () => {
     const id = U.newId('vmt'), numero = (await q.val('SELECT MAX(numero) FROM vendasMat') || 0) + 1, ag = U.nowIso();
-    await q.run('INSERT INTO vendasMat (id, numero, clienteId, clienteNome, clienteContato, data, validade, descontoC, freteC, condicao, entrega, obs, criadoEm, atualizadoEm, criadoPor, atualizadoPor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, numero, o.clienteId, o.clienteNome, o.clienteContato, o.data, o.validade, o.descontoC, o.freteC, o.condicao, o.entrega, o.obs, ag, ag, ctx.user.id, ctx.user.id);
+    await q.run(`INSERT INTO vendasMat (id, numero, ${COLS.join(', ')}, criadoEm, atualizadoEm, criadoPor, atualizadoPor) VALUES (?,?,${COLS.map(() => '?').join(',')},?,?,?,?)`,
+      id, numero, ...COLS.map(c => o[c]), ag, ag, ctx.user.id, ctx.user.id);
     await gravarItens(id, o);
     const t = calc.totais(o);
     await audit(ctx, 'criar', 'vendasMat', id, `Orçamento de venda nº ${nro(numero)} para ${o.clienteNome}: ${o.itens.length} material(is), ${BRL(t.totalC)}`);
@@ -124,8 +153,8 @@ async function atualizar(ctx, id, d) {
   if (d.versao == null) throw U.bad('Informe a versão para salvar.');
   const o = await preparar(d, atual);
   return tx(async () => {
-    const r = await q.run("UPDATE vendasMat SET clienteId = ?, clienteNome = ?, clienteContato = ?, data = ?, validade = ?, descontoC = ?, freteC = ?, condicao = ?, entrega = ?, obs = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ? AND versao = ? AND status = 'Orçamento'",
-      o.clienteId, o.clienteNome, o.clienteContato, o.data, o.validade, o.descontoC, o.freteC, o.condicao, o.entrega, o.obs, U.nowIso(), ctx.user.id, id, +d.versao);
+    const r = await q.run(`UPDATE vendasMat SET ${COLS.map(c => c + ' = ?').join(', ')}, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ? AND versao = ? AND status = 'Orçamento'`,
+      ...COLS.map(c => o[c]), U.nowIso(), ctx.user.id, id, +d.versao);
     if (!r.changes) throw U.conflict('Este orçamento foi alterado por outra pessoa. Recarregue e refaça a alteração.');
     await q.run('DELETE FROM vendaMatItens WHERE vendaId = ?', id);
     await gravarItens(id, o);
@@ -138,8 +167,9 @@ async function duplicar(ctx, id) {
   const v = await obter(id, ctx.user);
   const ativos = v.itens.filter(i => i.ativo);
   if (!ativos.length) throw U.conflict('Todos os materiais desta venda estão arquivados.');
-  return criar(ctx, { clienteId: v.clienteId && await q.val('SELECT ativo FROM clientes WHERE id = ?', v.clienteId) ? v.clienteId : null, clienteNome: v.clienteNome, clienteContato: v.clienteContato,
-    condicao: v.condicao, entrega: v.entrega, obs: v.obs, desconto: U.fromC(Math.min(v.descontoC, ativos.reduce((s, i) => s + i.totalC, 0))), frete: U.fromC(v.freteC),
+  const ent = {}; for (const k of COLS) if (k.startsWith('ent') && k !== 'entPrevisao') ent[k] = v[k];
+  return criar(ctx, { ...ent, clienteId: v.clienteId && await q.val('SELECT ativo FROM clientes WHERE id = ?', v.clienteId) ? v.clienteId : null, clienteNome: v.clienteNome, clienteContato: v.clienteContato,
+    clienteDoc: v.clienteId ? '' : v.clienteDoc, clienteEndereco: v.clienteId ? '' : v.clienteEndereco, condicao: v.condicao, entrega: v.entrega, obs: v.obs, desconto: U.fromC(Math.min(v.descontoC, ativos.reduce((s, i) => s + i.totalC, 0))), frete: U.fromC(v.freteC),
     itens: ativos.map(i => ({ matId: i.matId, qtd: i.qtd, precoUnit: U.fromC(i.precoUnitC) })) });
 }
 
@@ -281,8 +311,9 @@ async function resumo(query, user) {
 async function opcoes(user) {
   const margem = podeMargem(user);
   return {
-    materiais: (await q.all('SELECT id, nome, categoria, unidade, estoque, custoMedioC, precoVendaC FROM materiais WHERE ativo = 1 ORDER BY nome')).map(m => ({ id: m.id, nome: m.nome, categoria: m.categoria, unidade: m.unidade, estoque: m.estoque, precoVendaC: m.precoVendaC || null, custoMedioC: margem ? m.custoMedioC : undefined })),
-    clientes: (await q.all('SELECT id, nome, documento, telefone, email, cidade, uf FROM clientes WHERE ativo = 1 ORDER BY nome')).map(c => ({ id: c.id, nome: c.nome, documento: c.documento || '', contato: [fone(c.telefone), c.email].filter(Boolean).join(' · '), cidade: [c.cidade, c.uf].filter(Boolean).join('/') })),
+    materiais: (await q.all('SELECT id, nome, categoria, unidade, estoque, custoMedioC, precoVendaC, fotoEm FROM materiais WHERE ativo = 1 ORDER BY nome')).map(m => ({ id: m.id, nome: m.nome, categoria: m.categoria, unidade: m.unidade, estoque: m.estoque, precoVendaC: m.precoVendaC || null, fotoEm: m.fotoEm || null, custoMedioC: margem ? m.custoMedioC : undefined })),
+    clientes: (await q.all('SELECT id, nome, documento, telefone, email, cep, endereco, cidade, uf FROM clientes WHERE ativo = 1 ORDER BY nome')).map(c => ({ id: c.id, nome: c.nome, documento: c.documento ? fmtDoc(c.documento) : '', contato: [fone(c.telefone), c.email].filter(Boolean).join(' · '),
+      telefone: fone(c.telefone), cidade: [c.cidade, c.uf].filter(Boolean).join('/'), enderecoTxt: enderecoCliente(c), endereco: { entEndereco: c.endereco || '', entCidade: c.cidade || '', entUf: c.uf || '', entCep: c.cep ? fmtCep(c.cep) : '' } })),
     bancos: await q.all('SELECT id, nome FROM bancos WHERE ativo = 1 ORDER BY nome'),
     podeMargem: margem, podeReceber: perms.can(user, 'financeiro:liquidar'), maxItens: MAX_ITENS,
   };

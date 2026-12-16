@@ -25,7 +25,7 @@ async function calcular(user) {
     S.obras = obs.map(o => ({ temPlanta: plantas.has(o.id), id: o.id, nome: o.nome, empId: o.empId || '', status: o.status, tipoObra: o.tipoObra, planta: o.planta, pausada: o.pausada, orcamento: o.orcamento, gasto: o.gasto, custoMaterial: o.custoMaterial, custoContas: o.custoContas, prog: o.prog, inicio: o.inicio, previsao: o.previsao, resp: o.resp, matricula: o.matricula, cno: o.cno, cib: o.cib, endereco: o.endereco, versao: o.versao, passos: ps.get(o.id) || [] }));
   }
   if (ver('estoque') || ver('andamento')) {
-    S.materiais = (await lista('materiais')).map(m => ({ id: m.id, nome: m.nome, cat: m.categoria, un: m.unidade, qtd: m.estoque, min: m.minimo, custo: m.custoMedio, forn: m.fornId || '', local: m.local, versao: m.versao }));
+    S.materiais = (await lista('materiais')).map(m => ({ id: m.id, nome: m.nome, cat: m.categoria, un: m.unidade, qtd: m.estoque, min: m.minimo, custo: m.custoMedio, forn: m.fornId || '', local: m.local, foto: m.fotoEm || null, versao: m.versao }));
     S.movs = (await q.all("SELECT id, data, matId, tipo, qtd, obraId, motivo, doc, estornada FROM movimentacoes WHERE data >= ? ORDER BY data DESC, criadoEm DESC LIMIT 20000", desde)).map(m => ({ id: m.id, data: m.data, matId: m.matId, tipo: m.tipo, qtd: m.qtd, obraId: m.obraId || '', obs: m.motivo || m.doc || '', estornada: !!m.estornada }));
   }
   if (ver('funcionarios') || ver('obras')) S.funcionarios = (await lista('funcionarios')).map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, obraId: f.obraId || '', status: f.status, salario: f.salario, adm: f.admissao || '', tel: f.telefone, vinculo: f.vinculo, versao: f.versao }));

@@ -105,6 +105,7 @@
       bmp.close();
     }
   }
+  APP.reduzirFoto = reduzir;
   APP.editarFotos = (fm, r) => {
     const box = document.createElement('section');
     box.className = 'full im-editor';

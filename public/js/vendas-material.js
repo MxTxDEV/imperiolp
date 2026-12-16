@@ -17,11 +17,13 @@ const ROTULO = { 'Orçamento': 'Orçamento', 'Confirmada': 'Venda confirmada', '
 let OPC = null, ED = null;   // opções (materiais, clientes, bancos) e a venda aberta (só na memória até salvar)
 const opcoes = async (forcar) => { if (!OPC || forcar) OPC = await API.get('/api/vendas-material/opcoes'); return OPC; };
 const matPor = id => OPC.materiais.find(m => m.id === id);
-const novoED = () => ({ id: null, numero: null, versao: 0, status: 'Orçamento', clienteId: '', clienteNome: '', clienteContato: '', data: todayISO(), validade: addDays(todayISO(), 10),
-  desconto: '', frete: '', condicao: '', entrega: '', obs: '', itens: [], sujo: false, erros: {}, srv: null });
-const doServidor = v => ({ id: v.id, numero: v.numero, versao: v.versao, status: v.status, clienteId: v.clienteId || '', clienteNome: v.clienteNome, clienteContato: v.clienteContato || '', data: v.data, validade: v.validade || '',
+const ENT = ['entCep', 'entEndereco', 'entNumero', 'entComplemento', 'entBairro', 'entCidade', 'entUf', 'entReferencia', 'entRecebedor', 'entTelefone', 'entPrevisao'];
+const novoED = () => Object.assign({ id: null, numero: null, versao: 0, status: 'Orçamento', clienteId: '', clienteNome: '', clienteContato: '', clienteDoc: '', clienteEndereco: '', data: todayISO(), validade: addDays(todayISO(), 10),
+  desconto: '', frete: '', condicao: '', entrega: '', obs: '', entModo: 'Entrega', itens: [], sujo: false, erros: {}, srv: null }, Object.fromEntries(ENT.map(k => [k, ''])));
+const doServidor = v => ({ ...Object.fromEntries(ENT.map(k => [k, v[k] || ''])), entModo: v.entModo || 'Entrega', clienteDoc: v.clienteDoc || '', clienteEndereco: v.clienteEndereco || '',
+  id: v.id, numero: v.numero, versao: v.versao, status: v.status, clienteId: v.clienteId || '', clienteNome: v.clienteNome, clienteContato: v.clienteContato || '', data: v.data, validade: v.validade || '',
   desconto: v.descontoC ? moedaIn(v.descontoC) : '', frete: v.freteC ? moedaIn(v.freteC) : '', condicao: v.condicao || '', entrega: v.entrega || '', obs: v.obs || '', sujo: false, erros: {}, srv: v,
-  itens: v.itens.map(i => ({ matId: i.matId, nome: i.nome, un: i.unidade, qtd: numIn(i.qtd), preco: moedaIn(i.precoUnitC), custoUnitC: i.custoUnitC, estoque: i.estoque })) });
+  itens: v.itens.map(i => ({ matId: i.matId, nome: i.nome, un: i.unidade, cat: i.categoria, foto: i.fotoEm, qtd: numIn(i.qtd), preco: moedaIn(i.precoUnitC), custoUnitC: i.custoUnitC, estoque: i.estoque })) });
 const editavel = () => ED.status === 'Orçamento' && can(ED.id ? 'vendasmat:editar' : 'vendasmat:criar');
 
 /** Entrada da conta a partir da tela. No orçamento o custo é o custo médio de hoje; na venda confirmada, o da baixa (vem do servidor). */
@@ -76,6 +78,7 @@ function editor() {
       <div class="card vm-card"><div class="vm-card-h"><h3>Materiais</h3><span class="sm mut" id="vmNItens">${ED.itens.length} item(ns)</span></div>
         ${ro ? '' : `<div class="vm-busca"><input id="vmBusca" placeholder="🔎 Adicionar material: digite o nome ou a categoria…" autocomplete="off" aria-label="Buscar material para adicionar" aria-controls="vmRes"><div id="vmRes" class="vm-res" hidden></div></div>`}
         <div id="vmItens">${tabelaItens(ro)}</div></div>
+      <div class="card vm-card" id="vmEntrega">${cardEntrega(ro)}</div>
       ${cardCondicoes(ro)}
       ${v && v.receber && v.receber.length ? cardReceber(v) : ''}
     </div>
@@ -87,7 +90,28 @@ function cardCliente(ro) {
   return `<div class="card vm-card"><div class="vm-card-h"><h3>Cliente</h3></div><div class="form">
     <label>Cliente do cadastro<select data-vm="clienteId" ${dis}><option value="">— cliente avulso (sem cadastro) —</option>${OPC.clientes.map(c => `<option value="${esc(c.id)}" ${c.id === ED.clienteId ? 'selected' : ''}>${esc(c.nome)}${c.documento ? ' · ' + esc(c.documento) : ''}</option>`).join('')}${ED.clienteId && !OPC.clientes.some(c => c.id === ED.clienteId) ? `<option value="${esc(ED.clienteId)}" selected>${esc(ED.clienteNome)} (arquivado)</option>` : ''}</select></label>
     <label>Nome de quem compra<input data-vm="clienteNome" maxlength="140" value="${esc(ED.clienteNome)}" placeholder="Ex.: João da Silva" ${dis || (avulso ? '' : 'readonly')} data-ek="clienteNome"></label>
-    <label class="full">Contato (telefone, e-mail)<input data-vm="clienteContato" maxlength="120" value="${esc(ED.clienteContato)}" ${dis}></label></div></div>`;
+    <label>CPF / CNPJ<input data-vm="clienteDoc" maxlength="20" inputmode="numeric" value="${esc(ED.clienteDoc)}" placeholder="${avulso ? 'Opcional' : 'Não informado no cadastro'}" ${dis || (avulso ? '' : 'readonly')} data-ek="clienteDoc"></label>
+    <label>Contato (telefone, e-mail)<input data-vm="clienteContato" maxlength="120" value="${esc(ED.clienteContato)}" ${dis}></label>
+    <label class="full">Endereço do cliente<input data-vm="clienteEndereco" maxlength="200" value="${esc(ED.clienteEndereco)}" placeholder="${avulso ? 'Rua, número, cidade/UF (opcional)' : 'Não informado no cadastro'}" ${dis || (avulso ? '' : 'readonly')}></label></div></div>`;
+}
+const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+/** Entrega ou retirada: endereço completo, referência, quem recebe, previsão e o combinado. */
+function cardEntrega(ro) {
+  const dis = ro ? 'disabled' : '', ret = ED.entModo === 'Retirada', cli = ED.clienteId && OPC.clientes.find(c => c.id === ED.clienteId);
+  const campo = (k, rot, extra = '', cls = '') => `<label class="${cls}">${rot}<input data-vm="${k}" data-ek="${k}" value="${esc(ED[k])}" ${extra} ${dis}></label>`;
+  return `<div class="vm-card-h"><h3>${ret ? 'Retirada' : 'Entrega'}</h3>
+      <div class="vm-modo-ent" role="radiogroup" aria-label="Entrega ou retirada">${['Entrega', 'Retirada'].map(m => `<label class="${ED.entModo === m ? 'on' : ''}"><input type="radio" name="vmEntModo" data-vm="entModo" value="${m}" ${ED.entModo === m ? 'checked' : ''} ${dis}>${m === 'Entrega' ? '🚚 Entregar' : '🏬 Cliente retira'}</label>`).join('')}</div></div>
+    ${!ret && !ro && cli && cli.enderecoTxt ? `<button type="button" class="btn ghost sm vm-usar-end" data-act="vmUsarEndereco">📍 Usar o endereço do cadastro de ${esc(cli.nome)}</button>` : ''}
+    <div class="form vm-ent">
+      ${ret ? '' : campo('entCep', 'CEP', 'maxlength="9" inputmode="numeric" placeholder="00000-000"') + campo('entEndereco', 'Rua / avenida', 'maxlength="140"', 'vm-ent-rua') + campo('entNumero', 'Número', 'maxlength="20"')
+        + campo('entComplemento', 'Complemento', 'maxlength="80" placeholder="Apto, bloco, obra…"') + campo('entBairro', 'Bairro', 'maxlength="80"') + campo('entCidade', 'Cidade', 'maxlength="80"')
+        + `<label>UF<select data-vm="entUf" data-ek="entUf" ${dis}><option value="">—</option>${UFS.map(u => `<option ${ED.entUf === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>`
+        + campo('entReferencia', 'Ponto de referência', 'maxlength="160" placeholder="Ex.: ao lado da padaria, portão azul"', 'full')}
+      ${campo('entRecebedor', ret ? 'Quem vai retirar' : 'Quem recebe', 'maxlength="100" placeholder="Nome"')}
+      ${campo('entTelefone', 'Telefone de quem ' + (ret ? 'retira' : 'recebe'), 'maxlength="16" inputmode="tel" placeholder="(11) 90000-0000"')}
+      ${campo('entPrevisao', ret ? 'Data prevista da retirada' : 'Previsão de entrega', `type="date" min="${esc(ED.data)}"`)}
+      ${campo('entrega', 'Prazo / combinado', 'maxlength="200" placeholder="' + (ret ? 'Ex.: retirar em horário comercial' : 'Ex.: em até 2 dias úteis, descarregar no portão 2') + '"')}
+    </div>`;
 }
 function cardCondicoes(ro) {
   const dis = ro ? 'disabled' : '';
@@ -95,7 +119,6 @@ function cardCondicoes(ro) {
     <label>Data<input type="date" data-vm="data" value="${esc(ED.data)}" max="${todayISO()}" ${dis}></label>
     <label>Orçamento válido até<input type="date" data-vm="validade" value="${esc(ED.validade)}" ${dis}></label>
     <label>Condição de pagamento<input data-vm="condicao" maxlength="200" value="${esc(ED.condicao)}" placeholder="Ex.: 30% de entrada + 3x no boleto" ${dis}></label>
-    <label>Entrega<input data-vm="entrega" maxlength="200" value="${esc(ED.entrega)}" placeholder="Ex.: retirada no depósito / entrega em 2 dias" ${dis}></label>
     <label class="full">Observações (saem no PDF)<textarea data-vm="obs" rows="2" maxlength="1000" ${dis}>${esc(ED.obs)}</textarea></label></div></div>`;
 }
 function cardReceber(v) {
@@ -109,7 +132,8 @@ function tabelaItens(ro) {
   const c = C.totais(paraCalculo()), margem = OPC.podeMargem, aberto = ED.status === 'Orçamento';
   return `<div class="tw"><table class="vm-itens"><thead><tr><th>Material</th><th class="r">Quantidade</th><th>Un.</th><th class="r">Preço unit. (R$)</th><th class="r">Total</th>${margem ? '<th class="r">Margem</th>' : ''}${ro ? '' : '<th></th>'}</tr></thead><tbody>${ED.itens.map((i, n) => {
     const est = estoqueDe(i), q = pnum(i.qtd), falta = aberto && typeof q === 'number' && q > est;
-    return `<tr data-linha="${n}"><td><b>${esc(i.nome)}</b><br><span class="sm ${falta ? 'oc-verm' : 'mut'}" data-est="${n}">${aberto ? (falta ? `⚠ só há ${qtdFmt(est)} ${esc(i.un)} em estoque` : `${qtdFmt(est)} ${esc(i.un)} em estoque`) : ''}</span></td>
+    const foto = i.foto !== undefined ? i.foto : (OPC && matPor(i.matId) || {}).fotoEm;
+    return `<tr data-linha="${n}"><td><div class="mat-nome">${APP.fotoMaterial(i.matId, foto, 'md')}<span><b>${esc(i.nome)}</b>${i.cat ? `<small class="mut"> · ${esc(i.cat)}</small>` : ''}<br><span class="sm ${falta ? 'oc-verm' : 'mut'}" data-est="${n}">${aberto ? (falta ? `⚠ só há ${qtdFmt(est)} ${esc(i.un)} em estoque` : `${qtdFmt(est)} ${esc(i.un)} em estoque`) : ''}</span></span></div></td>
       <td class="r"><input class="oc-n" data-vi="${n}" data-f="qtd" inputmode="decimal" value="${esc(i.qtd)}" ${ro ? 'disabled' : ''} aria-label="Quantidade de ${esc(i.nome)}"></td><td>${esc(i.un)}</td>
       <td class="r"><input class="oc-n" data-vi="${n}" data-f="preco" inputmode="decimal" value="${esc(i.preco)}" placeholder="0,00" ${ro ? 'disabled' : ''} aria-label="Preço unitário de ${esc(i.nome)}"></td>
       <td class="r"><b data-tot="${n}">${brlC(c.linhas[n].totalC)}</b></td>${margem ? `<td class="r sm" data-mg="${n}">${margemTxt(c.linhas[n])}</td>` : ''}
@@ -154,7 +178,7 @@ function resultados(termo) {
   const t = termo.trim().toLowerCase(), ja = new Set(ED.itens.map(i => i.matId));
   const lista = OPC.materiais.filter(m => !ja.has(m.id) && (!t || (m.nome + ' ' + m.categoria).toLowerCase().includes(t))).slice(0, 12);
   if (!lista.length) return `<div class="vm-res-vazio sm mut">${OPC.materiais.length ? 'Nenhum material com esse nome (ou já está na lista).' : 'Nenhum material cadastrado. Cadastre em Estoque › Materiais.'}</div>`;
-  return lista.map(m => `<button type="button" data-act="vmAdd" data-id="${esc(m.id)}"><span><b>${esc(m.nome)}</b><small class="mut"> · ${esc(m.categoria)}</small></span><span class="sm ${m.estoque > 0 ? 'mut' : 'oc-verm'}">${qtdFmt(m.estoque)} ${esc(m.unidade)}${m.precoVendaC ? ' · ' + brlC(m.precoVendaC) : ''}</span></button>`).join('');
+  return lista.map(m => `<button type="button" data-act="vmAdd" data-id="${esc(m.id)}"><span class="mat-nome">${APP.fotoMaterial(m.id, m.fotoEm, 'sm')}<span><b>${esc(m.nome)}</b><small class="mut"> · ${esc(m.categoria)}</small></span></span><span class="sm ${m.estoque > 0 ? 'mut' : 'oc-verm'}">${qtdFmt(m.estoque)} ${esc(m.unidade)}${m.precoVendaC ? ' · ' + brlC(m.precoVendaC) : ''}</span></button>`).join('');
 }
 document.addEventListener('input', e => {
   if (!ED) return;
@@ -172,17 +196,27 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter' && e.target.id === 'vmBusca' && !e.isComposing) { e.preventDefault(); const b = r.querySelector('button'); if (b) ACT.vmAdd(b.dataset.id); }
   else if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); const c = [$('#vmBusca'), ...r.querySelectorAll('button')], i = c.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1); c[Math.max(0, Math.min(i, c.length - 1))].focus(); }
 });
+const redesenharEntrega = () => { const b = $('#vmEntrega'); if (b) b.innerHTML = cardEntrega(!editavel()); };
 document.addEventListener('change', e => {
-  if (!ED || e.target.dataset.vm !== 'clienteId') return;
+  if (!ED || !e.target.dataset) return;
+  const k = e.target.dataset.vm;
+  if (k === 'entModo') { ED.entModo = e.target.value; ED.sujo = true; redesenharEntrega(); return; }
+  if (k === 'entUf') { ED.entUf = e.target.value; ED.sujo = true; return; }
+  if (k !== 'clienteId') return;
   const c = OPC.clientes.find(x => x.id === e.target.value);
-  ED.clienteId = c ? c.id : ''; if (c) { ED.clienteNome = c.nome; ED.clienteContato = c.contato; } ED.sujo = true;
-  const n = document.querySelector('[data-vm=clienteNome]'), ct = document.querySelector('[data-vm=clienteContato]');
-  if (n) { n.value = ED.clienteNome; n.readOnly = !!c; if (!c) n.focus(); } if (ct) ct.value = ED.clienteContato;
+  ED.clienteId = c ? c.id : ''; if (c) { ED.clienteNome = c.nome; ED.clienteContato = c.contato; ED.clienteDoc = c.documento; ED.clienteEndereco = c.enderecoTxt || ''; } else { ED.clienteDoc = ''; ED.clienteEndereco = ''; } ED.sujo = true;
+  for (const [campo, v] of [['clienteNome', ED.clienteNome], ['clienteContato', ED.clienteContato], ['clienteDoc', ED.clienteDoc], ['clienteEndereco', ED.clienteEndereco]]) {
+    const el = document.querySelector(`[data-vm=${campo}]`); if (!el) continue; el.value = v;
+    if (campo !== 'clienteContato') { el.readOnly = !!c; el.placeholder = c ? 'Não informado no cadastro' : (campo === 'clienteDoc' ? 'Opcional' : campo === 'clienteEndereco' ? 'Rua, número, cidade/UF (opcional)' : 'Ex.: João da Silva'); }
+  }
+  if (!c) { const n = document.querySelector('[data-vm=clienteNome]'); if (n) n.focus(); }
+  redesenharEntrega();
 });
 
 /* ---- ações ---- */
 function corpo() {
-  return { versao: ED.versao, clienteId: ED.clienteId || null, clienteNome: ED.clienteNome, clienteContato: ED.clienteContato, data: ED.data, validade: ED.validade || null,
+  return { ...Object.fromEntries(ENT.map(k => [k, ED[k] || ''])), entModo: ED.entModo, clienteDoc: ED.clienteDoc, clienteEndereco: ED.clienteEndereco,
+    versao: ED.versao, clienteId: ED.clienteId || null, clienteNome: ED.clienteNome, clienteContato: ED.clienteContato, data: ED.data, validade: ED.validade || null,
     desconto: pnum(ED.desconto) === '' ? null : pnum(ED.desconto), frete: pnum(ED.frete) === '' ? null : pnum(ED.frete), condicao: ED.condicao, entrega: ED.entrega, obs: ED.obs,
     itens: ED.itens.map(i => ({ matId: i.matId, qtd: pnum(i.qtd) === '' ? null : pnum(i.qtd), precoUnit: pnum(i.preco) === '' ? null : pnum(i.preco) })) };
 }
@@ -205,9 +239,14 @@ Object.assign(ACT, {
   vmAdd: id => {
     const m = matPor(id); if (!m || ED.itens.some(i => i.matId === id)) return;
     if (ED.itens.length >= OPC.maxItens) return toast(`No máximo ${OPC.maxItens} materiais por venda.`, 'erro');
-    ED.itens.push({ matId: m.id, nome: m.nome, un: m.unidade, qtd: '1', preco: m.precoVendaC ? moedaIn(m.precoVendaC) : '', custoUnitC: m.custoMedioC, estoque: m.estoque }); ED.sujo = true;
+    ED.itens.push({ matId: m.id, nome: m.nome, un: m.unidade, cat: m.categoria, foto: m.fotoEm, qtd: '1', preco: m.precoVendaC ? moedaIn(m.precoVendaC) : '', custoUnitC: m.custoMedioC, estoque: m.estoque }); ED.sujo = true;
     const b = $('#vmBusca'); b.value = ''; $('#vmRes').hidden = true; redesenharItens();
     const alvo = document.querySelector(`[data-vi="${ED.itens.length - 1}"][data-f="${m.precoVendaC ? 'qtd' : 'preco'}"]`); if (alvo) { alvo.focus(); alvo.select(); }
+  },
+  vmUsarEndereco: () => {
+    const c = ED.clienteId && OPC.clientes.find(x => x.id === ED.clienteId); if (!c) return;
+    Object.assign(ED, { entEndereco: '', entNumero: '', entComplemento: '', entBairro: '' }, c.endereco); if (!ED.entRecebedor) ED.entRecebedor = c.nome; if (!ED.entTelefone && c.telefone) ED.entTelefone = c.telefone;
+    ED.sujo = true; redesenharEntrega(); toast('Endereço do cadastro copiado. Confira o número e o bairro.');
   },
   vmRem: n => { ED.itens.splice(+n, 1); ED.sujo = true; redesenharItens(); },
   vmSalvar: () => salvar(false),

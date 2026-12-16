@@ -77,11 +77,13 @@ Menu **Vendas de material** (grupo Comercial): a empresa vende material do próp
 - A saída de uma venda não se estorna pelo Estoque: o botão leva à venda, que é cancelada lá. Contas criadas com `origemChave` `vmat:<id>:…` (não duplicam).
 - Permissões: `vendasmat:ver/criar/editar/excluir`, mais `vendasmat:confirmar`, `vendasmat:cancelar` (venda confirmada) e `vendasmat:margem` (ver custo e margem). O PDF nunca mostra custo nem margem.
 - Nota fiscal não é emitida daqui: continua avulsa no módulo Notas fiscais.
+- **PDF da venda (A4 cheio)**: cabeçalho com os dados da empresa (vêm do emitente da configuração fiscal, se preenchido), faixa com data, validade, vendedor e situação, cliente (CPF/CNPJ, contato, endereço) ao lado da **entrega** (endereço completo, referência, quem recebe, previsão, combinado — ou retirada), materiais **com foto** e categoria, pagamento (condição ou parcelas), **valor por extenso**, totais, condições, observações e assinaturas no pé da folha. Campo vazio não aparece; nada é inventado.
+- **Foto do material**: no formulário do material (Estoque › editar), uma por material; o navegador reduz e o servidor confere o JPEG e guarda foto + miniatura (`materialFotos`, entra no backup). Trocar/remover exige `estoque:editar`; ver exige `estoque:ver` ou `vendasmat:ver`.
 
 ## Testes
 
 ```bash
-npm test            # 153 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 160 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

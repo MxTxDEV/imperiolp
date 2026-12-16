@@ -155,4 +155,4 @@ function rotas(route) {
     };
   });
 }
-module.exports = { rotas, decorar };
+module.exports = { rotas, decorar, processar };

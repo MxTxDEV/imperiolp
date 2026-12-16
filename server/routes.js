@@ -25,6 +25,7 @@ const log = require('./log');
 require('./services/plantas').rotas(route);
 require('./services/casas').rotas(route);
 require('./services/fotos-imoveis').rotas(route);
+require('./services/fotos-materiais').rotas(route);
 require('./services/socios').rotas(route);
 require('./services/tipos-imoveis').rotas(route);
 
@@ -179,7 +180,9 @@ route('POST', '/api/vendas-material/:id/duplicar', { perm: 'vendasmat:criar' }, 
 route('POST', '/api/vendas-material/:id/confirmar', { perm: 'vendasmat:confirmar' }, async ctx => await vendasMat.confirmar(ctx, ctx.params.id, ctx.body));
 route('POST', '/api/vendas-material/:id/cancelar', { perm: 'vendasmat:ver' }, async ctx => { await vendasMat.cancelar(ctx, ctx.params.id, ctx.body && ctx.body.motivo); return { ok: true }; });
 route('GET', '/api/vendas-material/:id/pdf', { perm: 'vendasmat:ver' }, async ctx => {
-  const v = await vendasMat.obter(ctx.params.id, ctx.user), buf = require('./services/venda-material-pdf').gerar(v, { geradoPor: ctx.user.nome }), nome = `${v.status === 'Orçamento' ? 'orcamento' : 'venda'}-material-${String(v.numero).padStart(4, '0')}.pdf`;
+  const v = await vendasMat.obter(ctx.params.id, ctx.user), fotos = await require('./services/fotos-materiais').miniaturas(v.itens.filter(i => i.fotoEm).map(i => i.matId));
+  const empresa = await q.one('SELECT emitDocumento, emitRazao, emitFantasia, emitIE, emitCep, emitLogradouro, emitNumero, emitComplemento, emitBairro, emitMunicipio, emitUf, emitTelefone, emitEmail FROM fiscalConfig LIMIT 1');
+  const buf = require('./services/venda-material-pdf').gerar(v, { geradoPor: ctx.user.nome, fotos, empresa }), nome = `${v.status === 'Orçamento' ? 'orcamento' : 'venda'}-material-${String(v.numero).padStart(4, '0')}.pdf`;
   return { __raw: true, status: 200, body: buf, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `${ctx.query.baixar === '1' ? 'attachment' : 'inline'}; filename="${nome}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } };
 });
 

@@ -199,7 +199,8 @@ async function carregarExemplo(ctx) {
     ];
     for (const [cli, dia, itens, desconto, frete, pag] of VM) {
       const { id } = await vendasMat.criar(ctx, { clienteId: cli || null, clienteNome: cli ? '' : 'Reforma Rápida (balcão)', clienteContato: cli ? '' : '(11) 97777-1234', data: d(dia), validade: d(dia + 10),
-        condicao: 'PIX, boleto ou cartão', entrega: frete ? 'Entrega na obra em até 2 dias úteis' : 'Retirada no depósito', desconto, frete, itens: itens.map(([m, qtd, precoUnit]) => ({ matId: matId(m), qtd, precoUnit })) });
+        condicao: 'PIX, boleto ou cartão', entrega: frete ? 'Entrega na obra em até 2 dias úteis' : 'Retirar em horário comercial', desconto, frete,
+        ...(frete ? { entModo: 'Entrega', entEndereco: 'Rua das Acácias', entNumero: String(100 + dia * -7), entBairro: 'Jardim Paulista', entCidade: 'São Paulo', entUf: 'SP', entCep: '01400-000', entRecebedor: 'Responsável pela obra', entPrevisao: d(dia + 2) } : { entModo: 'Retirada', entPrevisao: d(dia + 1) }), itens: itens.map(([m, qtd, precoUnit]) => ({ matId: matId(m), qtd, precoUnit })) });
       if (pag === 'cancelar') { await vendasMat.cancelar(ctx, id, 'Cliente desistiu da compra'); continue; }
       if (!pag) continue;
       if (pag.entrada.valor === 'total') pag.entrada.valor = U.fromC((await vendasMat.carregar(id, ctx.user)).totais.totalC);

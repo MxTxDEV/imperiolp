@@ -106,6 +106,7 @@ const ENTIDADES = {
       fornId: { t: 'ref', ref: 'fornecedores', label: 'Fornecedor principal' }, local: T('Local de armazenagem', { max: 80 }),
       estoque: { t: 'num', label: 'Em estoque', readonly: 1 }, custoMedio: { t: 'money', label: 'Custo médio (R$)', readonly: 1 },
       precoVenda: { t: 'money', label: 'Preço de venda sugerido (R$)', padrao: 0 },
+      fotoEm: T('Foto atualizada em', { readonly: 1 }),
       estoqueInicial: { t: 'num', label: 'Estoque inicial', min: 0, max: 1e9, virtual: 1, criarSo: 1, padrao: 0 }, custoInicial: { t: 'money', label: 'Custo unitário inicial (R$)', virtual: 1, criarSo: 1, padrao: 0 },
     },
     lista: { cols: ['nome', 'categoria', 'unidade', 'estoque', 'minimo', 'custoMedio', 'fornId', 'local'], busca: ['nome', 'categoria', 'local'], ordem: 'nome' },
