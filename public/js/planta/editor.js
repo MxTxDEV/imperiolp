@@ -82,7 +82,8 @@ export async function preview(host, o, data) {
 }
 export async function open(o, data) {
   if (document.querySelector('.pl-editor')) return;
-  const casa=APP.S.casas.find(c=>c.obra===o.id||c.id===o.id), edit = can('obras:editar') && (!casa||casa.fase==='Orçamento'),
+  const casa = APP.S.casas.find((c) => c.obra === o.id || c.id === o.id),
+    edit = can('obras:editar') && (!casa || casa.fase === 'Orçamento'),
     execute = !casa && can('andamento:editar') && can('andamento:ver'),
     url = '/api/plantas/' + o.id,
     cache = 'planta:' + APP.ME.id + ':' + o.id;
@@ -97,7 +98,8 @@ export async function open(o, data) {
       panels: clone(data.catalog.panels),
     },
     m = G.model(p);
-  let tool = 'Selecionar',
+  let pickingWall = false,
+    tool = 'Selecionar',
     sel = [],
     piece,
     mode = 'Projeto final',
@@ -130,7 +132,7 @@ export async function open(o, data) {
     library = [];
   root.className = 'pl-editor';
   root.tabIndex = -1;
-  root.innerHTML = `<header>${button('close', '✕')}${button('fold', 'Painel')}<strong>${esc(o.nome)}</strong><small data-save></small>${edit ? button('save', 'Salvar') : ''}
+  root.innerHTML = `<header>${button('close', casa && edit ? 'Salvar e voltar' : '✕')}${button('fold', 'Painel')}<strong>${esc(o.nome)}</strong><small data-save></small>${edit ? button('save', 'Salvar') : ''}
  ${button('undo', '↶')}${button('redo', '↷')}<div class="push"></div>
  ${['2D', 'Dividida', '3D'].map((k) => button(k, k)).join('')}
  ${button('minus', '−')}${button('fit', 'Enquadrar')}${button('plus', '+')}
@@ -171,15 +173,19 @@ export async function open(o, data) {
   const bar = $('.pl-guidebar'),
     live = $('.pl-live');
   bar.onpointerdown = bar.onpointerup = bar.onwheel = (e) => e.stopPropagation();
+  const aligned = (w) => w.a[0] === w.b[0] || w.a[1] === w.b[1];
   function controls() {
     live.hidden = true;
     const chain = ['Parede', 'Perímetro'].includes(tool);
     let content = '';
-    if (edit && tool === 'Selecionar' && !p.walls.length && !p.items.length && !p.ref)
+    const blank = edit && tool === 'Selecionar' && !p.walls.length && !p.items.length && !p.ref;
+    bar.classList.toggle('pl-begin', blank);
+    if (blank)
       content =
-        button('room', '+ Cômodo por medidas', 'primary') +
+        '<div><small>Planta baixa</small><h3>Como quer começar?</h3></div>' +
+        button('room', 'Cômodo por medidas', 'primary') +
         button('outline', 'Desenhar perímetro') +
-        button('templates', 'Modelos');
+        button('templates', 'Usar um modelo');
     if (edit && tool === 'Cômodo' && (start || !p.walls.length))
       content = button('room', 'Definir medidas', 'primary') + button('finish', 'Sair');
     if (chain && start) {
@@ -189,8 +195,14 @@ export async function open(o, data) {
         (first && G.dist(first, start) > 0.001 ? button('connect', 'Fechar traçado') : '') +
         button('finish', 'Concluir');
     }
-    if (edit && sel.length === 1 && selected() && !selected().kind)
-      content = button('extendA', 'Continuar do início') + button('extendB', 'Continuar do fim');
+    if (edit && tool === 'Selecionar' && !sel.length && p.walls.length)
+      content = button('neighbor', '+ Cômodo adjacente') + button('port', 'Porta') + button('windowTool', 'Janela');
+    if (edit && sel.length === 1 && p.walls.includes(selected()))
+      content =
+        (aligned(selected()) ? button('adjacent', '+ Cômodo adjacente', 'primary') : '') +
+        button('extendA', 'Continuar do início') +
+        button('extendB', 'Continuar do fim');
+    if (pickingWall) content = '<span>Toque na parede que os cômodos vão compartilhar</span>' + button('finish', 'Cancelar');
     bar.hidden = !content;
     if (bar.dataset.html !== content || bar.anchor !== start) {
       bar.innerHTML = content;
@@ -320,7 +332,7 @@ export async function open(o, data) {
     svg.innerHTML =
       grid(step, 'pl-minor', '#e0e7eb') +
       grid(step * 5, 'pl-major', '#c5d2da') +
-      render(p, m, piece ? [...sel, piece] : sel, { progress: prog, hideRoof: visual.hideRoof }) +
+      render(p, m, piece ? [...sel, piece] : sel, { progress: prog, hideRoof: visual.hideRoof, ids: tab === 'Medições' }) +
       (start
         ? `<circle class="pl-anchor" pointer-events="none" cx="${start[0]}" cy="${start[1]}" r="${6 / zoom}" fill="#098779" stroke="white" stroke-width="${2 / zoom}"/>`
         : '') +
@@ -340,10 +352,12 @@ export async function open(o, data) {
             : tool + ' · clique para posicionar';
     if (start && ['Parede', 'Perímetro', 'Cômodo'].includes(tool) && (!p.settings.h || !p.settings.t))
       tip.textContent = 'Início marcado · clique no segundo ponto para definir as medidas';
-    tip.hidden = !!sel.length && !start;
+    tip.hidden =
+      pickingWall || (!!sel.length && !start) || (edit && tool === 'Selecionar' && !p.walls.length && !p.items.length && !p.ref);
     if (tool === 'Cômodo')
       tip.textContent = start ? 'Indique o canto oposto ou defina as medidas' : 'Marque o primeiro canto do cômodo';
-    if (tool === 'Telhado') tip.textContent = start ? 'Marque o canto oposto da área a cobrir' : 'Marque o primeiro canto do telhado';
+    if (tool === 'Telhado')
+      tip.textContent = start ? 'Marque o canto oposto da área a cobrir' : 'Marque o primeiro canto do telhado';
     if (['Porta', 'Janela', 'Abertura'].includes(tool)) tip.textContent = 'Aproxime o cursor da parede para conferir o vão';
     controls();
   }
@@ -428,10 +442,33 @@ export async function open(o, data) {
     ['eaves', 'Beiral (m)'],
     ['h', 'Altura da base (m)'],
     ...(v.roofKind === 'Uma água'
-      ? [['high', 'Lado mais alto', '', [['top', 'Topo da planta'], ['bottom', 'Base da planta'], ['left', 'Esquerda'], ['right', 'Direita']]]]
+      ? [
+          [
+            'high',
+            'Lado mais alto',
+            '',
+            [
+              ['top', 'Topo da planta'],
+              ['bottom', 'Base da planta'],
+              ['left', 'Esquerda'],
+              ['right', 'Direita'],
+            ],
+          ],
+        ]
       : []),
     ...(v.roofKind === 'Duas águas'
-      ? [['ridge', 'Cumeeira', '', [['auto', 'Pelo lado maior'], ['x', 'Horizontal'], ['y', 'Vertical']]]]
+      ? [
+          [
+            'ridge',
+            'Cumeeira',
+            '',
+            [
+              ['auto', 'Pelo lado maior'],
+              ['x', 'Horizontal'],
+              ['y', 'Vertical'],
+            ],
+          ],
+        ]
       : []),
     ['tile', 'Telha', '', [['', 'Sem telha'], ...(p.tiles || []).map((t) => [t.id, t.name])]],
     ['color', 'Cor', 'color'],
@@ -735,6 +772,16 @@ export async function open(o, data) {
         '<h3>Biblioteca</h3>' +
         button('template', 'Salvar cópia como modelo') +
         '<label>Buscar<input data-search></label><label>Área mínima (m²)<input data-area type="number"></label><label>Ambientes<input data-rooms type="number"></label><div data-results></div>';
+    if (tab === 'Medições')
+      html =
+        '<h3>Quadro de medidas</h3>' +
+        G.medidas(p, m)
+          .map(
+            ([nome, rows]) =>
+              `<details><summary>${esc(nome)}</summary>${rows.map(([l, v]) => `<p>${esc(l)}<br><b>${esc(v)}</b></p>`).join('')}</details>`,
+          )
+          .join('') +
+        html;
     if (tab === 'Versões')
       html =
         '<h3>Revisões</h3>' +
@@ -797,7 +844,12 @@ export async function open(o, data) {
         const stock = APP.by(APP.S.materiais, t.tile.stock),
           unit = t.tile.cost ?? (stock?.custo != null ? stock.custo : null);
         rows.push([
-          'Telha · ' + t.tile.name + ' · ' + fmt(t.area) + ' m² + ' + (t.tile.loss != null ? t.tile.loss + '%' : 'perda não definida'),
+          'Telha · ' +
+            t.tile.name +
+            ' · ' +
+            fmt(t.area) +
+            ' m² + ' +
+            (t.tile.loss != null ? t.tile.loss + '%' : 'perda não definida'),
           t.count + ' un.',
         ]);
         rows.push(['Ripas · ' + t.tile.name, fmt(t.ripas) + ' m']);
@@ -926,6 +978,7 @@ export async function open(o, data) {
     return a.map((v) => +v.toFixed(6));
   }
   function configure(k) {
+    pickingWall = false;
     fields.parentNode.scrollTop = 0;
     if (!['Mover', 'Selecionar', 'Medir'].includes(k)) {
       mode = 'Projeto final';
@@ -1131,6 +1184,18 @@ export async function open(o, data) {
       id = el?.dataset.id;
     if (e.button || (['Selecionar', 'Mover'].includes(tool) && !id)) {
       drag = { pan: true, x: e.clientX, y: e.clientY, ox, oy };
+      return;
+    }
+    if (pickingWall) {
+      const wall = p.walls.find((w) => w.id === id);
+      if (!wall || !aligned(wall)) {
+        msg('Selecione uma parede horizontal ou vertical.');
+        return;
+      }
+      pickingWall = false;
+      sel = [id];
+      paint();
+      commands.adjacent();
       return;
     }
     if (tool === 'Apagar') {
@@ -1347,38 +1412,70 @@ export async function open(o, data) {
       root.classList.remove('fold');
       return loadTab('Modelos');
     },
-    room() {
-      const origin = start || [0, 0];
-      roomDialog(root, p.settings, !!start, (dx, dy, h, t, name) => {
-        const n = clone(p),
-          end = [origin[0] + dx, origin[1] + dy],
-          pts = G.rect(origin, end);
-        n.settings.h = h;
-        n.settings.t = t;
-        pts.forEach((a, i) =>
-          n.walls.push({
-            id: G.id(),
-            a,
-            b: pts[(i + 1) % 4],
-            h,
-            t,
-            internal: !!n.settings.internal,
-            panel: n.settings.panel || '',
-          }),
-        );
-        G.split(n);
-        const center = [origin[0] + dx / 2, origin[1] + dy / 2];
-        const rooms = G.model(n).rooms;
-        if (rooms.length <= m.rooms.length) throw Error('Esse contorno não cria um novo ambiente.');
-        if (name) {
-          const room = rooms.find((r) => G.inside(center, r.poly[0]) && !r.label);
-          if (!room) throw Error('Confira o centro do cômodo e as paredes existentes.');
-          n.labels.push({ id: G.id(), a: room.a, name });
-        }
-        apply(n);
-        configure('Selecionar');
-        fit();
-      });
+    port: () => configure('Porta'),
+    windowTool: () => configure('Janela'),
+    neighbor() {
+      pickingWall = true;
+      sel = [];
+      paint();
+    },
+    adjacent: () => commands.room(selected()),
+    room(wall) {
+      let origin = start || [0, 0],
+        shared = null;
+      if (wall) {
+        const horizontal = wall.a[1] === wall.b[1];
+        origin = [Math.min(wall.a[0], wall.b[0]), Math.min(wall.a[1], wall.b[1])];
+        const mid = [(wall.a[0] + wall.b[0]) / 2, (wall.a[1] + wall.b[1]) / 2];
+        mid[horizontal ? 1 : 0] += wall.t / 2 + 0.001;
+        shared = { horizontal, length: G.len(wall), reverse: m.rooms.some((r) => G.inside(mid, r.poly[0])) };
+      }
+      roomDialog(
+        root,
+        wall || p.settings,
+        !!start,
+        (dx, dy, h, t, name) => {
+          const n = clone(p),
+            end = [origin[0] + dx, origin[1] + dy],
+            pts = G.rect(origin, end);
+          n.settings.h = h;
+          n.settings.t = t;
+          pts.forEach((a, i) =>
+            n.walls.push({
+              id: G.id(),
+              a,
+              b: pts[(i + 1) % 4],
+              h,
+              t,
+              internal: !!n.settings.internal,
+              panel: wall ? wall.panel : n.settings.panel || '',
+            }),
+          );
+          G.split(n);
+          const center = [origin[0] + dx / 2, origin[1] + dy / 2];
+          const rooms = G.model(n).rooms;
+          if (
+            wall &&
+            (rooms.length !== m.rooms.length + 1 ||
+              m.rooms.some(
+                (r) =>
+                  G.inside(center, r.poly[0]) || !rooms.some((v) => G.inside(r.a, v.poly[0]) && Math.abs(v.area - r.area) < 1e-5),
+              ))
+          )
+            throw Error('O ambiente invade a planta. Escolha o outro lado ou outra parede.');
+          if (rooms.length <= m.rooms.length) throw Error('Esse contorno não cria um novo ambiente.');
+          if (name) {
+            const room = rooms.find((r) => G.inside(center, r.poly[0]) && !r.label);
+            if (!room) throw Error('Confira o centro do cômodo e as paredes existentes.');
+            n.labels.push({ id: G.id(), a: room.a, name });
+          }
+          apply(n);
+          configure('Selecionar');
+          fit();
+          msg('Cômodo criado. Selecione uma parede para ampliar a planta.');
+        },
+        shared,
+      );
     },
     async close() {
       try {
@@ -1643,7 +1740,7 @@ export async function open(o, data) {
     }
   };
   for (const [k, label] of Object.entries({
-    close: 'Fechar editor',
+    close: casa && edit ? 'Salvar e voltar' : 'Fechar editor',
     full: 'Tela cheia',
     undo: 'Desfazer',
     redo: 'Refazer',

@@ -171,8 +171,7 @@
       if (p.settings[k] != null) check(positive(p.settings[k]), 'Dimensão ou peso de fase inválido.');
     for (const k of ['slope', 'eaves', 'labor'])
       if (p.settings[k] != null) check(Number.isFinite(p.settings[k]) && p.settings[k] >= 0, 'Configuração numérica inválida.');
-    if (p.settings.roof)
-      check(ROOFS.includes(p.settings.roof), 'Tipo de cobertura inválido.');
+    if (p.settings.roof) check(ROOFS.includes(p.settings.roof), 'Tipo de cobertura inválido.');
     for (const t of p.tiles || []) {
       check(
         typeof t.name === 'string' && t.name.trim() && positive(t.useL) && positive(t.useW),
@@ -263,14 +262,12 @@
     const solid = strips.length ? pc.union(...strips) : [],
       outer = solid.length ? pc.union(...solid.map((s) => [s[0]])) : [],
       rooms = outer.length
-        ? pc
-            .difference(outer, solid)
-            .map((poly) => ({
-              poly,
-              a: center(poly),
-              area: size(poly),
-              label: p.labels.find((l) => inside(l.a, poly[0]) && !poly.slice(1).some((r) => inside(l.a, r))),
-            }))
+        ? pc.difference(outer, solid).map((poly) => ({
+            poly,
+            a: center(poly),
+            area: size(poly),
+            label: p.labels.find((l) => inside(l.a, poly[0]) && !poly.slice(1).some((r) => inside(l.a, r))),
+          }))
         : [];
     return { solid, outer, rooms };
   }
@@ -326,24 +323,39 @@
       lows = [],
       ridgeLen = 0,
       hipLen = 0;
-    if (kind === 'Uma água')
-      lows = [{ top: [c[3], c[2]], bottom: [c[0], c[1]], left: [c[1], c[2]], right: [c[0], c[3]] }[high]];
+    if (kind === 'Uma água') lows = [{ top: [c[3], c[2]], bottom: [c[0], c[1]], left: [c[1], c[2]], right: [c[0], c[3]] }[high]];
     else if (kind === 'Duas águas') {
       if (ridge === 'x') {
         faces = [
           [c[0], c[1], [A, my], [a, my]],
           [[a, my], [A, my], c[2], c[3]],
         ];
-        ridgeLines = [[[a, my], [A, my]]];
-        lows = [[c[0], c[1]], [c[3], c[2]]];
+        ridgeLines = [
+          [
+            [a, my],
+            [A, my],
+          ],
+        ];
+        lows = [
+          [c[0], c[1]],
+          [c[3], c[2]],
+        ];
         ridgeLen = W;
       } else {
         faces = [
           [c[0], [mx, b], [mx, B], c[3]],
           [[mx, b], c[1], c[2], [mx, B]],
         ];
-        ridgeLines = [[[mx, b], [mx, B]]];
-        lows = [[c[0], c[3]], [c[1], c[2]]];
+        ridgeLines = [
+          [
+            [mx, b],
+            [mx, B],
+          ],
+        ];
+        lows = [
+          [c[0], c[3]],
+          [c[1], c[2]],
+        ];
         ridgeLen = D;
       }
     } else if (kind === 'Quatro águas') {
@@ -690,7 +702,134 @@
     });
     return { result, pct: weights ? Math.round((100 * sum) / weights) : 0 };
   }
-  const api = { at, len, dist, key, angle, bounds, rect, project, inside, id, split, join, model, validate, progress, area };
+  // Referências comuns ao desenho, ao quadro do editor e à proposta.
+  function medidas(p, m) {
+    if (!p.walls.length) return [];
+    const n = (v) =>
+      Number.isFinite(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : 'não informado';
+    const xy = (a) => '(' + n(a[0]) + '; ' + n(a[1]) + ')';
+    const dim = (w, h) => n(w) + ' × ' + n(h) + ' m';
+    const parede = (i) => 'P' + String(i + 1).padStart(2, '0');
+    const [x, y, X, Y] = bounds(m.outer.flat(2));
+    const grupos = [
+      [
+        'Dimensões gerais',
+        [
+          ['Largura × profundidade externas das paredes', dim(X - x, Y - y)],
+          ['Perímetro externo', n(m.totals['Perímetro externo (m)']) + ' m'],
+          ['Área útil', n(m.totals['Útil (m²)']) + ' m²'],
+          ['Área construída estimada', n(m.totals['Construída estimada (m²)']) + ' m²'],
+        ],
+      ],
+    ];
+    const rooms = [];
+    m.rooms.forEach((r, i) => {
+      const nome = r.label?.name || 'Ambiente ' + (i + 1);
+      const [a, b, A, B] = bounds(r.poly[0]);
+      rooms.push([nome + ' · dimensões máximas livres', dim(A - a, B - b) + ' · ' + n(r.area) + ' m²']);
+      r.poly.forEach((ring, j) => {
+        const sides = ring.slice(1).map((v, k) => dist(v, ring[k]));
+        rooms.push([
+          'Perímetro ' + (j ? 'do recorte ' + j : 'interno') + ' · ' + sides.length + ' lados',
+          n(sides.reduce((s, v) => s + v, 0)) + ' m',
+        ]);
+        if (j || sides.length !== 4 || Math.abs((A - a) * (B - b) - r.area) > eps)
+          for (let t = 0; t < sides.length; t += 5)
+            rooms.push([
+              'Lados ' + (t + 1) + ' a ' + Math.min(t + 5, sides.length) + ' desde ' + xy(ring[t]),
+              sides
+                .slice(t, t + 5)
+                .map(n)
+                .join(' / ') + ' m',
+            ]);
+      });
+    });
+    grupos.push(['Ambientes · faces internas', rooms]);
+    const indice = new Map(p.walls.map((w, i) => [w.id, i]));
+    grupos.push([
+      'Paredes · eixos A e B em metros / comprimento × altura × espessura',
+      p.walls.map((w, i) => [parede(i) + '   ' + xy(w.a) + ' a ' + xy(w.b), [len(w), w.h, w.t].map(n).join(' × ') + ' m']),
+    ]);
+    grupos.push([
+      'Vãos · largura × altura e distâncias aos extremos da parede',
+      p.gaps.flatMap((g, i) => {
+        const j = indice.get(g.wall),
+          w = p.walls[j];
+        return [
+          ['V' + (i + 1) + ' · ' + g.kind + ' em ' + parede(j), dim(g.width, g.h)],
+          [
+            'Peitoril ' + n(g.sill) + ' m · folga superior ' + n(w.h - g.sill - g.h) + ' m',
+            'A ' + n(g.d) + ' m / B ' + n(len(w) - g.d - g.width) + ' m',
+          ],
+        ];
+      }),
+    ]);
+    const demais = [];
+    for (const item of p.items) {
+      if (item.kind === 'Texto') continue;
+      const [a, b, A, B] = bounds([item.a, item.b]);
+      demais.push([
+        item.kind + ' · ' + xy(item.a) + ' a ' + xy(item.b),
+        item.kind === 'Cota' ? n(dist(item.a, item.b)) + ' m' : dim(A - a, B - b),
+      ]);
+      if (item.h != null && item.kind !== 'Cota') demais.push(['Altura / nível de base', n(item.h) + ' m']);
+      if (item.kind === 'Telhado')
+        demais.push([
+          (item.roofKind || 'Duas águas') + ' · beiral ' + n(item.eaves ?? 0) + ' m',
+          'Inclinação ' + n(item.slope ?? 0) + '%',
+        ]);
+    }
+    if (!p.items.some((i) => i.kind === 'Telhado') && p.settings.roof)
+      demais.push(['Cobertura · ' + p.settings.roof, 'Base ' + n(p.settings.level) + ' m · ' + n(p.settings.slope) + '%']);
+    if (m.totals['Cobertura (m²)']) demais.push(['Área de cobertura', n(m.totals['Cobertura (m²)']) + ' m²']);
+    const pilares = m.pieces
+      .filter((e) => e.item?.kind === 'Pilar' && !p.items.includes(e.item))
+      .map(({ item }, i) => [
+        'Pilar ' + (i + 1) + ' · centro ' + xy(at(item, len(item) / 2)),
+        [Math.abs(item.a[0] - item.b[0]), Math.abs(item.a[1] - item.b[1]), item.h].map(n).join(' × ') + ' m',
+      ]);
+    grupos.push(['Pilares automáticos · largura × profundidade × altura', pilares]);
+    for (const [i, s] of (m.roof?.sections || []).entries()) {
+      const [a, b, A, B] = s.rect;
+      demais.push(
+        ['Cobertura ' + (i + 1) + ' · projeção com beirais', dim(A - a, B - b)],
+        ['Altura máxima / área inclinada líquida', n(s.top) + ' m / ' + n(s.net) + ' m²'],
+        ['Cumeeira / espigões / bordas baixas', [s.ridge, s.hips, s.eave].map(n).join(' / ') + ' m'],
+      );
+    }
+    if (!m.roof?.sections?.length && !p.settings.roof) demais.push(['Cobertura', 'Não informada']);
+    grupos.push(['Elementos e cobertura', demais]);
+    return grupos.filter(([, rows]) => rows.length);
+  }
+  function elevacoes(p) {
+    return p.walls
+      .map((w, i) => ({
+        w,
+        id: 'P' + String(i + 1).padStart(2, '0'),
+        gaps: p.gaps.map((g, j) => ({ g, id: 'V' + (j + 1) })).filter((v) => v.g.wall === w.id),
+      }))
+      .filter((v) => v.gaps.length);
+  }
+  const api = {
+    elevacoes,
+    medidas,
+    at,
+    len,
+    dist,
+    key,
+    angle,
+    bounds,
+    rect,
+    project,
+    inside,
+    id,
+    split,
+    join,
+    model,
+    validate,
+    progress,
+    area,
+  };
   if (typeof module === 'object') module.exports = api;
   else window.PlantaMotor = api;
 })(typeof module === 'object' ? require('polygon-clipping') : window.polygonClipping);

@@ -1,5 +1,5 @@
 // Distâncias em metros nos eixos. O desenho só muda ao confirmar.
-export function roomDialog(root, settings, anchored, commit) {
+export function roomDialog(root, settings, anchored, commit, shared = null) {
   const dialog = document.createElement('dialog');
   dialog.className = 'pl-dimensions pl-room';
   dialog.setAttribute('aria-labelledby', 'room-title');
@@ -14,21 +14,54 @@ export function roomDialog(root, settings, anchored, commit) {
  <label>Espessura (m)<input name="t" inputmode="decimal" required></label>
  </div>
  <label>Direção a partir do canto<select name="dir"><option value="1,1">↘ Direita e abaixo</option><option value="-1,1">↙ Esquerda e abaixo</option><option value="1,-1">↗ Direita e acima</option><option value="-1,-1">↖ Esquerda e acima</option></select></label>
- <output></output><p role="alert"></p>
+ <div class="pl-sketch"><svg viewBox="0 0 240 100" aria-label="Prévia do cômodo" hidden><rect fill="#56c4aa33" stroke="currentColor"/><circle r="4" fill="currentColor"/></svg><output aria-live="polite">Informe as medidas para visualizar o ambiente.</output></div><p role="alert"></p>
  <div class="pl-row"><button type="button">Cancelar</button><button class="primary">Criar cômodo</button></div></form>`;
   const form = dialog.querySelector('form'),
     f = form.elements;
   f.h.value = settings.h ?? '';
   f.t.value = settings.t ?? '';
+  if (shared) {
+    dialog.querySelector('h3').textContent = 'Cômodo adjacente';
+    dialog.querySelector('p').textContent =
+      'A parede selecionada será compartilhada. Escolha o lado e informe a medida entre eixos.';
+    const fixed = shared.horizontal ? f.w : f.d;
+    fixed.value = shared.length;
+    for (const el of [fixed, f.h, f.t]) el.readOnly = true;
+    f.dir.innerHTML = shared.horizontal
+      ? '<option value="1,1">↓ Abaixo</option><option value="1,-1">↑ Acima</option>'
+      : '<option value="1,1">→ Direita</option><option value="-1,1">← Esquerda</option>';
+    f.dir.selectedIndex = shared.reverse ? 1 : 0;
+  }
   const values = () => ['w', 'd', 'h', 't'].map((k) => Number(f[k].value.trim().replace(',', '.')));
   dialog.onclick = dialog.onkeydown = dialog.onchange = (e) => e.stopPropagation();
   dialog.oninput = (e) => {
     e.stopPropagation();
     const [w, d, , t] = values();
+    const svg = dialog.querySelector('svg');
+    const valid = w > 0 && d > 0 && w <= 1000 && d <= 1000;
+    svg.toggleAttribute('hidden', !valid);
+    if (valid) {
+      const k = Math.min(205 / w, 78 / d),
+        x = (240 - w * k) / 2,
+        y = (100 - d * k) / 2;
+      const [sx, sy] = f.dir.value.split(',').map(Number);
+      const rect = svg.querySelector('rect'),
+        dot = svg.querySelector('circle');
+      for (const [key, v] of Object.entries({
+        x,
+        y,
+        width: w * k,
+        height: d * k,
+        'stroke-width': t > 0 && t < Math.min(w, d) ? t * k : 1,
+      }))
+        rect.setAttribute(key, v);
+      dot.setAttribute('cx', sx < 0 ? x + w * k : x);
+      dot.setAttribute('cy', sy < 0 ? y + d * k : y);
+    }
     dialog.querySelector('output').textContent =
-      w > t && d > t && t > 0
+      valid && w > t && d > t && t > 0
         ? 'Área livre sem divisórias · ' + ((w - t) * (d - t)).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' m²'
-        : '';
+        : 'Informe medidas válidas para visualizar a área.';
   };
   form.querySelector('button').onclick = () => dialog.close();
   form.onsubmit = (e) => {
@@ -50,7 +83,7 @@ export function roomDialog(root, settings, anchored, commit) {
   };
   root.append(dialog);
   dialog.showModal();
-  f.w.focus();
+  (f.w.readOnly ? f.d : f.w).focus();
 }
 
 export function opening(w, t, g, gaps) {

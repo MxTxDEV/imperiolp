@@ -143,6 +143,10 @@ const { chromium } = require('playwright'),
       await popup.waitForSelector('footer');
       assert.match(await popup.title(), /Obra Teste/);
       assert.match(await popup.locator('body').innerText(), /Quarto 1/);
+      if (kind === 'Planta PDF') {
+        assert.match(await popup.locator('body').innerText(), /9,10 × 6,10 m/);
+        assert.ok(await popup.locator('body').getByText('Elevações das paredes com vãos', { exact: true }).count());
+      }
       const pdf = await popup.pdf({ preferCSSPageSize: true, printBackground: true });
       assert.ok(pdf.length > 1000);
       if (process.env.SHOTS) require('fs').writeFileSync(process.env.SHOTS + '/' + kind.split(' ')[0] + '.pdf', pdf);
@@ -187,7 +191,13 @@ const { chromium } = require('playwright'),
     await page.waitForSelector('.pl-editor');
     await click('Telhado');
     await click('cover');
-    assert.ok(await page.locator('.pl-map g[data-id] text').filter({ hasText: /Duas águas/ }).count(), 'projeção do telhado na planta');
+    assert.ok(
+      await page
+        .locator('.pl-map g[data-id] text')
+        .filter({ hasText: /Duas águas/ })
+        .count(),
+      'projeção do telhado na planta',
+    );
     await page.locator('select[data-key=roofKind]').selectOption('Quatro águas');
     await fill('slope', 35);
     await fill('eaves', 0.6);
@@ -203,7 +213,8 @@ const { chromium } = require('playwright'),
     await fill('rafter', 0.5);
     await page.locator('select[data-key=tile]').first().selectOption({ label: 'Cerâmica teste' });
     const fields = await page.locator('.pl-fields').innerText();
-    for (const k of ['Cumeeira (m)', 'Espigões (m)', 'Telhas (un.)', 'Ripas (m)', 'Caibros (m)']) assert.match(fields, new RegExp(k.replace(/[()]/g, '\\$&')));
+    for (const k of ['Cumeeira (m)', 'Espigões (m)', 'Telhas (un.)', 'Ripas (m)', 'Caibros (m)'])
+      assert.match(fields, new RegExp(k.replace(/[()]/g, '\\$&')));
     await click('Dividida');
     await page.waitForSelector('.pl-view canvas');
     await click('iso');

@@ -44,16 +44,19 @@ async function funcionario(id) {
   );
   return id;
 }
-async function cobrar(ctx, r, d, i, dia) {
-  permitir(ctx, 'financeiro:criar');
+function dividir(d) {
   const a = Math.round(d.total / 2),
     b = Math.round(d.total / 4);
+  return [a, b, d.total - a - b];
+}
+async function cobrar(ctx, r, d, i, dia) {
+  permitir(ctx, 'financeiro:criar');
   const [id] = await fin.criarContas(
     ctx,
     {
       tipo: 'Receber',
       descricao: r.nome + ' · Casas 70% · ' + ['Entrada 50%', 'Montagem 25%', 'Telhado 25%'][i],
-      valor: U.fromC([a, b, d.total - a - b][i]),
+      valor: U.fromC(dividir(d)[i]),
       vencimento: dia,
       competencia: dia,
       obraId: r.obra,
@@ -114,10 +117,7 @@ async function avancar(ctx, r, d, b) {
   permitir(ctx, 'andamento:editar');
   const i = d.historico.length;
   exigir(i === b.indice && etapas[i], 'Etapa desatualizada.');
-  exigir(
-    await q.val('SELECT id FROM obras WHERE id=? AND ativo=1 AND pausada=0', r.obra),
-    'Obra pausada ou arquivada.',
-  );
+  exigir(await q.val('SELECT id FROM obras WHERE id=? AND ativo=1 AND pausada=0', r.obra), 'Obra pausada ou arquivada.');
   const contas = await parcelas(r.id);
   exigir(
     contas.length === (i < 6 ? 1 : i < 8 ? 2 : 3) && contas.every((c) => !c.saldo),
@@ -168,17 +168,31 @@ async function alterar(ctx) {
   if (d.fase === 'Contrato' && b.revisar === true) {
     permitir(ctx, 'obras:editar');
     d.fase = 'Orçamento';
+    d.anterior = d.total;
     delete d.total;
   } else if (d.fase === 'Orçamento') {
     permitir(ctx, 'obras:editar');
-    exigir(
-      b.rev === r.rev && r.desenho && JSON.parse(r.desenho).walls.length,
-      'Salve a planta com paredes antes de orçar.',
-    );
+    exigir(b.rev === r.rev && r.desenho && JSON.parse(r.desenho).walls.length, 'Salve a planta com paredes antes de orçar.');
     d.cliente = texto(b.cliente);
-    d.escopo = texto(b.escopo);
+    d.escopo = String(b.escopo || '').trim();
+    exigir(d.escopo.length > 0 && d.escopo.length <= 500, 'Informe o escopo em até 500 caracteres.');
+    for (const k of ['local', 'prazo', 'notas', 'contato', 'exclusoes']) {
+      d[k] = String(b[k] || '').trim();
+      exigir(d[k].length <= 500, 'Use até 500 caracteres por campo.');
+    }
+    d.emissao = U.hoje();
+    d.revisao = (d.revisao || 0) + 1;
+    d.validade = b.validade || '';
+    exigir(!d.validade || (U.isDate(d.validade) && d.validade >= d.emissao), 'Confira a validade da proposta.');
+    exigir(!b.itens || (Array.isArray(b.itens) && b.itens.length <= 60), 'Use até 60 itens.');
+    d.itens = (b.itens || []).map((item) => {
+      exigir(U.isMoney(item.valor) && item.valor > 0, 'Confira os valores dos itens.');
+      return { nome: texto(item.nome), valorC: U.toC(item.valor) };
+    });
     exigir(U.isMoney(b.valor) && b.valor >= 0.04, 'Valor do orçamento inválido.');
     d.total = U.toC(b.valor);
+    exigir(!d.itens.length || d.total === d.itens.reduce((s, a) => s + a.valorC, 0), 'Total diferente dos itens.');
+    delete d.anterior;
     d.fase = 'Contrato';
   } else if (d.fase === 'Contrato') {
     permitir(ctx, 'contratos:criar');
@@ -214,7 +228,40 @@ async function listar(user) {
   }
   return rows;
 }
+async function documento(ctx, interno) {
+  const r = await q.one('SELECT id,nome,rev,obra,dados,desenho FROM casas WHERE id=?', ctx.params.id);
+  if (!r) throw U.notFound('Projeto não encontrado.');
+  const d = JSON.parse(r.dados);
+  exigir(d.total && (!interno || r.obra), 'Salve a proposta antes de exportar.');
+  const empresa = (await q.val("SELECT valor FROM meta WHERE chave='empresaNome'")) || 'Império';
+  const p = interno
+    ? null
+    : JSON.parse(r.desenho || (await q.val('SELECT desenho FROM plantas WHERE obra=? ORDER BY rev LIMIT 1', r.obra)));
+  const dados = interno
+    ? {
+        contas: await parcelas(r.id),
+        etapas,
+        nomes: new Map((await q.all('SELECT id,nome FROM funcionarios')).map((f) => [f.id, f.nome])),
+      }
+    : null;
+  const body = require('./casas-pdf').gerar({ r, d, p, empresa, valores: dividir(d), interno: dados });
+  const nome = (interno ? 'obra' : 'proposta') + '-' + r.id + '-r' + (d.revisao || 1) + '.pdf';
+  return {
+    __raw: true,
+    status: 200,
+    body,
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': (ctx.query.baixar === '1' ? 'attachment' : 'inline') + '; filename="' + nome + '"',
+      'Cache-Control': 'private, no-store',
+    },
+  };
+}
 function rotas(route) {
+  route('GET', '/api/casas/:id/proposta.pdf', { perm: 'obras:ver' }, (ctx) => documento(ctx, false));
+  route('GET', '/api/casas/:id/relatorio.pdf', { perm: ['obras:ver', 'financeiro:ver', 'andamento:ver'] }, (ctx) =>
+    documento(ctx, true),
+  );
   route('POST', '/api/casas', { perm: ['obras:ver', 'obras:criar'] }, (ctx) =>
     tx(async () => {
       const id = U.newId('casa'),

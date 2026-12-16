@@ -16,13 +16,22 @@
       throw e;
     }));
   }
-  APP.planta = async (id) => {
+  APP.previaCasa = async (alvo, p) => {
+    await load();
+    const { render, fmt } = await import('./planta/desenho.js');
+    if (!alvo.isConnected) return;
+    const m = window.PlantaMotor.model(p),
+      [x, y, X, Y] = m.bounds;
+    alvo.innerHTML = `<svg role="img" aria-label="Planta baixa" viewBox="${x - 0.5} ${y - 0.5} ${X - x + 1} ${Y - y + 1}">${render({ ...p, ref: null }, m, [], { mini: true, hideRoof: true })}</svg><small>${m.rooms.length} ambientes · ${fmt(m.totals['Útil (m²)'])} m² úteis · ${p.gaps.length} vãos</small>`;
+  };
+  APP.planta = async (id, tridimensional = false) => {
     try {
       if (document.querySelector('.pl-editor')) return;
-      const obra = APP.by(APP.S.obras, id) || APP.S.casas.find(c=>c.id===id);
+      const obra = APP.by(APP.S.obras, id) || APP.S.casas.find((c) => c.id === id);
       if (!obra) throw Error('Obra indisponível.');
       const [editor, data] = await Promise.all([load(), API.get('/api/plantas/' + id)]);
       await editor.open(obra, data);
+      if (tridimensional) document.querySelector('.pl-editor [data-c="3D"]')?.click();
     } catch (e) {
       APP.falha(e);
     }
@@ -30,6 +39,8 @@
   document.addEventListener('click', (e) => {
     const id = e.target.closest('[data-planta]')?.dataset.planta;
     if (id) APP.planta(id);
+    const modelo = e.target.closest('[data-maquete-casa]');
+    if (modelo) APP.planta(modelo.dataset.maqueteCasa, true);
   });
   async function montar() {
     const host = document.querySelector('[data-maquete]');

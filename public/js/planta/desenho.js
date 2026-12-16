@@ -7,12 +7,12 @@ const text = (a, s, h = 0.15, fill = '#344953') =>
 export function line(a, b, color = '#168b80', t = 0.025, extra = '') {
   return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${color}" stroke-width="${t}" ${extra}/>`;
 }
-function dimension(w, n) {
+function dimension(w, n, id = '') {
   const l = G.len(w),
     a = G.at(w, 0, n),
     b = G.at(w, l, n),
     rot = (G.angle(w) * 180) / Math.PI;
-  return `<g pointer-events="none">${line(a, b, '#758994', 0.009)}${[0, l].map((d) => line(G.at(w, d - 0.04, n + 0.055), G.at(w, d + 0.04, n - 0.055), '#657c86', 0.014)).join('')}<g transform="translate(${G.at(w, l / 2, n)}) rotate(${Math.abs(rot) > 90 ? rot + 180 : rot})">${text([0, 0.042], fmt(l), Math.min(0.14, l * 0.22))}</g></g>`;
+  return `<g pointer-events="none">${line(a, b, '#758994', 0.009)}${[0, l].map((d) => line(G.at(w, d - 0.04, n + 0.055), G.at(w, d + 0.04, n - 0.055), '#657c86', 0.014)).join('')}<g transform="translate(${G.at(w, l / 2, n)}) rotate(${Math.abs(rot) > 90 ? rot + 180 : rot})">${text([0, 0.042], id + fmt(l), Math.min(0.14, l * (id ? 0.15 : 0.22)))}</g></g>`;
 }
 // Projeção do telhado na planta: contorno com beiral, cumeeira, espigões e sentido da queda.
 function roofSvg(i, sec, on) {
@@ -98,7 +98,10 @@ export function render(p, m, sel = [], opt = {}) {
           );
         }
     }
-    if (!opt.mini && !s) svg += dimension(w, -w.t / 2 - 0.19);
+    if (!opt.mini && !s) {
+      const id = opt.ids ? 'P' + String(p.walls.indexOf(w) + 1).padStart(2, '0') + ' · ' : '';
+      svg += dimension(w, -w.t / 2 - 0.19, id);
+    }
     if (chosen)
       for (const k of ['a', 'b'])
         svg += `<circle data-id="${w.id}" data-end="${k}" cx="${w[k][0]}" cy="${w[k][1]}" r=".087" fill="white" stroke="${accent}" stroke-width=".03"/>`;
@@ -120,6 +123,11 @@ export function render(p, m, sel = [], opt = {}) {
         const value = s.get(e.id);
         svg += `<polygon data-id="${e.id}" points="${e.path.map((p) => p.slice(0, 2)).join(' ')}" fill="#536879" fill-opacity="${value < 0 ? 0.1 : value * 0.52}"/>`;
       }
+  if (!opt.mini && !s && m.outer.length) {
+    const [x, y, X, Y] = G.bounds(m.outer.flat(2));
+    svg +=
+      '<g class="pl-overall">' + dimension({ a: [x, y], b: [X, y] }, -0.68) + dimension({ a: [X, y], b: [X, Y] }, -0.68) + '</g>';
+  }
   return svg;
 }
 export function sheet(p, m, title, mini = false) {

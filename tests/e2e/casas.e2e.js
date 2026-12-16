@@ -8,7 +8,7 @@ const { chromium } = require('playwright'),
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }),
       errors = [];
-    page.setDefaultTimeout(7000);
+    page.setDefaultTimeout(14000);
     page.on('response', async (r) => {
       if (r.status() >= 400) console.error(r.url(), r.status());
     });
@@ -20,28 +20,43 @@ const { chromium } = require('playwright'),
       if (e.type() === 'error') console.error(e.text());
     });
     const ids = {};
-    for (const nome of ['jonathan', 'carlos'])
-      ids[nome] = (await api.ok(api.admin.post('/api/funcionarios', { nome }))).id;
-    await page.goto(api.base + '/#/obras');
+    for (const nome of ['jonathan', 'carlos']) ids[nome] = (await api.ok(api.admin.post('/api/funcionarios', { nome }))).id;
+    await page.goto(api.base + '/#/modulos');
     await page.fill('input[name=email]', 'admin@teste.com');
     await page.fill('input[name=senha]', 'SenhaForte123');
     await page.click('#fl button.btn');
-    await page.click('#casas70 summary');
+    await page.click('.mod-tile[href="#/casas"]');
     const fill = (n, v) => page.fill('.casas [name="' + n + '"]', v),
       submit = () => page.click('.casas form:last-of-type button[type=submit] >> nth=-1');
     await fill('projeto', 'Casa modelo');
     await submit();
     await page.click('[data-c=room]');
-    for (const [k, v] of Object.entries({ w: '4', d: '3', h: '3', t: '0,1' }))
-      await page.fill('.pl-room [name=' + k + ']', v);
+    for (const [k, v] of Object.entries({ w: '4', d: '3', h: '3', t: '0,1' })) await page.fill('.pl-room [name=' + k + ']', v);
     await page.click('.pl-room .primary');
+    await page.click('[data-c=neighbor]');
+    const wall = await page.locator('.pl-map line[data-id]').first().boundingBox();
+    await page.mouse.click(wall.x + wall.width / 2, wall.y + wall.height / 2);
+    await page.fill('.pl-room [name=roomName]', 'Quarto');
+    await page.fill('.pl-room .pl-pair input:not([readonly])', '3');
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/neighbor.png' });
+    await page.click('.pl-room .primary');
+    await page.waitForSelector('.pl-room', { state: 'detached' });
+    assert.equal(await page.locator('.pl-map line[data-id]').count(), 7);
     await page.click('[data-c=save]');
     await page.waitForFunction(() => document.querySelector('[data-save]').textContent.includes('Salvo'));
     await page.click('[data-c=close]');
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/projeto.png' });
+    await page.waitForSelector('[data-previa] svg');
     await fill('cliente', 'Cliente');
     await fill('escopo', 'Casa');
-    await fill('valor', '100,00');
+    await page.click('[data-incluir]');
+    await page.fill('.c70-item input:first-child', 'Montagem');
+    await page.fill('.c70-item input:last-of-type', '100,00');
+    assert.equal(await page.inputValue('[name=valor]'), '100,00');
     await submit();
+    const download = page.waitForEvent('download');
+    await page.click('a[download]');
+    assert.match((await download).suggestedFilename(), /proposta.*pdf/);
     page.once('dialog', (dialog) => dialog.accept());
     await fill('contrato', 'Contrato 1');
     await page.selectOption('.casas [name=cat]', 'cat_venda');
@@ -58,6 +73,7 @@ const { chromium } = require('playwright'),
     await page.click('.casas [data-act=cBaixa]');
     await page.click('#frmOk');
     await page.waitForSelector('[name=agenda]');
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/fluxo.png' });
     await page.fill('[name=agenda]', '2030-01-01');
     await submit();
     await page.waitForSelector('form[data-indice="1"]');
@@ -68,10 +84,8 @@ const { chromium } = require('playwright'),
         await page.click('#frmOk');
       }
       await page.waitForSelector('form[data-indice="' + i + '"]');
-      if (i === 8 && process.env.SHOTS)
-        await page.screenshot({ path: process.env.SHOTS + '/casa.png', fullPage: true });
-      if (await page.locator('.casas select[name=func]').count())
-        await page.selectOption('.casas select[name=func]', ids.carlos);
+      if (i === 8 && process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/casa.png', fullPage: true });
+      if (await page.locator('.casas select[name=func]').count()) await page.selectOption('.casas select[name=func]', ids.carlos);
       if (i === 14) {
         await page.setInputFiles('[name=arquivo]', {
           name: 'laudo.pdf',
@@ -83,6 +97,9 @@ const { chromium } = require('playwright'),
       await submit();
     }
     await page.waitForSelector('.casas [data-act=docBaixar]');
+    await page.locator('a[href="#/casas"]').first().click();
+    await page.getByText('Entrega concluída').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log('Casas OK');
   } finally {

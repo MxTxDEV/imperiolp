@@ -37,6 +37,29 @@ function table(label, rows) {
     ? `<h2>${esc(label)}</h2><table><tbody>${rows.map(([name, value]) => `<tr><td>${esc(name)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>`
     : '';
 }
+function elevacoes(p) {
+  const G = window.PlantaMotor;
+  const rows = G.elevacoes(p).map(({ w, id, gaps }) => {
+    const L = G.len(w),
+      k = Math.min(830 / L, 108 / w.h),
+      x = (900 - L * k) / 2;
+    return `<div style="break-inside:avoid"><h2>${id} · ${fmt(L)} m de comprimento · ${fmt(w.h)} m de altura</h2>
+  <svg viewBox="0 0 900 132" style="height:37mm"><rect x="${x}" y="${120 - k * w.h}" width="${k * L}" height="${k * w.h}" fill="#e7eff3" stroke="#32495d"/>
+  <text x="${x - 20}" y="120">A</text><text x="${x + L * k + 10}" y="120">B</text>
+  ${gaps
+    .map(
+      ({
+        g,
+        id,
+      }) => `<rect x="${x + g.d * k}" y="${120 - (g.sill + g.h) * k}" width="${k * g.width}" height="${k * g.h}" stroke="#32495d" fill="white"/>
+  ${g.width * k > 22 ? `<text text-anchor="middle" font-size="11" x="${x + (g.d + g.width / 2) * k}" y="${124 - (g.sill + g.h / 2) * k}">${id}</text>` : ''}`,
+    )
+    .join('')}</svg></div>`;
+  });
+  return rows.length
+    ? '<section style="break-before:page"><h1>Elevações das paredes com vãos</h1>' + rows.join('') + '</section>'
+    : '';
+}
 function drawing(doc, p, m) {
   const svg = doc.querySelector('svg');
   // Inclui cotas, arcos, textos e espessuras que ultrapassam os eixos.
@@ -90,8 +113,9 @@ export function printProject(kind, p, m, rows, memory, info) {
   doc.body.innerHTML =
     `<header><div><small>${esc(info.company)}</small><h1>${esc(info.name)}</h1></div><aside><strong>${label}</strong>${esc(info.revision)} &nbsp; / &nbsp; ${date}</aside></header>` +
     (plan
-      ? `<main><figure><svg xmlns="http://www.w3.org/2000/svg"><g>${render({ ...p, ref: null }, m)}</g></svg><div class="scale"></div></figure>
+      ? `<main><figure><svg xmlns="http://www.w3.org/2000/svg"><g>${render({ ...p, ref: null }, m, [], { ids: true, hideRoof: true })}</g></svg><div class="scale"></div></figure>
  <section>${metrics}${rooms.length <= 10 ? table('Áreas por ambiente', rooms) : '<p>Quadro de áreas na folha seguinte.</p>'}</section></main>
+ ${p.items.some((i) => i.kind === 'Telhado') ? '<section style="break-before:page"><h1>Projeção da cobertura</h1><figure><svg xmlns="http://www.w3.org/2000/svg"><g>' + render({ ...p, ref: null }, m) + '</g></svg><div class="scale"></div></figure></section>' : ''}
  ${rooms.length > 10 ? '<section style="break-before:page">' + table('Áreas por ambiente', rooms) + '</section>' : ''}`
       : metrics +
         `<div class="columns"><section>${table('Geometria', rows.slice(2, 8))}</section><section>${table('Quantitativos', quantities)}</section></div>
@@ -99,8 +123,17 @@ export function printProject(kind, p, m, rows, memory, info) {
  ${table('Valores de referência', rows.slice(-4))}
  ${warnings ? '<div class="warning">' + warnings + '</div>' : ''}
  <h2>Memória de cálculo</h2><div class="note">${esc(memory)}</div>${table('Áreas por ambiente', rooms)}`) +
+    (plan
+      ? '<section style="break-before:page"><h1>Quadro de medidas</h1><p class="note">Coordenadas X e Y em metros. As dimensões externas incluem a espessura das paredes. As cotas dos trechos seguem os eixos. A e B são as extremidades de cada parede.</p>' +
+        window.PlantaMotor.medidas(p, m)
+          .map(([nome, linhas]) => table(nome, linhas))
+          .join('') +
+        (warnings ? '<p class="warning">' + warnings + '</p>' : '') +
+        '</section>'
+      : '') +
+    (plan ? elevacoes(p) : '') +
     '<footer><span>Estudo preliminar · Sujeito à validação técnica</span><span>Império ERP</span></footer>';
-  if (plan) drawing(doc, p, m);
+  if (plan) for (const fig of doc.querySelectorAll('figure')) drawing(fig, p, m);
   win.focus();
   win.print();
 }

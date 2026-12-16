@@ -12,8 +12,6 @@
     );
   const form = (c, fields, btn) =>
     `<form class="form" data-casa="${c?.id || ''}" data-fase="${c?.fase || ''}" data-indice="${c?.historico?.length || 0}" data-rev="${c?.rev || 0}">${fields}<div class="full"><button class="btn" type="submit">${btn}</button></div></form>`;
-  const titulo = (c) =>
-    `<div class="li"><div><b>${esc(c.nome)}</b><small>${esc(c.cliente || 'Projeto de placas')} · ${c.total ? brl(c.total / 100) : 'A orçar'}</small></div><button class="btn ghost sm" data-planta="${c.obra || c.id}">${c.rev ? 'Abrir planta' : 'Desenhar planta'}</button></div>`;
   function parcelas(c) {
     return c.parcelas
       .map(
@@ -22,21 +20,70 @@
       )
       .join('');
   }
+  const exportar = (c, tipo = 'proposta') => {
+    const url = '/api/casas/' + c.id + '/' + tipo + '.pdf';
+    return `<div class="c70-export"><strong>${tipo === 'proposta' ? 'Proposta comercial · R' + (c.revisao || 1) : 'Relatório interno da obra'}</strong><a href="${url}" class="btn ghost sm" target="_blank" rel="noopener">Ver PDF ↗</a><a href="${url}?baixar=1" class="btn sm" download>Baixar PDF</a></div>`;
+  };
+  const moeda = (v) => (v ? (v / 100).toFixed(2).replace('.', ',') : '');
+  const item = (a = {}) =>
+    `<div class="c70-item"><input required maxlength="120" aria-label="Descrição do item" placeholder="Descrição do item" value="${esc(a.nome || '')}"><input required inputmode="decimal" aria-label="Preço do item em reais" placeholder="R$" value="${moeda(a.valorC)}"><button class="btn ghost" type="button" data-retirar aria-label="Remover item">×</button></div>`;
+  const notas = (c, k, t) =>
+    `<label class="full">${t}<textarea name="${k}" rows="3" maxlength="500" ${k === 'escopo' ? 'required' : ''}>${esc(c[k] || '')}</textarea></label>`;
+  function proposta(c) {
+    return (
+      input('cliente', 'Cliente', 'text', c.cliente) +
+      `<label>Validade da proposta<input type="date" min="${todayISO()}" name="validade" value="${esc(c.validade || '')}"></label>` +
+      notas(c, 'escopo', 'Serviços incluídos') +
+      `<div class="full"><div data-itens>${(c.itens || []).map(item).join('')}</div><button type="button" class="btn ghost sm" data-incluir>+ Detalhar preço por item</button></div>
+    <label class="full">Valor da proposta (R$)<input required inputmode="decimal" name="valor" value="${moeda(c.anterior)}" ${c.itens?.length ? 'readonly' : ''}></label>
+    <output class="full" data-divisao aria-live="polite"></output>
+    <details class="full"><summary>Local, prazo, exclusões e contato</summary>
+    ${[
+      ['local', 'Local da obra'],
+      ['prazo', 'Prazo de execução'],
+      ['contato', 'Contato comercial'],
+    ]
+      .map(([k, l]) => `<label>${l}<input name="${k}" maxlength="200" value="${esc(c[k] || '')}"></label>`)
+      .join('')}
+    ${notas(c, 'exclusoes', 'Itens não incluídos')}${notas(c, 'notas', 'Observações')}</details>`
+    );
+  }
+  function somar(f) {
+    const rows = [...f.querySelectorAll('.c70-item')];
+    const valor = f.elements.valor;
+    valor.readOnly = rows.length > 0;
+    if (rows.length)
+      valor.value = moeda(rows.reduce((s, r) => s + Math.round((Number(APP.parseMoney(r.children[1].value)) || 0) * 100), 0));
+    const total = Math.round(APP.parseMoney(valor.value) * 100),
+      a = Math.round(total / 2),
+      b = Math.round(total / 4);
+    f.querySelector('output').textContent =
+      total > 0 ? `Entrada ${brl(a / 100)} · Montagem ${brl(b / 100)} · Telhado ${brl((total - a - b) / 100)}` : '';
+  }
+  document.addEventListener('input', (e) => {
+    const f = e.target.closest('form[data-fase="Orçamento"]');
+    if (f) somar(f);
+  });
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-incluir],[data-retirar]');
+    if (!btn) return;
+    const f = btn.form,
+      list = f.querySelector('[data-itens]');
+    if (btn.hasAttribute('data-incluir')) {
+      if (list.children.length >= 60) return APP.toast('Limite de 60 itens.');
+      list.insertAdjacentHTML('beforeend', item());
+      list.lastElementChild.firstElementChild.focus();
+    } else {
+      btn.closest('.c70-item').remove();
+      if (!list.children.length) f.elements.valor.value = '';
+    }
+    somar(f);
+  });
   function projeto(c) {
-    let html = titulo(c) + parcelas(c);
+    let html = (c.total ? '<p>' + esc(c.cliente) + ' · ' + brl(c.total / 100) + '</p>' : '') + parcelas(c);
     if (!c.rev) return html + '<p class="mut">Desenhe e salve a planta para preparar o orçamento.</p>';
-    if (!c.total)
-      return (
-        html +
-        form(
-          c,
-          input('cliente', 'Cliente', 'text', c.cliente) +
-            input('escopo', 'Serviços incluídos', 'text', c.escopo) +
-            input('valor', 'Valor da proposta (R$)'),
-          'Aprovar orçamento e fixar planta',
-        )
-      );
-    html += '<p>' + esc(c.escopo) + '</p>';
+    if (!c.total) return html + form(c, proposta(c), 'Salvar proposta e liberar PDF');
+    html += exportar(c) + '<p>' + esc(c.escopo) + '</p>';
     if (!c.contrato)
       return (
         html +
@@ -64,7 +111,7 @@
         c,
         input('inicio', 'Início previsto', 'date', todayISO()) +
           input('previsao', 'Previsão de término', 'date') +
-          input('endereco', 'Endereço') +
+          input('endereco', 'Endereço', 'text', c.local) +
           '<label>Matrícula<input name="matricula"></label><label>Engenheiro responsável<input name="resp"></label>' +
           funcionario('jonathan', 'Jonathan · terraplanagem, telhado e entrega') +
           funcionario('carlos', 'Carlos · materiais e sobras') +
@@ -73,11 +120,81 @@
       )
     );
   }
+  const fases = ['Planta', 'Orçamento', 'Contrato', 'Cadastro'];
+  const fase = (c) => (c.rev ? c.fase : 'Planta');
+  const filtro = (c) =>
+    !c.obra
+      ? 'Projetos'
+      : c.historico.length === c.etapas.length
+        ? 'Entregues'
+        : c.parcelas.some((p) => p.saldo)
+          ? 'Aguardando pagamento'
+          : 'Em execução';
+  const vinculo = (c) => APP.S.obras.find((o) => o.id === c.obra);
+  const lista = () => APP.S.casas.filter((c) => !c.obra || vinculo(c));
+  const link = (c) => '#/casas?id=' + c.id;
+  const status = (c) => (c.obra ? filtro(c) : fase(c));
+  const tom = (c) => (c.parcelas.some((p) => p.saldo) ? 'espera' : c.obra ? 'feito' : 'rascunho');
+  const barra = (p) => `<progress value="${p}" max="100" aria-label="Avanço da obra">${p}%</progress>`;
+  const acesso = '<a class="btn ghost" href="#/casas">← Casas 70%</a>';
+  const desenho = (c) =>
+    `<div class="c70-preview" data-previa="${c.obra || c.id}"></div><button class="btn ghost" data-planta="${c.obra || c.id}">${!c.rev ? 'Desenhar planta' : c.fase === 'Orçamento' ? 'Editar planta' : 'Consultar planta'} ↗</button>${c.rev ? `<button class="btn ghost" data-maquete-casa="${c.obra || c.id}">Explorar em 3D</button>` : ''}`;
+  APP.hooks.push(async () => {
+    const f = document.querySelector('form[data-fase="Orçamento"]');
+    if (f) somar(f);
+    const alvo = document.querySelector('[data-previa]');
+    if (!alvo) return;
+    try {
+      const { p } = await API.get('/api/plantas/' + alvo.dataset.previa);
+      if (!p?.walls.length) {
+        alvo.textContent = 'A prévia aparecerá ao salvar o desenho.';
+        return;
+      }
+      await APP.previaCasa(alvo, p);
+    } catch {
+      alvo.textContent = 'Prévia indisponível.';
+    }
+  });
   APP.casasInicio = () =>
-    `<details class="card casas" id="casas70" ${location.hash.includes('casas') || APP.S.casas.some((c) => !c.obra) ? 'open' : ''}><summary>Casas 70% · Nova obra de placas</summary><p>Planta → Orçamento → Contrato → Cadastro da obra</p>${can('obras:criar') ? form(null, input('projeto', 'Nome do projeto'), 'Criar planta') : ''}${APP.S.casas
-      .filter((c) => !c.obra)
-      .map((c) => `<section><small>${c.rev ? c.fase : 'Planta'}</small>${projeto(c)}</section>`)
-      .join('')}</details>`;
+    `<a id="casas70" class="card c70-gateway" href="#/casas"><strong>Casas 70%</strong><span>Obras de placas · ${lista().length} projetos e obras</span><b>Abrir painel →</b></a>`;
+  APP.pages.casas = () => {
+    const params = new URLSearchParams(location.hash.split('?')[1]),
+      todos = lista(),
+      c = todos.find((x) => x.id === params.get('id'));
+    if (c?.obra) return APP.casaDetalhe(vinculo(c), c);
+    if (c) {
+      const pos = fases.indexOf(fase(c));
+      return (
+        APP.header(esc(c.nome), 'Casas 70% · Preparação da obra', acesso) +
+        `<div class="casas c70"><ol class="c70-flow">${fases.map((s, i) => `<li class="${i === pos ? 'agora' : i < pos ? 'feito' : ''}">${i < pos ? '✓' : i + 1} · ${s}</li>`).join('')}</ol><div class="c70-grid"><section class="card"><small>Etapa ${pos + 1} de 4</small><h2>${['Desenhe a planta', 'Prepare a proposta', 'Registre a assinatura', 'Cadastre a obra'][pos]}</h2>${projeto(c)}</section><aside class="card">${desenho(c)}</aside></div></div>`
+      );
+    }
+    const f = params.get('f') || 'Todos',
+      q = APP.state.q.toLowerCase();
+    const rows = todos.filter(
+      (c) => (f === 'Todos' || filtro(c) === f) && [c.nome, c.cliente, vinculo(c)?.endereco].join(' ').toLowerCase().includes(q),
+    );
+    return (
+      APP.header(
+        'Casas 70%',
+        'Obras de placas · Do primeiro desenho à entrega',
+        '<a class="btn ghost" href="#/obras">Todas as obras</a>',
+      ) +
+      `<div class="casas c70">
+    ${can('obras:criar') ? `<div class="card c70-start"><div><small>Novo projeto</small><h2>Comece pela planta</h2><p>Desenhe, prepare a proposta e registre o contrato.</p></div>${form(null, input('projeto', 'Nome do projeto'), 'Criar planta')}</div>` : ''}
+    <nav class="c70-tabs" aria-label="Filtrar obras">${['Todos', 'Projetos', 'Em execução', 'Aguardando pagamento', 'Entregues'].map((k) => `<a href="#/casas?f=${encodeURIComponent(k)}" ${f === k ? 'aria-current="page"' : ''}>${k} <b>${todos.filter((c) => k === 'Todos' || filtro(c) === k).length}</b></a>`).join('')}</nav>
+    <div class="card c70-list">${
+      rows
+        .map((c) => {
+          const o = vinculo(c),
+            i = c.historico?.length,
+            prox = c.etapas[i]?.[0];
+          return `<a href="${link(c)}"><div><strong>${esc(c.nome)}</strong><small>${esc(c.cliente || 'Projeto de placas')}</small></div><div><b class="${tom(c)}">${status(c)}</b><small>${o ? prox || 'Entrega concluída' : ['Desenhar planta', 'Informar valor e escopo', 'Confirmar assinatura', 'Definir equipe e datas'][fases.indexOf(fase(c))]}</small></div><div>${o ? i + ' de ' + c.etapas.length + ' etapas' + barra(o.prog) : 'Preparação · ' + (1 + fases.indexOf(fase(c))) + '/4'}</div><span>→</span></a>`;
+        })
+        .join('') || '<p class="empty">Nenhum projeto nesta seleção.</p>'
+    }</div></div>`
+    );
+  };
   APP.casaDetalhe = (o, c) => {
     const i = c.historico.length,
       atual = c.etapas[i],
@@ -86,8 +203,7 @@
     let acao = '';
     if (!atual)
       acao = `<h3>Obra entregue · ${dt(c.historico.at(-1).dia)}</h3><p>Custo final registrado · ${brl(c.custo.total)} (materiais ${brl(c.custo.material)} + contas ${brl(c.custo.contas)})</p><button class="btn ghost" data-act="docBaixar" data-id="${c.laudo}" data-v="Laudo assinado">Baixar laudo assinado</button>`;
-    else if (bloqueio)
-      acao = '<h3 class="down">Aguardando pagamento integral</h3><p>Etapa bloqueada · ' + atual[0] + '</p>';
+    else if (bloqueio) acao = '<h3 class="down">Aguardando pagamento integral</h3><p>Etapa bloqueada · ' + atual[0] + '</p>';
     else {
       acao = '<h3>' + (i + 1) + ' / ' + c.etapas.length + ' · ' + atual[0] + '</h3>';
       if (atual[1]) acao += '<p>Responsável · ' + nome(c[atual[1]]) + '</p>';
@@ -110,40 +226,71 @@
           [5, 7].includes(i) ? 'Confirmar e cobrar 25%' : i === 14 ? 'Finalizar obra' : 'Concluir etapa',
         );
     }
+    const grupos = [
+      ['Terraplanagem', 0, 2],
+      ['Materiais e entrega', 2, 5],
+      ['Montagem e validação', 5, 8],
+      ['Cobertura', 8, 11],
+      ['Acabamento e entrega', 11, 15],
+    ];
+    const mapa = grupos
+      .map(([titulo, a, b]) => {
+        const atual = i >= a && i < b;
+        return `<details ${atual ? 'open' : ''}><summary>${titulo} <small>${Math.max(0, Math.min(b, i) - a)}/${b - a}</small></summary>${c.etapas
+          .slice(a, b)
+          .map(([t, k], n) => {
+            const j = n + a,
+              h = c.historico[j],
+              id = h?.responsavel || c[k],
+              estado = h ? 'Concluída' : i === j ? (bloqueio ? 'Pagamento pendente' : 'Atual') : 'A seguir';
+            return `<div class="c70-step ${h ? 'feito' : i === j ? 'agora' : ''}"><b>${h ? '✓' : j + 1}</b><div><strong>${t}</strong><small>${[id && nome(id), h && dt(h.dia), j < 2 && c.agenda && 'Agendado para ' + dt(c.agenda)].filter(Boolean).join(' · ')}</small>${h?.obs ? `<p>${esc(h.obs)}</p>` : ''}</div><small>${estado}</small></div>`;
+          })
+          .join('')}</details>`;
+      })
+      .join('');
+    const saldo = c.parcelas.find((p) => p.saldo);
+    const proximas = ['Entrada · 50%', 'Início da montagem · 25%', 'Ponto de telhado · 25%'];
     return (
-      APP.header(
-        'Casas 70%',
-        'Obra de placas · ' + o.prog + '% concluída',
-        '<a class="btn ghost" href="#/obras">← Obras</a>',
-      ) +
-      `<div class="card casas">${titulo(c)}<p>${esc(c.contrato)} · ${esc(c.escopo)} · ${esc(o.endereco)}</p>${parcelas(c)}<section>${acao}</section><section><h3>Mapa do processo</h3><p>✓ Planta → Orçamento → Contrato → Cadastro</p>${c.etapas
-        .map(([t, k], j) => {
-          const h = c.historico[j],
-            id = h?.responsavel || c[k];
-          return `<div class="li"><div><b>${j + 1}. ${t}</b><small>${id ? nome(id) : ''} ${h ? dt(h.dia) + ' ' + esc(h.obs) : ''} ${j < 2 && c.agenda ? ' · Agendado para ' + dt(c.agenda) : ''}</small></div><span>${h ? '✓ Concluído' : j === i && !bloqueio ? 'Atual' : 'Bloqueado'}</span></div>`;
-        })
-        .join('')}</section></div>`
+      APP.header(esc(o.nome), 'Casas 70% · ' + esc(c.cliente), acesso) +
+      `<div class="casas c70">
+    <div class="card c70-progress"><div><strong>${o.prog}%</strong><span>${i} de ${c.etapas.length} etapas concluídas</span></div>${barra(o.prog)}<span>Previsão · ${dt(o.previsao)}</span></div>
+    <div class="c70-grid"><div><section class="card c70-now"><small>${atual ? 'Próxima ação' : 'Encerramento'}</small>${acao}${saldo?.id ? `<a class="btn ghost" href="#parcelas" data-fin>Ver saldo de ${brl(saldo.saldo / 100)} ↓</a>` : ''}</section>
+    <section class="card c70-map"><h2>Mapa da obra</h2>${mapa}</section></div>
+    <aside><section class="card" id="parcelas"><small>Contrato · ${brl(c.total / 100)}</small><h2>Recebimentos</h2>${parcelas(c)}${proximas
+      .slice(c.parcelas.length)
+      .map((k) => `<div class="li"><b>${k}</b><small>A gerar</small></div>`)
+      .join('')}</section>
+    <section class="card"><h2>Planta e dados</h2>${exportar(c)}${can('financeiro:ver') && can('andamento:ver') ? exportar(c, 'relatorio') : ''}<p>${esc(o.endereco)}</p>${desenho(c)}<p>${esc(c.contrato)} · ${esc(c.escopo)}</p><small>Custos registrados · ${brl(o.gasto)}</small></section></aside></div></div>`
     );
   };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-fin]')) {
+      e.preventDefault();
+      document.getElementById('parcelas').scrollIntoView({ block: 'center' });
+    }
+  });
   document.addEventListener('submit', async (e) => {
     const f = e.target;
     if (!f.matches('form[data-casa]')) return;
     e.preventDefault();
     const { casa, fase, indice, rev } = f.dataset,
       b = Object.fromEntries(new FormData(f));
-    const btn = f.querySelector('button');
+    const btn = f.querySelector('[type=submit]');
     if (btn.disabled) return;
     btn.disabled = true;
     try {
       if (!casa) b.nome = b.projeto;
       if (b.revisar) b.revisar = true;
+      if (fase === 'Orçamento')
+        b.itens = [...f.querySelectorAll('.c70-item')].map((r) => ({
+          nome: r.children[0].value,
+          valor: APP.parseMoney(r.children[1].value),
+        }));
       if (b.valor) b.valor = APP.parseMoney(b.valor);
       if (
         fase === 'Contrato' &&
         !b.revisar &&
-        !confirm(
-          'A assinatura já foi realizada? A confirmação gera a cobrança de 50% e encerra as revisões da proposta.',
-        )
+        !confirm('A assinatura já foi realizada? A confirmação gera a cobrança de 50% e encerra as revisões da proposta.')
       )
         return;
       if (b.arquivo) {
@@ -167,8 +314,12 @@
       const r = await API.post('/api/casas' + (casa ? '/' + casa : ''), { ...b, fase, indice: +indice, rev: +rev });
       await APP.reload();
       APP.render();
-      if (!casa) await APP.planta(r.id);
-      if (r.obra) location.hash = '#/obras?id=' + r.obra;
+      window.scrollTo(0, 0);
+      if (!casa) {
+        location.hash = '#/casas?id=' + r.id;
+        await APP.planta(r.id);
+      }
+      if (r.obra && fase === 'Cadastro') location.hash = '#/casas?id=' + casa;
     } catch (err) {
       APP.falha(err);
     } finally {

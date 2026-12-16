@@ -12,7 +12,20 @@ test('Casas 70% da planta ao laudo', async () => {
       { id } = await post('casas', { nome: 'Casa teste' }),
       path = 'casas/' + id;
     await ok(a.put('/api/plantas/' + id, { rev: 0, seq: 0, p: demo() }));
-    await post(path, { fase: 'Orçamento', rev: 1, cliente: 'Teste', escopo: 'Pilares e placas', valor: 100.01 });
+    await post(path, {
+      fase: 'Orçamento',
+      rev: 1,
+      cliente: 'Teste',
+      escopo: 'Pilares e placas',
+      valor: 100.01,
+      itens: [{ nome: 'Montagem', valor: 100.01 }],
+    });
+    const pdf = async (tipo) => {
+      const file = await ok(a.get('/api/' + path + '/' + tipo + '.pdf?baixar=1'));
+      assert.equal(file.subarray(0, 4).toString(), '%PDF');
+      if (process.env.SHOTS) require('fs').writeFileSync(process.env.SHOTS + '/' + tipo + '.pdf', file);
+    };
+    await pdf('proposta');
     await post(path, { fase: 'Contrato', assinatura: dia, contrato: 'Contrato teste', cat: 'cat_venda' });
     const func = async (nome) => (await post('funcionarios', { nome })).id;
     const jonathan = await func('Jonathan'),
@@ -50,6 +63,8 @@ test('Casas 70% da planta ao laudo', async () => {
       }
       await post(path, b);
     }
+    await pdf('proposta');
+    await pdf('relatorio');
     const casa = await get();
     assert.equal(casa.historico.length, 15);
     assert.equal(
@@ -60,4 +75,14 @@ test('Casas 70% da planta ao laudo', async () => {
   } finally {
     await api.fechar();
   }
+});
+test('Medidas externas, internas e vãos usam as faces e eixos corretos', () => {
+  const g = require('../public/js/planta/motor'),
+    p = demo(),
+    t = g.medidas(p, g.model(p));
+  assert.equal(t[0][1][0][1], '9,10 × 6,10 m');
+  assert.match(t[1][1][0][1], /2,90 × 2,90/);
+  assert.equal(t[2][1].length, p.walls.length);
+  assert.equal(t[3][1].length, p.gaps.length * 2);
+  assert.match(t[3][1][1][1], /A 1,00 m/);
 });
