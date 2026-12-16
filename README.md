@@ -125,3 +125,9 @@ Em **Administração → Usuários → Editar e gerenciar acesso**, escolha um p
 Marcar uma ação inclui a leitura do módulo. Retirar a leitura remove as demais ações. A permissão de backup dá acesso a dados de todos os módulos e à restauração da base. Reserve-a a pessoas de confiança. Gestores delegados só podem administrar contas e perfis dentro de suas permissões.
 
 Desmarque **Permitir login** para suspender uma conta. Para exigir novo login sem bloquear a conta, use **Encerrar sessões** na lista. Mudanças de acesso, bloqueio e redefinição de senha encerram as sessões e ficam registradas na auditoria.
+
+### Documentos de imóveis
+
+Em **Imóveis próprios**, use a coluna **Documentos** ou **Adicionar documentos** no formulário. Ao salvar o cadastro, os anexos seguem um por vez. Se algum envio falhar, o imóvel continua salvo e a janela permite reenviar os arquivos pendentes. Cada arquivo aceita até 15 MB. PDF, PNG, JPEG, GIF e WebP reconhecidos podem abrir em nova aba. Outros formatos são entregues para download. Confira a procedência antes de abrir os arquivos.
+
+É preciso ver Imóveis próprios e Documentos. Envio e exclusão usam, respectivamente, as permissões de criar e excluir de Documentos. O banco armazena metadados e a verificação de integridade. Os originais ficam no volume persistente de uploads. Inclua o volume no backup junto com o banco.

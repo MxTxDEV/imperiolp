@@ -1,0 +1,72 @@
+.idoc,
+.idoc-titulo,
+.idoc-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.idoc-titulo {
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+.idoc-link,
+.idoc-item,
+.idoc-dados {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.idoc-link {
+  flex-wrap: nowrap;
+}
+.idoc [hidden] {
+  display: none !important;
+}
+.idoc-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  font-size: 0.88rem;
+}
+.idoc-item > div:first-child {
+  flex: 1 1 220px;
+}
+.idoc-item small,
+.idoc-item label {
+  display: block;
+  color: var(--mut);
+  margin-top: 5px;
+}
+.idoc-dados {
+  flex-basis: 100%;
+}
+.idoc-dados label {
+  flex: 1 1 175px;
+  min-width: 0;
+}
+.idoc-dados :is(input, select) {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  min-width: 0;
+}
+.idoc [role='status']:not(:empty),
+.idoc [data-salvos]:not(:empty) {
+  margin: 12px 0;
+}
+.mbox:has(#idocEnviar) {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+}
+.mbox:has(#idocEnviar) .mb {
+  overflow: auto;
+}
+.mbox:has(#idocEnviar) :is(.mh, .mf) {
+  flex: none;
+}
+@media (max-width: 560px) {
+  .mbox:has(#idocEnviar) :is(.mh, .mb, .mf) {
+    padding: 14px;
+  }
+}

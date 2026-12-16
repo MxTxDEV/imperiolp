@@ -21,7 +21,11 @@ const ENTIDADES = {
     decorar: (rows,user) => require('./services/socios').vinculos(rows,user,true),
   },
   imoveis: {
-    decorar: async (rows,user) => require('./services/socios').vinculos(await require('./services/fotos-imoveis').decorar(rows),user),
+    async decorar(rows, user) {
+      await require('./services/fotos-imoveis').decorar(rows);
+      await require('./services/documentos').contarImoveis(rows, user);
+      return require('./services/socios').vinculos(rows, user);
+    },
     prefixo: 'imv', tabela: 'imoveis', modulo: 'imoveis', rotulo: 'Imóvel próprio', plural: 'Imóveis próprios', titulo: 'nome', arquivavel: true,
     campos: {
       nome: T('Nome do imóvel', { obrig: 1, max: 140, full: 1 }), matricula: T('Matrícula', { max: 100 }), cartorio: T('Cartório de registro', { max: 160 }),

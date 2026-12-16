@@ -26,7 +26,7 @@ const DESC = {
   casas: 'Projetos de placas, plantas, recebimentos e etapas de execução.',
   obras: 'Obras em tabela, orçamento e custo e, dentro de cada obra, o andamento: passos, avanço, materiais e equipe.',
   socios: 'Cadastro de sócios, contatos e imóveis vinculados.',
-  imoveis: 'Imóveis próprios, fotos, matrículas, localização, áreas e valores.',
+  imoveis: 'Imóveis próprios, documentos, fotos, matrículas, localização e valores.',
   empreendimentos: 'Condomínios e loteamentos, unidades, tabela de preços e situação de venda.',
   vendas: 'Clientes, reservas, vendas de unidades e parcelas a receber.',
   estoque: 'Materiais, entradas, saídas, ajustes, custo médio e estoque mínimo.',

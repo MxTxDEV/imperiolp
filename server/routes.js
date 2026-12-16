@@ -106,9 +106,9 @@ route('POST', '/api/folhas/:id/fechar', { perm: 'folha:fechar' }, async ctx => {
 route('POST', '/api/folhas/:id/reabrir', { perm: 'folha:fechar' }, async ctx => { await folha.reabrir(ctx, ctx.params.id); return { ok: true }; });
 
 /* ---------- documentos ---------- */
-route('GET', '/api/documentos', { perm: 'documentos:ver' }, async ctx => await documentos.listar(ctx.query));
+route('GET', '/api/documentos', { perm: 'documentos:ver' }, async ctx => await documentos.listar(ctx.query, ctx.user));
 route('POST', '/api/documentos', { perm: 'documentos:criar', raw: true }, async ctx => ({ id: await documentos.enviar(ctx, ctx.query, ctx.rawBody, ctx.req.headers['content-type']) }));
-route('GET', '/api/documentos/:id/arquivo', { perm: 'documentos:ver' }, async ctx => await documentos.baixar(ctx.params.id));
+route('GET', '/api/documentos/:id/arquivo', { perm: 'documentos:ver' }, async ctx => await documentos.baixar(ctx.params.id, ctx.user, ctx.query.abrir === '1'));
 route('DELETE', '/api/documentos/:id', { perm: 'documentos:excluir' }, async ctx => { await documentos.excluir(ctx, ctx.params.id); return { ok: true }; });
 
 /* ---------- administração ---------- */
