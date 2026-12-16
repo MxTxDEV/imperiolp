@@ -113,3 +113,38 @@ export function opening(w, t, g, gaps) {
   );
   return { d, error: overlap ? 'Já existe um vão neste trecho.' : '' };
 }
+
+// Alinhamento automático de portas, janelas e aberturas: perto de um destes pontos o centro do vão "gruda" nele —
+// meio da parede, 10 cm do canto ou a mesma linha do centro de um vão numa parede paralela (fachada alinhada).
+// t e o resultado são o centro do vão medido a partir do início da parede, como em opening().
+export function alinhar(w, t, g, plan, tol) {
+  const G = window.PlantaMotor,
+    L = G.len(w),
+    ang = G.angle(w),
+    c = Math.cos(ang),
+    s = Math.sin(ang),
+    half = (g.width || 0) / 2,
+    folga = 0.1 + (w.t || 0) / 2,
+    cands = [
+      { v: L / 2, nome: 'meio da parede' },
+      { v: folga + half, nome: '10 cm do canto' },
+      { v: L - folga - half, nome: '10 cm do canto' },
+    ];
+  for (const o of plan.gaps) {
+    if (o.id === g.id || o.wall === w.id) continue;
+    const w2 = plan.walls.find((x) => x.id === o.wall);
+    if (!w2 || Math.abs(Math.sin(G.angle(w2) - ang)) > 0.02) continue;
+    const de = G.at(w2, o.d + o.width / 2),
+      v = (de[0] - w.a[0]) * c + (de[1] - w.a[1]) * s;
+    if (v < half - 1e-6 || v > L - half + 1e-6) continue;
+    cands.push({ v, nome: 'alinhada com ' + (o.kind === 'Porta' ? 'a porta' : o.kind === 'Janela' ? 'a janela' : 'o vão'), de });
+  }
+  // alinhar com outro vão tem prioridade sobre meio e canto quando os dois estão ao alcance
+  let best = null;
+  for (const k of cands) {
+    const dd = Math.abs(k.v - t),
+      nota = dd - (k.de ? tol * 0.6 : 0);
+    if (k.v >= half - 1e-6 && k.v <= L - half + 1e-6 && dd <= tol && (!best || nota < best.nota)) best = { ...k, dd, nota };
+  }
+  return best ? { t: best.v, nome: best.nome, de: best.de } : { t };
+}

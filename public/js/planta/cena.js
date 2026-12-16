@@ -282,11 +282,37 @@ export function cena(host, select) {
     e.preventDefault();
     view(e.deltaY < 0 ? '+' : '-');
   };
+  // Toque: dois dedos = pinça para aproximar e afastar; enquanto houver pinça, girar e selecionar ficam suspensos.
+  const toques = new Map();
+  let pinca = null;
+  const abertura = () => {
+    const [a, b] = [...toques.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) canvas.addEventListener(t, (e) => e.preventDefault());
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'touch') {
+      toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (toques.size >= 2) {
+        drag = null;
+        pinca = { d: abertura(), s: scale };
+        return;
+      }
+    }
     drag = [e.clientX, e.clientY, yaw, pitch, tx, ty, e.button || e.shiftKey || host.dataset.pan === 'true'];
   };
   canvas.onpointermove = (e) => {
+    if (e.pointerType === 'touch' && toques.has(e.pointerId)) {
+      toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinca) {
+        if (toques.size >= 2) {
+          scale = Math.max(0.1, Math.min(50, (pinca.s * abertura()) / pinca.d));
+          draw();
+        }
+        return;
+      }
+    }
     if (!drag) return;
     const [x, y, a, b, u, v, pan] = drag,
       dx = e.clientX - x,
@@ -300,8 +326,20 @@ export function cena(host, select) {
     }
     draw();
   };
-  canvas.onpointercancel = () => (drag = null);
+  canvas.onpointercancel = (e) => {
+    toques.delete(e.pointerId);
+    if (!toques.size) pinca = null;
+    drag = null;
+  };
   canvas.onpointerup = (e) => {
+    if (e.pointerType === 'touch') {
+      toques.delete(e.pointerId);
+      if (pinca) {
+        if (!toques.size) pinca = null;
+        drag = null;
+        return;
+      }
+    }
     if (drag && Math.hypot(drag[0] - e.clientX, drag[1] - e.clientY) < 4) {
       const ray = new T.Raycaster();
       ray.setFromCamera({ x: (2 * e.offsetX) / canvas.clientWidth - 1, y: 1 - (2 * e.offsetY) / canvas.clientHeight }, cam);

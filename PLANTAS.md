@@ -22,6 +22,10 @@ Para desenhar por trechos, escolha **Desenhar perímetro** e marque o primeiro p
 
 Ao posicionar uma porta ou janela com o mouse, confira as folgas laterais e a largura na grade. Verde indica que o vão cabe. Em vermelho, ajuste a posição ou as medidas antes de inserir.
 
+**Alinhamento automático de portas e janelas:** ao chegar perto, o vão se encaixa sozinho no **meio da parede**, a **10 cm do canto** ou **alinhado com a porta/janela da parede paralela** (este tem prioridade e mostra uma linha tracejada ligando os dois). O nome do encaixe aparece no balão de medidas. Segure **Alt** para soltar e posicionar livre. Vale ao inserir e ao arrastar um vão.
+
+**iPad e telas de toque:** dois dedos fazem pinça (zoom) e arrastam a planta, no 2D e na maquete 3D, sem dar zoom na página inteira. Um toque só marca ponto ao tirar o dedo (se o dedo virou pinça, nada é desenhado). No trackpad e na roda do mouse o zoom é suave.
+
 ### Desenho com o cursor
 
 1. Marque dois pontos com Parede, Cômodo ou Perímetro. Se faltarem medidas, informe a altura e a espessura na janela e confirme em **Aplicar e desenhar**. Para definir os valores antes de desenhar, em **Desenho**, informe a altura e a espessura das paredes em metros ou selecione uma placa cadastrada. Para preparar um catálogo, use **Projeto → Nova placa** e preencha os dados técnicos. Quem possui permissão de configuração pode publicar os padrões da empresa. Cada projeto guarda uma cópia.

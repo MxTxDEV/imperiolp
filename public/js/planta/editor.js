@@ -1,4 +1,4 @@
-import { roomDialog, opening } from './assistente.js';
+import { roomDialog, opening, alinhar } from './assistente.js';
 import { render, line, sheet, fmt } from './desenho.js';
 const G = window.PlantaMotor,
   { esc, can } = APP,
@@ -1069,7 +1069,7 @@ export async function open(o, data) {
       const near = nearest(a);
       if (!near || near.d > Math.max(0.25, 14 / zoom)) throw Error('Posicione sobre uma parede.');
       if (!draft.h || !draft.width || draft.sill == null) throw Error('Informe largura, altura e peitoril.');
-      const placement = opening(near.w, near.t, draft, p.gaps);
+      const placement = opening(near.w, encaixeVao(near.w, near.t, draft).t, draft, p.gaps);
       if (placement.error) throw Error(placement.error);
       const g = { ...draft, id: G.id(), wall: near.w.id, d: placement.d };
       const n = clone(p);
@@ -1194,16 +1194,45 @@ export async function open(o, data) {
       sel = next;
     }, true);
   }
+  // Encaixe automático de portas e janelas (Alt solta). Tolerância em metros proporcional ao zoom.
+  let semEncaixe = false;
+  const encaixeVao = (w, t, g, plan = p) => (semEncaixe ? { t } : alinhar(w, t, g, plan, Math.max(0.05, 16 / zoom)));
+  // Roda do mouse e pinça do trackpad (ctrl + roda): zoom contínuo, sem saltos
   map.onwheel = (e) => {
     e.preventDefault();
-    const r = map.getBoundingClientRect();
-    zoomAt(e.deltaY < 0 ? 1.14 : 1 / 1.14, e.clientX - r.left, e.clientY - r.top);
+    const r = map.getBoundingClientRect(),
+      dy = Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
+    zoomAt(Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0022)), e.clientX - r.left, e.clientY - r.top);
   };
+  // Toque (iPad e celular): dois dedos = pinça para aproximar, afastar e arrastar, com o ponto entre os dedos parado.
+  // Um dedo só marca ponto ao soltar, para o primeiro dedo de uma pinça não desenhar nada.
+  const toques = new Map();
+  let pinca = null,
+    tocou = null,
+    quadroPinca = 0;
+  const doisDedos = () => {
+    const [a, b] = [...toques.values()],
+      r = map.getBoundingClientRect();
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+  };
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) root.addEventListener(t, (e) => e.preventDefault());
   map.oncontextmenu = (e) => e.preventDefault();
   map.onpointerdown = (e) => {
     e.preventDefault();
     root.focus();
     map.setPointerCapture(e.pointerId);
+    semEncaixe = e.altKey;
+    if (e.pointerType === 'touch') {
+      toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (toques.size >= 2) {
+        drag = null;
+        tocou = null;
+        live.hidden = true;
+        const g = doisDedos();
+        pinca = { d: g.d, z: zoom, wx: (g.x - ox) / zoom, wy: (g.y - oy) / zoom };
+        return;
+      }
+    }
     const el = e.target.closest('[data-id]'),
       id = el?.dataset.id;
     if (e.button || (['Selecionar', 'Mover'].includes(tool) && !id)) {
@@ -1244,6 +1273,10 @@ export async function open(o, data) {
       if (edit && (find(p, id) || id === 'ref')) drag = { id, end: el.dataset.end, from: raw(e) };
       return;
     }
+    if (e.pointerType === 'touch') {
+      tocou = { pt: snap(e), x: e.clientX, y: e.clientY };
+      return;
+    }
     try {
       lastTyped = null;
       addPoint(snap(e));
@@ -1251,12 +1284,35 @@ export async function open(o, data) {
       msg(err.message);
     }
   };
-  map.onpointercancel = () => {
+  map.onpointercancel = (e) => {
+    toques.delete(e.pointerId);
+    if (!toques.size) pinca = null;
+    tocou = null;
     drag = null;
     draw();
   };
   map.onpointerleave = () => (live.hidden = true);
   map.onpointermove = (e) => {
+    if (e.pointerType === 'touch' && toques.has(e.pointerId)) {
+      toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinca) {
+        if (toques.size >= 2) {
+          const g = doisDedos(),
+            z = Math.min(1600, Math.max(0.01, (pinca.z * g.d) / pinca.d));
+          zoom = z;
+          ox = g.x - pinca.wx * z;
+          oy = g.y - pinca.wy * z;
+          if (!quadroPinca)
+            quadroPinca = requestAnimationFrame(() => {
+              quadroPinca = 0;
+              draw();
+            });
+        }
+        return;
+      }
+      if (tocou && Math.hypot(tocou.x - e.clientX, tocou.y - e.clientY) > 12) tocou = null;
+    }
+    semEncaixe = e.altKey;
     if (bar.contains(e.target)) return;
     if (drag?.pan) {
       ox = drag.ox + e.clientX - drag.x;
@@ -1286,12 +1342,14 @@ export async function open(o, data) {
       const near = nearest(raw(e)),
         gap = moving?.wall ? moving : draft;
       if (near && near.d <= Math.max(0.25, 14 / zoom)) {
-        const { w, t } = near,
-          { d, error } = opening(w, t, gap, p.gaps);
+        const { w } = near,
+          al = encaixeVao(w, near.t, gap),
+          { d, error } = opening(w, al.t, gap, p.gaps);
         const color = error ? '#ba4040' : '#068374';
         hint = line(w.a, w.b, color, Math.max(w.t, 9 / zoom), 'opacity=".4"');
         if (d != null) hint += line(G.at(w, d), G.at(w, d + gap.width), color, Math.max(w.t, 10 / zoom));
-        badge(error || fmt(d) + ' m  |  ' + fmt(gap.width) + ' m  |  ' + fmt(G.len(w) - d - gap.width) + ' m', !!error);
+        if (!error && al.de) hint += line(al.de, G.at(w, al.t), '#c08a1e', 1.5 / zoom, `stroke-dasharray="${6 / zoom}"`);
+        badge(error || fmt(d) + ' m  |  ' + fmt(gap.width) + ' m  |  ' + fmt(G.len(w) - d - gap.width) + ' m' + (al.nome ? '  ·  ' + al.nome : ''), !!error);
       }
     }
     if (start) {
@@ -1317,6 +1375,27 @@ export async function open(o, data) {
     g.innerHTML = hint;
   };
   map.onpointerup = (e) => {
+    if (e.pointerType === 'touch') {
+      toques.delete(e.pointerId);
+      if (pinca) {
+        if (!toques.size) pinca = null;
+        drag = null;
+        tocou = null;
+        return;
+      }
+      if (tocou) {
+        const t = tocou;
+        tocou = null;
+        if (Math.hypot(t.x - e.clientX, t.y - e.clientY) <= 12)
+          try {
+            lastTyped = null;
+            addPoint(t.pt);
+          } catch (err) {
+            msg(err.message);
+          }
+        return;
+      }
+    }
     const d = drag;
     drag = null;
     if (!d) return;
@@ -1353,7 +1432,7 @@ export async function open(o, data) {
           if (obj.wall) {
             if (!sel.includes(obj.wall)) {
               const { w, t } = nearest(a);
-              const placement = opening(w, t, obj, n.gaps);
+              const placement = opening(w, encaixeVao(w, t, obj, n).t, obj, n.gaps);
               if (placement.error) throw Error(placement.error);
               obj.wall = w.id;
               obj.d = placement.d;
