@@ -39,3 +39,40 @@
 .rx .tw { max-width:100%; overflow:auto }
 .rx small { color:var(--mut) }
 .fx-cfg .fx-card p + p,.fx-cfg .fx-card p + .acts { margin-top:12px }
+
+.mbox:has(.rx-upload) { display:flex; flex-direction:column; overflow:hidden }
+.mbox:has(.rx-upload) :is(.mh,.mf) { flex:none }
+.mbox:has(.rx-upload) .mb { overflow:auto }
+.form:has(.rx-upload) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 14px }
+.form:has(.rx-upload) label { min-width:0; gap:8px }
+.rx-upload,.form label.rx-auto {
+  display:flex; align-items:center; flex-direction:row; gap:14px;
+  padding:16px; border:1px solid var(--line); border-radius:12px;
+  background:var(--panel2); color:var(--txt); cursor:pointer;
+}
+.rx-upload { position:relative; border-style:dashed; border-color:var(--mut) }
+.rx-upload > svg { color:var(--gold); flex:none }
+.rx-upload > span:first-of-type,.rx-auto > span { flex:1; min-width:0 }
+.rx-upload strong,.rx-auto strong { display:block; font-size:.9rem; font-weight:var(--fw-s); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.rx-upload small,.rx-auto small { display:block; font-size:.78rem; line-height:1.5; margin-top:4px; color:var(--mut); font-weight:var(--fw-r) }
+.rx-pick { border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:var(--panel); font-size:.82rem }
+.rx-upload:hover,.rx-upload:hover .rx-pick,.rx-upload:focus-within,.rx-auto:has(:checked) { border-color:var(--gold) }
+.rx-upload.selecionado { border-style:solid }
+.rx-upload.selecionado svg { color:var(--green) }
+.form .rx-upload input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; padding:0; cursor:pointer }
+.form .rx-auto input[type=checkbox] {
+  appearance:none; flex:none; width:44px; height:26px; min-height:0; padding:3px;
+  margin:0; border:0; border-radius:20px; background:var(--mut); cursor:pointer;
+}
+.form .rx-auto input:before { display:block; content:''; height:20px; width:20px; border-radius:50%; background:var(--panel) }
+.form .rx-auto input:checked { background:var(--gold) }
+.form .rx-auto input:checked:before { transform:translateX(18px) }
+.form .rx-auto input:focus-visible,.rx-upload:focus-within { outline:2px solid var(--gold); outline-offset:3px }
+@media (max-width:560px) {
+  .form:has(.rx-upload) { grid-template-columns:minmax(0,1fr); gap:14px }
+  .rx-upload,.form label.rx-auto { padding:12px; gap:10px }
+  .rx-upload svg { display:none }
+  .rx-pick { padding:7px 9px }
+  .rx-upload strong,.rx-auto strong { font-size:.82rem }
+  .mbox:has(.rx-upload) :is(.mh,.mf,.mb) { padding:14px }
+}

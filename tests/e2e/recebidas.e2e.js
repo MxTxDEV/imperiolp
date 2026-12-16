@@ -25,6 +25,11 @@ const assert = require('node:assert/strict');
     await p.goto(api.base + '/#/fiscal');
     await p.click('.rx [data-v="Certificado A1"]');
     await p.click('[data-act=rxEditar]');
+    assert.equal(await p.locator('#frm [name=ambiente]').count(),0);
+    await p.click('.rx-auto');
+    assert.ok(await p.isChecked('#frm [name=automatico]'));
+    if (process.env.SHOTS) await p.locator('.mbox').screenshot({path:process.env.SHOTS+'/a1.png'});
+    await p.click('.rx-auto');
     await p.fill('#frm [name=cnpj]', cnpj);
     await p.selectOption('#frm [name=uf]', 'MG');
     await p.setInputFiles('#frm [name=arquivo]', {
@@ -32,6 +37,11 @@ const assert = require('node:assert/strict');
       mimeType: 'application/x-pkcs12',
       buffer: Buffer.from(certificado(), 'base64'),
     });
+    assert.equal(await p.innerText('.rx-upload strong'),'teste.pfx');
+    await p.setViewportSize({width:360,height:740});
+    assert.ok(await p.locator('.mbox .mb').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    if (process.env.SHOTS) await p.locator('.mbox').screenshot({path:process.env.SHOTS+'/a1m.png'});
+    await p.setViewportSize({width:1280,height:820});
     await p.fill('#frm [name=senha]', 'teste-local');
     await p.click('#frmOk');
     await p.click('[data-act=rxArquivo]');

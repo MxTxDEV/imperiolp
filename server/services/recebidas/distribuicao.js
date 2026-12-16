@@ -34,19 +34,18 @@ const uf = {
 };
 const ws = 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe';
 function pedido(cfg, tipo, nsu) {
-  const prod = cfg.ambiente === 'PRODUCAO';
   if (tipo === 'NFSE') {
-    const host = prod ? 'adn.nfse.gov.br' : 'adn.producaorestrita.nfse.gov.br';
+    const host = 'adn.nfse.gov.br';
     return {
       url: `https://${host}/contribuintes/DFe/${BigInt(nsu)}?cnpjConsulta=${cfg.cnpj}&lote=true`,
       headers: { Accept: 'application/json' },
     };
   }
-  const host = prod ? 'www1.nfe.fazenda.gov.br' : 'hom1.nfe.fazenda.gov.br';
+  const host = 'www1.nfe.fazenda.gov.br';
   const body = `<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"><soap:Body>
     <nfeDistDFeInteresse xmlns="${ws}"><nfeDadosMsg>
     <distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01">
-    <tpAmb>${prod ? 1 : 2}</tpAmb><cUFAutor>${uf[cfg.uf]}</cUFAutor><CNPJ>${cfg.cnpj}</CNPJ>
+    <tpAmb>1</tpAmb><cUFAutor>${uf[cfg.uf]}</cUFAutor><CNPJ>${cfg.cnpj}</CNPJ>
     <distNSU><ultNSU>${nsu.padStart(15, '0')}</ultNSU></distNSU>
     </distDFeInt></nfeDadosMsg></nfeDistDFeInteresse></soap:Body></soap:Envelope>`;
   return {

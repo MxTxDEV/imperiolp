@@ -17,12 +17,13 @@ test('Recebidas por CNPJ, A1 e distribuição por NSU', async (t) => {
     { ok, admin: a } = api;
   t.after(() => api.fechar());
   const leitor = await api.usuario('Consulta', ['fiscal:ver']);
-  const cfg = { cnpj, uf: 'MG', ambiente: 'HOMOLOGACAO', arquivo: certificado(), senha: 'teste-local' };
+  const cfg = { cnpj, uf: 'MG', arquivo: certificado(), senha: 'teste-local' };
   const salvar = (b) => a.put(base + '/certificado', b);
   assert.equal((await leitor.put(base + '/certificado', cfg)).status, 403);
   assert.equal((await leitor.post(base + '/consultar/NFE')).status, 403);
   assert.equal((await salvar({ ...cfg, senha: 'outra' })).status, 400);
   assert.equal((await salvar({ ...cfg, cnpj: '04252011000110' })).status, 400);
+  assert.equal((await salvar({...cfg,ambiente:'HOMOLOGACAO'})).status,400);
   await ok(salvar(cfg));
   const estado = await ok(leitor.get(base + '/estado'));
   assert.ok(estado.ativo && !estado.segredo);
@@ -33,13 +34,18 @@ test('Recebidas por CNPJ, A1 e distribuição por NSU', async (t) => {
   const resumo = `<resNFe><chNFe>${chave}</chNFe><dhEmi>2026-03-01</dhEmi><vNF>123.45</vNF><xNome>Loja</xNome><CNPJ>12345678000190</CNPJ></resNFe>`;
   const r = await sincronizar(ctx, 'NFE', async (p, cred) => {
     assert.ok(cred.key && cred.cert);
-    assert.match(p.url, /hom1\.nfe/);
+    assert.match(p.url, /www1\.nfe/);
     assert.match(p.body, /<cUFAutor>31/);
+    assert.match(p.body, /<tpAmb>1/);
     assert.match(p.body, /<ultNSU>000000000000000/);
     return sefaz(1, resumo);
   });
   assert.equal(r.alteradas, 1);
+  const liberacao = await q.val("SELECT proxima FROM fiscalFilas WHERE tipo='NFE'");
+  assert.ok(Date.parse(liberacao) - Date.now() > 61*60000);
+  await ok(salvar({cnpj,uf:'MG'}));
   assert.equal((await a.post(base + '/consultar/NFE')).status, 409);
+  assert.equal((await ok(a.get(base+'/estado'))).ambiente,'PRODUCAO');
   const lista = async () => ok(a.get(base));
   const pendente = (await lista()).itens[0];
   assert.ok(pendente.resumo);
@@ -55,7 +61,7 @@ test('Recebidas por CNPJ, A1 e distribuição por NSU', async (t) => {
   assert.equal((await ok(a.get(base + '/' + completa.id + '/xml'))).toString(), xml);
   await sincronizar(ctx, 'NFSE', async (p) => {
     if (p.url.includes('/DFe/10?')) return { status: 404, body: JSON.stringify({ Erros: [{ Codigo: 'E2215' }] }) };
-    assert.match(p.url, /producaorestrita.*DFe\/0\?cnpjConsulta=11222333000181/);
+    assert.match(p.url, /adn\.nfse\.gov\.br.*DFe\/0\?cnpjConsulta=11222333000181/);
     return {
       status: 200,
       body: JSON.stringify({
@@ -82,8 +88,9 @@ test('Recebidas por CNPJ, A1 e distribuição por NSU', async (t) => {
   );
   assert.equal(await q.val("SELECT nsu FROM fiscalFilas WHERE tipo='NFE'"), '2');
   assert.equal(await q.val("SELECT nsu FROM fiscalFilas WHERE tipo='NFSE'"), '10');
+  assert.ok(Date.parse(await q.val("SELECT proxima FROM fiscalFilas WHERE tipo='NFE'")) - Date.now() > 64*60000);
   await q.run('UPDATE fiscalFilas SET proxima=NULL');
-  await ok(salvar({ cnpj, uf: 'MG', ambiente: 'HOMOLOGACAO', automatico: true }));
+  await ok(salvar({ cnpj, uf: 'MG', automatico: true }));
   const chamadas = [];
   const auto = () =>
     require('../server/services/recebidas').automatico(async (p) => {

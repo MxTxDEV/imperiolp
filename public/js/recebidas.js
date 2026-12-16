@@ -153,28 +153,32 @@
         ${c.ativo ? '<button class="btn ghost" data-act="rxRemover">Remover certificado</button>' : ''}</div></section>
       <section class="card fx-card"><h3>Consulta de documentos</h3>
       <p>${cnpj(c.cnpj) || 'CNPJ não configurado'} · ${esc(c.uf)} · ${ambiente(c.ambiente)} · ${c.automatico ? 'Automática' : 'Manual'}</p>
-      <p class="sm mut">Cada consulta continua do último NSU salvo para o CNPJ e o ambiente. Evite consultas simultâneas em outros sistemas. A busca não envia ciência nem confirmação de operação.</p></section></div>`;
+      <p class="sm mut">A busca retoma o último NSU do CNPJ. O intervalo é de 62 minutos com a fila em dia, 65 minutos após falhas e 1 minuto se ainda houver lotes. A trava também vale para buscas manuais. A busca não envia ciência nem confirmação de operação.</p></section></div>`;
   };
   ACT.rxEditar = async () => {
     try {
       const c = await API.get(base + '/estado');
-      APP.dialogo(
-        'Certificado de consulta',
+      const form = APP.dialogo(
+        'Certificado digital A1',
         `<label>CNPJ da empresa<input name="cnpj" value="${esc(c.cnpj)}" maxlength="18" inputmode="numeric"></label>
         <label>UF da empresa${APP.sel('uf', [{ v: '', l: 'Selecione' }, ...c.ufs.map((v) => ({ v, l: v }))], c.uf)}</label>
-        <label class="full">Ambiente de consulta${APP.sel(
-          'ambiente',
-          ['HOMOLOGACAO', 'PRODUCAO'].map((v) => ({ v, l: ambiente(v) })),
-          c.ambiente,
-        )}</label>
-        <label class="full">Certificado A1 (.pfx ou .p12)${c.ativo ? ' · deixe vazio para manter o atual' : ''}<input type="file" name="arquivo" accept=".pfx,.p12"></label>
-        <label class="full">Senha do arquivo<input name="senha" type="password" autocomplete="new-password"></label>
-        <label class="full chk"><input type="checkbox" name="automatico" ${c.automatico ? 'checked' : ''}>Consultar NF-e e NFS-e automaticamente</label>
-        <p class="mut sm full">Em produção, as consultas buscam documentos reais. Quando a fila estiver em dia, a próxima busca ocorrerá depois de uma hora.</p>`,
-        'Salvar',
+        <label class="full">Arquivo do certificado
+          <span class="rx-upload">
+            <input type="file" name="arquivo" accept=".pfx,.p12" aria-label="Selecionar certificado A1">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+            <span><strong aria-live="polite">${c.ativo ? 'Manter certificado atual' : 'Selecione o certificado'}</strong><small>PFX ou P12 · até 250 KB</small></span>
+            <span class="rx-pick">${c.ativo ? 'Substituir' : 'Selecionar'}</span>
+          </span>
+        </label>
+        <label class="full">Senha do certificado<input name="senha" type="password" autocomplete="new-password" placeholder="${c.ativo ? 'Somente para um novo arquivo' : 'Digite a senha do arquivo'}"></label>
+        <label class="full rx-auto">
+          <span><strong>Consulta automática</strong><small>NF-e e NFS-e em produção. Com a fila em dia, a próxima busca é liberada após 62 minutos.</small></span>
+          <input type="checkbox" role="switch" name="automatico" ${c.automatico ? 'checked' : ''} aria-label="Consulta automática">
+        </label>`,
+        'Salvar configuração',
         async (f) => {
           const file = f.arquivo.files[0],
-            dados = { cnpj: f.cnpj.value, uf: f.uf.value, ambiente: f.ambiente.value, automatico: f.automatico.checked };
+            dados = { cnpj: f.cnpj.value, uf: f.uf.value, automatico: f.automatico.checked };
           if (file) {
             if (!file.size || file.size > 250000) throw Error('Selecione um certificado de até 250 KB.');
             dados.arquivo = await new Promise((resolve, reject) => {
@@ -186,7 +190,7 @@
             dados.senha = f.senha.value;
           }
           if (
-            dados.ambiente === 'PRODUCAO' &&
+            (!c.automatico || file || c.cnpj !== dados.cnpj) &&
             dados.automatico &&
             !confirm('Ativar consultas automáticas de documentos reais para o CNPJ ' + dados.cnpj + '?')
           )
@@ -196,6 +200,16 @@
           await APP.feito('Configuração de consulta salva.');
         },
       );
+      const area = form.querySelector('.rx-upload');
+      const titulo = area.querySelector('strong'), acao = area.querySelector('.rx-pick');
+      const inicial = titulo.textContent, rotulo = acao.textContent;
+      form.arquivo.onchange = () => {
+        const file = form.arquivo.files[0];
+        titulo.textContent = file?.name || inicial;
+        titulo.title = titulo.textContent;
+        area.classList.toggle('selecionado', !!file);
+        acao.textContent = file ? 'Trocar' : rotulo;
+      };
     } catch (e) {
       falha(e);
     }

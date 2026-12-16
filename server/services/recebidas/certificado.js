@@ -44,9 +44,10 @@ function identidade(c) {
 async function salvar(ctx) {
   const d = ctx.body,
     cnpj = U.onlyDigits(d.cnpj),
-    ambiente = d.ambiente;
-  if (!U.cnpjOk(cnpj) || typeof d.uf !== 'string' || !Object.hasOwn(uf, d.uf) || !['PRODUCAO', 'HOMOLOGACAO'].includes(ambiente))
-    throw U.bad('Confira CNPJ, UF e ambiente de consulta.');
+    ambiente = 'PRODUCAO';
+  if (d.ambiente && d.ambiente !== ambiente) throw U.bad('A consulta é exclusiva de produção. Atualize a página.');
+  if (!U.cnpjOk(cnpj) || typeof d.uf !== 'string' || !Object.hasOwn(uf, d.uf))
+    throw U.bad('Confira o CNPJ e a UF da empresa.');
   const novo = d.arquivo && abrir(d.arquivo, d.senha, cnpj);
   return tx(async () => {
     const anterior = await atual();
@@ -79,14 +80,14 @@ async function remover(ctx) {
 }
 async function estado() {
   const c = await atual();
-  const emit = await q.one('SELECT emitDocumento,emitUf,ambiente FROM fiscalConfig LIMIT 1');
+  const emit = await q.one('SELECT emitDocumento,emitUf FROM fiscalConfig LIMIT 1');
   const filas = c
     ? await q.all('SELECT tipo,nsu,ultima,proxima,aviso FROM fiscalFilas WHERE cnpj=? AND ambiente=?', c.cnpj, c.ambiente)
     : [];
   return {
     cnpj: c?.cnpj || emit?.emitDocumento || '',
     uf: c?.uf || emit?.emitUf || '',
-    ambiente: c?.ambiente || emit?.ambiente || 'HOMOLOGACAO',
+    ambiente: 'PRODUCAO',
     ativo: !!c?.segredo,
     titular: c?.segredo ? c.titular : null,
     validade: c?.segredo ? c.validade : null,

@@ -101,7 +101,7 @@ function nota(xml, cfg, manual = false) {
     if (manual) throw U.bad('O destinatário ou tomador não corresponde ao CNPJ configurado.');
     return null;
   }
-  if (!resumo && amb !== (cfg.ambiente === 'PRODUCAO' ? '1' : '2')) throw U.bad('O ambiente da nota não corresponde à consulta.');
+  if (!resumo && amb !== '1') throw U.bad('O ambiente da nota não corresponde à consulta.');
   if (
     !(tipo === 'NFE' ? /^\d{44}$/ : /^\d{50}$/).test(chave) ||
     !numero ||

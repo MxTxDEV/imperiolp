@@ -320,3 +320,14 @@ tbody tr:hover{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
 .mbox:has(#confirmarExclusao) :is(.mh,.mf) { flex:none; }
 .mbox:has(#confirmarExclusao) .mb { overflow:auto; overflow-wrap:anywhere; }
 #confirmarExclusao { display:block; width:100%; margin-top:8px; }
+
+/* Controles nativos seguem a paleta do ERP. */
+:root, .mbox, .tw, .mb, .chips, .acts { scrollbar-color:var(--mut) transparent; scrollbar-width:thin }
+input[type=file] { max-width:100%; text-overflow:ellipsis }
+input[type=file]::file-selector-button {
+  font:inherit; font-weight:var(--fw-s); color:var(--txt); cursor:pointer;
+  background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  padding:7px 12px; margin-right:12px;
+}
+input[type=file]:hover::file-selector-button { border-color:var(--gold) }
+input[type=file]:focus-visible::file-selector-button { outline:2px solid var(--gold) }
