@@ -100,6 +100,17 @@ const { chromium } = require('playwright'),
     await page.locator('a[href="#/casas"]').first().click();
     await page.getByText('Entrega concluída').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.click('.c70-list [data-excluir]');
+    await page.getByText('Baixas financeiras',{exact:false}).waitFor();
+    assert.ok(await page.isDisabled('#apagarRegistro'));
+    await page.fill('#confirmarExclusao','EXCLUIR');
+    await page.click('#apagarRegistro');
+    await page.getByText('Nenhum projeto nesta seleção.').waitFor();
+    await page.goto(api.base + '/#/admin');
+    await page.getByRole('button',{name:'Exclusões'}).click();
+    await page.selectOption('#buscarExclusao select','funcionarios');
+    await page.getByRole('button',{name:'Revisar exclusão'}).first().click();
+    await page.click('#modal .mf [data-close]');
     assert.deepEqual(errors, []);
     console.log('Casas OK');
   } finally {

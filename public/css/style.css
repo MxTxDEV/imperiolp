@@ -315,3 +315,8 @@ tbody tr:hover{background:var(--panel2);box-shadow:inset 3px 0 0 var(--gold)}
 .casas .li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;overflow-wrap:anywhere}
 .casas .li small{display:block;color:var(--mut);margin-top:4px}
 .casas section>small,.casas .li>span{color:var(--gold)}
+
+.mbox:has(#confirmarExclusao) { display:flex; flex-direction:column; overflow:hidden; }
+.mbox:has(#confirmarExclusao) :is(.mh,.mf) { flex:none; }
+.mbox:has(#confirmarExclusao) .mb { overflow:auto; overflow-wrap:anywhere; }
+#confirmarExclusao { display:block; width:100%; margin-top:8px; }

@@ -145,7 +145,7 @@
 .c70-list strong {
   font-size: 1.04rem;
 }
-.c70-list a + a,
+.c70-linha + .c70-linha,
 .c70 details,
 .c70 .li {
   border-top: 1px solid var(--line);
@@ -355,4 +355,13 @@
 }
 .c70 [name='valor']:read-only {
   color: var(--accent);
+}
+
+.c70-linha { display:flex; align-items:center; }
+.c70-linha a { flex:1; min-width:0; overflow-wrap:anywhere; }
+.c70-linha button { margin-right:16px; }
+@media (max-width:600px) {
+  .c70-linha { flex-wrap:wrap; justify-content:flex-end; }
+  .c70-linha a { flex-basis:100%; }
+  .c70-linha button { margin-bottom:12px; }
 }

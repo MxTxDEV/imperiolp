@@ -75,6 +75,22 @@ test('Casas 70% da planta ao laudo', async () => {
       10001,
     );
     assert.equal((await ok(a.get('/api/dataset'))).obras[0].status, 'Concluída');
+    const url = '/api/exclusoes/casas/' + id;
+    const previa = await ok(a.get(url));
+    const viaObra = await ok(a.get('/api/exclusoes/obras/'+obra));
+    assert.deepEqual(viaObra.resumo,previa.resumo);
+    assert.equal(previa.financeiro.receber,10001);
+    assert.equal(previa.financeiro.baixas,10001);
+    const arquivo = require('node:path').join(process.env.DATA_DIR,'uploads',casa.laudo);
+    const fs = require('node:fs');
+    assert.ok(fs.existsSync(arquivo));
+    const resultado = await ok(a.post(url,{ chave:previa.chave, confirmacao:'EXCLUIR' }));
+    assert.equal(resultado.pendentes,0);
+    assert.ok(!fs.existsSync(arquivo));
+    const { q } = require('../server/db');
+    for (const tab of ['casas','parcelasCasa','obras','plantas','passos','contratos','contas','liquidacoes','documentos'])
+      assert.equal(await q.val('SELECT COUNT(*) FROM '+tab),0,tab);
+    assert.equal(await q.val('SELECT COUNT(*) FROM funcionarios'),2);
   } finally {
     await api.fechar();
   }

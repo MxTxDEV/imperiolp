@@ -145,11 +145,12 @@ async function openForm(ent, id, opts) {
 }
 APP.openForm = openForm;
 async function excluirRegistro(ent, id, nome) {
+  if (can('*') && ent === 'obras') return APP.excluirDefinitivo(ent,id);
   const E = APP.META.entidades[ent];
   confirmBox(`Excluir <b>${esc(nome)}</b>? Se houver registros ligados a ele, o sistema avisa e sugere arquivar.`, async () => {
     try { await API.del(`/api/${ent}/${id}`); await reload(); render(); toast('Excluído.'); }
     catch (e) {
-      if (e.status === 409 && e.data.vinculos) modal('Não dá para excluir', `<p>${esc(e.message.split(':')[0])}: este registro está ligado a:</p><ul class="vinc">${e.data.vinculos.map(v => `<li><b>${v.total}</b> ${esc(v.rotulo.toLowerCase())}</li>`).join('')}</ul>${e.data.podeArquivar ? '<p class="sm mut">Arquivar tira o registro das listas e dos formulários, mas preserva todo o histórico.</p>' : ''}`, `<button class="btn ghost" data-close>Fechar</button>${e.data.podeArquivar ? '<button class="btn" id="arqAgora">Arquivar em vez de excluir</button>' : ''}`);
+      if (e.status === 409 && e.data.vinculos) modal(can('*') ? 'Registros vinculados' : 'Não dá para excluir', `<p>${esc(e.message.split(':')[0])}: este registro está ligado a:</p><ul class="vinc">${e.data.vinculos.map(v => `<li><b>${v.total}</b> ${esc(v.rotulo.toLowerCase())}</li>`).join('')}</ul>${e.data.podeArquivar ? '<p class="sm mut">Arquivar tira o registro das listas e dos formulários, mas preserva todo o histórico.</p>' : ''}`, `<button class="btn ghost" data-close>Fechar</button>${can('*') ? `<button class="btn red" data-excluir="${esc(ent)}" data-registro="${esc(id)}">Revisar exclusão completa</button>` : ''}${e.data.podeArquivar ? '<button class="btn" id="arqAgora">Arquivar em vez de excluir</button>' : ''}`);
       else return falha(e);
       const b = $('#arqAgora'); if (b) b.onclick = async () => { closeModal(); await agir(() => API.post(`/api/${ent}/${id}/arquivar`), 'Registro arquivado.'); };
     }

@@ -50,8 +50,8 @@ async function enviar(ctx, query, buf, mimeHeader) {
   if (query.validade && !U.isDate(query.validade)) erros.validade = 'Data inválida.';
   if (Object.keys(erros).length) throw U.invalid(erros);
   return tx(async () => {
-    if (entidade === 'imoveis' && !await q.val('SELECT 1 FROM imoveis WHERE id=? FOR SHARE', entidadeId))
-      throw U.notFound('Imóvel não encontrado.');
+    if (!await q.val(`SELECT 1 FROM ${entidade} WHERE id=? FOR SHARE`, entidadeId))
+      throw U.notFound('Registro não encontrado.');
     const id = U.newId('doc'), arquivo = id, sha = crypto.createHash('sha256').update(buf).digest('hex');
     fs.writeFileSync(path.join(dir(), arquivo), buf, { flag: 'wx' });
     try {
@@ -86,4 +86,9 @@ async function baixar(id, user, abrir) {
 async function excluir(ctx, id) {
   return tx(async () => { const d = await q.one('SELECT * FROM documentos WHERE id = ?', id); if (!d) throw U.notFound('Documento não encontrado.'); verificarImovel(ctx.user,d.entidade); if(await q.val('SELECT id FROM casas WHERE laudo=?',id))throw U.conflict('Laudo de entrega vinculado.'); await q.run('DELETE FROM documentos WHERE id = ?', id); fs.rmSync(path.join(dir(), d.arquivo), { force: true }); await audit(ctx, 'excluir', 'documentos', id, `Documento excluído: ${d.nome}`); });
 }
-module.exports = { contarImoveis, enviar, listar, baixar, excluir, TIPOS, ENTIDADES_OK };
+function removerArquivo(arquivo) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(arquivo)) return false;
+  try { fs.rmSync(path.join(dir(),arquivo),{force:true}); return true; }
+  catch (e) { require('../log').error('Falha ao remover arquivo', { arquivo, erro:e.message }); return false; }
+}
+module.exports = { removerArquivo, contarImoveis, enviar, listar, baixar, excluir, TIPOS, ENTIDADES_OK };

@@ -137,6 +137,7 @@
   const status = (c) => (c.obra ? filtro(c) : fase(c));
   const tom = (c) => (c.parcelas.some((p) => p.saldo) ? 'espera' : c.obra ? 'feito' : 'rascunho');
   const barra = (p) => `<progress value="${p}" max="100" aria-label="Avanço da obra">${p}%</progress>`;
+  const excluir = c => can('*') ? `<button class="btn red sm" data-excluir="casas" data-registro="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` : '';
   const acesso = '<a class="btn ghost" href="#/casas">← Casas 70%</a>';
   const desenho = (c) =>
     `<div class="c70-preview" data-previa="${c.obra || c.id}"></div><button class="btn ghost" data-planta="${c.obra || c.id}">${!c.rev ? 'Desenhar planta' : c.fase === 'Orçamento' ? 'Editar planta' : 'Consultar planta'} ↗</button>${c.rev ? `<button class="btn ghost" data-maquete-casa="${c.obra || c.id}">Explorar em 3D</button>` : ''}`;
@@ -166,7 +167,7 @@
     if (c) {
       const pos = fases.indexOf(fase(c));
       return (
-        APP.header(esc(c.nome), 'Casas 70% · Preparação da obra', acesso) +
+        APP.header(esc(c.nome), 'Casas 70% · Preparação da obra', acesso + excluir(c)) +
         `<div class="casas c70"><ol class="c70-flow">${fases.map((s, i) => `<li class="${i === pos ? 'agora' : i < pos ? 'feito' : ''}">${i < pos ? '✓' : i + 1} · ${s}</li>`).join('')}</ol><div class="c70-grid"><section class="card"><small>Etapa ${pos + 1} de 4</small><h2>${['Desenhe a planta', 'Prepare a proposta', 'Registre a assinatura', 'Cadastre a obra'][pos]}</h2>${projeto(c)}</section><aside class="card">${desenho(c)}</aside></div></div>`
       );
     }
@@ -190,7 +191,7 @@
           const o = vinculo(c),
             i = c.historico?.length,
             prox = c.etapas[i]?.[0];
-          return `<a href="${link(c)}"><div><strong>${esc(c.nome)}</strong><small>${esc(c.cliente || 'Projeto de placas')}</small></div><div><b class="${tom(c)}">${status(c)}</b><small>${o ? prox || 'Entrega concluída' : ['Desenhar planta', 'Informar valor e escopo', 'Confirmar assinatura', 'Definir equipe e datas'][fases.indexOf(fase(c))]}</small></div><div>${o ? i + ' de ' + c.etapas.length + ' etapas' + barra(o.prog) : 'Preparação · ' + (1 + fases.indexOf(fase(c))) + '/4'}</div><span>→</span></a>`;
+          return `<div class="c70-linha"><a href="${link(c)}"><div><strong>${esc(c.nome)}</strong><small>${esc(c.cliente || 'Projeto de placas')}</small></div><div><b class="${tom(c)}">${status(c)}</b><small>${o ? prox || 'Entrega concluída' : ['Desenhar planta', 'Informar valor e escopo', 'Confirmar assinatura', 'Definir equipe e datas'][fases.indexOf(fase(c))]}</small></div><div>${o ? i + ' de ' + c.etapas.length + ' etapas' + barra(o.prog) : 'Preparação · ' + (1 + fases.indexOf(fase(c))) + '/4'}</div><span>→</span></a>${excluir(c)}</div>`;
         })
         .join('') || '<p class="empty">Nenhum projeto nesta seleção.</p>'
     }</div></div>`
@@ -252,7 +253,7 @@
     const saldo = c.parcelas.find((p) => p.saldo);
     const proximas = ['Entrada · 50%', 'Início da montagem · 25%', 'Ponto de telhado · 25%'];
     return (
-      APP.header(esc(o.nome), 'Casas 70% · ' + esc(c.cliente), acesso) +
+      APP.header(esc(o.nome), 'Casas 70% · ' + esc(c.cliente), acesso + excluir(c)) +
       `<div class="casas c70">
     <div class="card c70-progress"><div><strong>${o.prog}%</strong><span>${i} de ${c.etapas.length} etapas concluídas</span></div>${barra(o.prog)}<span>Previsão · ${dt(o.previsao)}</span></div>
     <div class="c70-grid"><div><section class="card c70-now"><small>${atual ? 'Próxima ação' : 'Encerramento'}</small>${acao}${saldo?.id ? `<a class="btn ghost" href="#parcelas" data-fin>Ver saldo de ${brl(saldo.saldo / 100)} ↓</a>` : ''}</section>

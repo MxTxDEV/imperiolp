@@ -94,7 +94,7 @@ npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalad
   Tudo é calculado a partir dos registros (decisão herdada do Segundo Cérebro).
 - **Custo da obra** = material consumido (saídas ao custo médio da época) + contas a pagar cuja categoria está marcada "entra no custo da obra".
   Compra de material para estoque **não** é custo da obra; vira custo quando o material é consumido.
-- **Nada importante é apagado**: baixa, movimentação e recebimento são *estornados* (cria o lançamento oposto, com motivo). Cadastros com histórico são *arquivados*.
+- **Operações comuns** preservam o histórico por estorno e arquivamento. O Administrador com acesso total também pode fazer uma exclusão definitiva, registrada em auditoria.
   Excluir só é permitido sem nenhum vínculo, e o sistema mostra o que está ligado.
 - **Status da obra é derivado dos passos** (Planejamento → Em andamento → Concluída); só "Pausada" é marcada à mão.
 - **Edição concorrente**: dois usuários editando o mesmo registro não se sobrescrevem; quem salva depois recebe aviso.
@@ -156,3 +156,12 @@ Em **Tipos de imóveis próprios**, renomear um tipo mantém os vínculos, inclu
 ### Valores de imóveis próprios
 
 O **Valor de compra** usa o valor de aquisição já cadastrado. Informe em **Valor gasto** a soma acumulada das demais despesas do imóvel, sem repetir o preço de compra. O **Valor total** é a soma automática desses dois campos. O cálculo considera o imóvel inteiro e independe do valor estimado e da participação da empresa. Os gastos são manuais até a integração com Obras.
+
+
+### Exclusão definitiva
+
+Em **Casas 70%**, use **Excluir** na lista ou no projeto, inclusive antes de salvar a planta. A mesma operação está disponível em **Obras**. Para outros registros, abra **Administração → Exclusões**, selecione o tipo e busque pelo nome, número ou identificador. A opção exige o acesso total (`*`) do Administrador.
+
+Revise os vínculos e digite **EXCLUIR**. O sistema confere a prévia novamente antes de gravar. Excluir uma casa remove o projeto, a obra, contratos, etapas, revisões, anexos, compras, movimentos e lançamentos vinculados, inclusive a entrada anterior à obra e as baixas já realizadas. A exclusão recalcula o estoque e altera os saldos internos. Se faltar estoque para desfazer uma entrada, a transação é cancelada. Arquivos são removidos após a confirmação do banco.
+
+Funcionários e outros cadastros compartilhados ficam preservados ao excluir uma obra. A auditoria e os backups existentes permanecem. A operação não cancela pagamentos bancários nem notas fiscais externas. Para corrigir uma operação real preservando o histórico, use o estorno.

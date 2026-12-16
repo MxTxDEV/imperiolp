@@ -24,6 +24,7 @@ const dataset = require('./services/dataset');
 const log = require('./log');
 require('./services/plantas').rotas(route);
 require('./services/casas').rotas(route);
+require('./services/exclusoes').rotas(route);
 require('./services/fotos-imoveis').rotas(route);
 require('./services/fotos-materiais').rotas(route);
 require('./services/socios').rotas(route);
