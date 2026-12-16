@@ -3,6 +3,11 @@ APP.editarSocios = (fm, reg) => {
   box.className = 'full im-socios';
   box.innerHTML = `<label class="chk"><input type="checkbox" id="possuiSocios"><span>Possui sócios?</span></label>
  <div hidden data-escolha>
+ <div class="im-parte">
+   <label>Participação da empresa (%)<input name="participacaoEmpresa" inputmode="decimal" placeholder="Ex. 60,5" aria-describedby="parteErro">
+   <span class="err" id="parteErro" data-err="participacaoEmpresa"></span></label>
+   <span class="sm mut" data-restante aria-live="polite"></span>
+ </div>
  <div class="im-topo"><strong>Sócios do imóvel</strong><a href="#/socios" target="_blank" rel="noopener">Abrir cadastro</a></div>
  <input type="search" placeholder="Buscar por nome" aria-label="Buscar sócios">
  <div data-lista></div>
@@ -15,6 +20,18 @@ APP.editarSocios = (fm, reg) => {
     lista = box.querySelector('[data-lista]'),
     status = box.querySelector('[aria-live]'),
     atualizar = box.querySelector('button');
+  const parte = fm.elements.participacaoEmpresa;
+  parte.value = reg.participacaoEmpresa == null ? '' : APP.num(reg.participacaoEmpresa);
+  function atualizarParte() {
+    const texto = parte.value.trim().replace(',', '.');
+    const valido = /^\d{1,2}(\.\d{1,2})?$/.test(texto) && Number(texto) > 0;
+    box.querySelector('[data-restante]').textContent = valido
+      ? 'Sócios em conjunto · ' + APP.num(100 - Number(texto)) + '%'
+      : 'Informe de 0,01% a 99,99%.';
+    return valido;
+  }
+  parte.oninput = atualizarParte;
+  atualizarParte();
   const selecionados = new Map((reg.socios || []).map((s) => [s.id, s]));
   let opcoes = [],
     carregado = false;
@@ -60,7 +77,8 @@ APP.editarSocios = (fm, reg) => {
   busca.oninput = render;
   toggle.checked = selecionados.size > 0;
   toggle.onchange = () => {
-    area.hidden = !toggle.checked;
+    area.hidden = parte.disabled = !toggle.checked;
+    parte.required = toggle.checked;
     if (toggle.checked && !carregado) carregar();
   };
   toggle.onchange();
@@ -69,6 +87,14 @@ APP.editarSocios = (fm, reg) => {
       busca.focus();
       APP.toast('Selecione pelo menos um sócio ou desmarque “Possui sócios?”.', 'erro');
       return false;
+    }
+    if (toggle.checked) {
+      if (!atualizarParte()) {
+        box.querySelector('#parteErro').textContent = 'Informe um percentual válido com até duas casas decimais.';
+        parte.focus();
+        return false;
+      }
+      dados.participacaoEmpresa = Number(parte.value.trim().replace(',', '.'));
     }
     dados.socios = toggle.checked ? [...selecionados.keys()] : [];
     return true;

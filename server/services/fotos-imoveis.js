@@ -63,7 +63,7 @@ function processar(base64) {
   return jpeg.encode({ width, height, data }, 82).data.toString('base64');
 }
 async function salvar(ctx) {
-  const { fotos, socios, ...dados } = ctx.body;
+  const { fotos, socios, participacaoEmpresa, ...dados } = ctx.body;
   const crud = require('../crud'),
     def = require('../entities').ENTIDADES.imoveis;
   const id = ctx.params.id;
@@ -88,11 +88,11 @@ async function salvar(ctx) {
     }
     let imovel = id;
     if (id) {
-      if ((items || socios !== undefined) && !('nome' in dados))
+      if ((items || socios !== undefined || participacaoEmpresa !== undefined) && !('nome' in dados))
         dados.nome = await q.val('SELECT nome FROM imoveis WHERE id=?', id);
       await crud.atualizar(def, id, dados, ctx);
     } else imovel = await crud.criar(def, dados, ctx);
-    await require('./socios').salvar(ctx, imovel, socios);
+    await require('./socios').salvar(ctx, imovel, socios, participacaoEmpresa);
     if (items) {
       const antigas = new Set((await q.all('SELECT id FROM fotos_imoveis WHERE imovel=?', imovel)).map((r) => r.id));
       const ids = [];

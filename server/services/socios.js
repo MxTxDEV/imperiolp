@@ -18,30 +18,44 @@ async function vinculos(rows, user, porSocio = false) {
   for (const { origem, ...item } of links) map.get(origem).push(item);
   return rows;
 }
-async function salvar(ctx, imovel, ids) {
-  if (ids === undefined) return;
+function percentual(valor) {
+  const texto = ['number', 'string'].includes(typeof valor) ? String(valor).trim().replace(',', '.') : '';
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(texto) || Number(texto) <= 0)
+    throw U.invalid({ participacaoEmpresa: 'Informe de 0,01% a 99,99% com até duas casas decimais.' });
+  return Number(texto);
+}
+
+async function salvar(ctx, imovel, ids, valor) {
+  if (ids === undefined && valor === undefined) return;
   if (!can(ctx.user, 'socios:ver')) throw U.forbidden();
+  const antes = new Set((await q.all('SELECT socio FROM imoveis_socios WHERE imovel=?', imovel)).map((r) => r.socio));
+  if (ids === undefined) ids = [...antes];
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length)
     throw U.bad('Seleção de sócios inválida.');
-  const antes = new Set((await q.all('SELECT socio FROM imoveis_socios WHERE imovel=?', imovel)).map((r) => r.socio));
+  const anterior = await q.val('SELECT participacaoEmpresa FROM imoveis WHERE id=?', imovel);
   const novos = ids.filter((id) => !antes.has(id)),
     atuais = new Set(ids);
   const removidos = [...antes].filter((id) => !atuais.has(id));
-  if (!novos.length && !removidos.length) return;
+
   for (const id of novos) {
     if (!(await q.val('SELECT ativo FROM socios WHERE id=? FOR SHARE', id)))
       throw U.bad('Escolha um sócio ativo no cadastro.');
     await q.run('INSERT INTO imoveis_socios(imovel,socio) VALUES(?,?)', imovel, id);
   }
   for (const id of removidos) await q.run('DELETE FROM imoveis_socios WHERE imovel=? AND socio=?', imovel, id);
+  if (!ids.length && valor != null) throw U.bad('Para informar a participação da empresa, selecione os sócios.');
+  const atual = ids.length ? percentual(valor === undefined ? anterior : valor) : null;
+  if (anterior !== atual)
+    await q.run('UPDATE imoveis SET participacaoEmpresa=? WHERE id=?', atual, imovel);
+  else if (!novos.length && !removidos.length) return;
   await audit(
     ctx,
     'editar',
     'imoveis',
     imovel,
     'Sócios do imóvel atualizados',
-    { socios: [...antes] },
-    { socios: ids },
+    { socios: [...antes], participacaoEmpresa: anterior },
+    { socios: ids, participacaoEmpresa: atual },
   );
 }
 function rotas(route) {

@@ -218,3 +218,18 @@
   flex: none;
   accent-color: var(--gold);
 }
+.im-parte {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.im-parte label, .im-parte input {
+  min-width: 0;
+  width: 100%;
+}
+.im-parte [data-restante] {
+  font-variant-numeric: tabular-nums;
+}

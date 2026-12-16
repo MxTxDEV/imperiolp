@@ -40,6 +40,11 @@ const { subir } = require('../helpers'),
     await p.getByLabel('Ana', { exact: true }).check();
     await p.fill('.im-socios [type=search]', 'joao');
     await p.getByLabel('João', { exact: true }).check();
+    const parte = '#frm [name=participacaoEmpresa]';
+    await p.click('#frmOk');
+    assert.ok(await p.locator('#parteErro').isVisible());
+    await p.fill(parte, '60,25');
+    assert.match(await p.innerText('[data-restante]'), /39,75%/);
     const file = {
       name: 'fachada.png',
       mimeType: 'image/png',
@@ -57,6 +62,7 @@ const { subir } = require('../helpers'),
     assert.deepEqual((await p.locator('tbody td').allTextContents()).slice(3, 8), [
       'Chácara', 'CH-002', 'Disponível', '001.234', 'AB-123',
     ]);
+    await p.getByRole('cell', { name: '60,25%', exact: true }).waitFor();
     await p.selectOption('[data-lsf="imoveis:tipo"]', 'Chácara');
     await p.click('.im-capa');
     await p.waitForFunction(() => document.querySelector('.im-palco img')?.naturalWidth > 0);
@@ -75,6 +81,8 @@ const { subir } = require('../helpers'),
     assert.equal(await p.inputValue('#frm [name=cno]'), '001.234');
     await p.fill('#frm [name=cno]', '000.456');
     await p.fill('#frm [name=cib]', 'XY-009');
+    assert.equal(await p.inputValue(parte), '60,25');
+    await p.fill(parte, '55');
     await p.locator('.im-socios').scrollIntoViewIfNeeded();
     await p.waitForSelector('.im-socios [data-lista] input');
     assert.equal(await p.locator('.im-socios [data-lista] input:checked').count(), 2);
@@ -85,6 +93,7 @@ const { subir } = require('../helpers'),
     await p.click('#frmOk');
     await p.getByText('1 foto', { exact: true }).waitFor();
     await p.reload();
+    await p.getByRole('cell', { name: '55%', exact: true }).waitFor();
     await p.getByRole('cell', { name: '000.456', exact: true }).waitFor();
     await p.getByRole('cell', { name: 'XY-009', exact: true }).waitFor();
     await p.click('.im-capa');

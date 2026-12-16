@@ -212,7 +212,10 @@ ACT.novoTipoImovel = () => dialogo('Novo tipo de imóvel',
   });
 PAGES.imoveis = () => APP.listPage({
   ent: 'imoveis', titulo: 'Imóveis próprios', sub: 'Busque por referência, nome, tipo, matrícula, CNO, CIB ou localização.',
-  cols: [APP.colunaFotos, ...APP.META.entidades.imoveis.lista, ...vinculados('socios', 'Sócios')],
+  cols: [APP.colunaFotos, ...APP.META.entidades.imoveis.lista.filter(k => k !== 'participacaoEmpresa'),
+    ...vinculados('socios', 'Sócios'),
+    ...(can('socios:ver') ? [{ h: 'Participação da empresa', o: 'participacaoEmpresa',
+      f: r => r.participacaoEmpresa != null ? num(r.participacaoEmpresa) + '%' : r.socios?.length ? 'Não informada' : '—' }] : [])],
   acoesTopo: can('imoveis:criar') ? '<button class="btn ghost" data-act="novoTipoImovel">+ Novo tipo</button>' : '',
   filtros: ['tipo', 'status'].map(k => ({ k, ...APP.META.entidades.imoveis.campos[k] })),
 });

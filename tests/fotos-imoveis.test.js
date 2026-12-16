@@ -54,17 +54,25 @@ test('Sócios · acesso, associação múltipla, histórico e restauração', as
     const { id: x } = await ok(a.post(s, { nome: 'Ana', documento: '52998224725' }));
     assert.equal((await a.post(s, { nome: 'Outro', documento: '52998224725' })).status, 422);
     const { id: y } = await ok(a.post(s, { nome: 'Bruno' }));
-    const { id } = await ok(a.post(p, { nome: 'Casa', socios: [x, y], fotos: [pic('Vista')] }));
+    for (const participacaoEmpresa of [undefined, null, -1, 0, 100, 101, '12.123', 'abc']) {
+      assert.equal((await a.post(p, { nome: 'Inválido', socios: [x], participacaoEmpresa })).status, 422);
+    }
+    assert.equal((await a.post(p, { nome: 'Sem sócio', participacaoEmpresa: 50 })).status, 400);
+    const { id } = await ok(a.post(p, { nome: 'Casa', socios: [x, y], participacaoEmpresa: '60,25', fotos: [pic('Vista')] }));
     const url = p + '/' + id;
     const row = await ok(a.get(url));
     assert.deepEqual(
       row.socios.map((o) => o.id),
       [x, y],
     );
+    assert.equal(row.participacaoEmpresa, 60.25);
+    assert.match((await ok(a.get(p + '/exportar.csv'))).toString(), /"60,25"/);
     assert.equal((await ok(a.get(s + '/' + x))).imoveis[0].id, id);
     const editor = await api.usuario('operador', ['imoveis:editar']);
     assert.equal((await editor.get(s + '/opcoes')).status, 403);
     assert.equal((await ok(editor.get(url))).socios, undefined);
+    assert.equal((await ok(editor.get(url))).participacaoEmpresa, null);
+    assert.equal((await editor.put(url, { versao: 1, participacaoEmpresa: 70 })).status, 403);
     assert.equal((await editor.put(url, { versao: 1, socios: [] })).status, 403);
     await ok(editor.put(url, { versao: 1, nome: 'Casa nova' }));
     assert.equal((await a.del(s + '/' + x)).status, 409);
@@ -73,9 +81,11 @@ test('Sócios · acesso, associação múltipla, histórico e restauração', as
     for (const socios of [[x], [y, y], ['invalido']])
       assert.equal((await a.post(p, { nome: 'Falha', socios })).status, 400);
     assert.equal((await ok(a.get(p))).total, 1);
-    await ok(a.put(url, { versao: 2, socios: [x] }));
+    assert.equal((await ok(a.get(url))).participacaoEmpresa, 60.25);
+    await ok(a.put(url, { versao: 2, socios: [x], participacaoEmpresa: 42.5 }));
     const backup = await ok(a.get('/api/backup/exportar'));
     await ok(a.put(url, { versao: 3, socios: [] }));
+    assert.equal((await ok(a.get(url))).participacaoEmpresa, null);
     await ok(a.del(s + '/' + x));
     await ok(a.del(url));
     await ok(a.post('/api/backup/importar', backup));
@@ -84,6 +94,7 @@ test('Sócios · acesso, associação múltipla, histórico e restauração', as
       (await ok(a.get(url))).socios.map((o) => o.id),
       [x],
     );
+    assert.equal((await ok(a.get(url))).participacaoEmpresa, 42.5);
     assert.deepEqual(await ok(a.get(url + '/fotos/' + row.fotos[0].id)), foto);
   } finally {
     await api.fechar();

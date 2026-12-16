@@ -108,7 +108,7 @@ JSON completo e restaurá-lo (o estado atual é guardado antes). Guarde cópias 
 
 ### Imóveis próprios e sócios
 
-Em **Comercial → Sócios**, cadastre pessoas ou empresas. Em **Imóveis próprios**, marque **Possui sócios?** e selecione um ou mais nomes. Para incluir alguém durante o preenchimento, use **Abrir cadastro** e depois **Atualizar lista**. Desmarcar a opção e salvar remove os vínculos daquele imóvel. Sócios vinculados podem ser arquivados e continuam no histórico.
+Em **Comercial → Sócios**, cadastre pessoas ou empresas. Em **Imóveis próprios**, marque **Possui sócios?** e selecione um ou mais nomes. Para incluir alguém durante o preenchimento, use **Abrir cadastro** e depois **Atualizar lista**. Informe a **Participação da empresa (%)** entre 0,01 e 99,99. O formulário calcula o saldo conjunto dos sócios. Imóveis com sócios cadastrados antes desta mudança aparecem com participação não informada até o preenchimento. Desmarcar a opção e salvar remove os vínculos e o percentual daquele imóvel. Sócios vinculados podem ser arquivados e continuam no histórico.
 
 Para gerenciar vínculos, o perfil precisa ver Sócios e poder criar ou editar imóveis. A galeria exige acesso a Imóveis próprios. Remover fotos já gravadas exige a permissão de exclusão do módulo.
 
