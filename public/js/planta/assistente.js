@@ -1,4 +1,7 @@
 // Distâncias em metros nos eixos. O desenho só muda ao confirmar.
+// Cômodos prontos com tamanhos usuais de mercado (pedido do Italo); só preenchem o formulário, tudo editável.
+const COMODOS = [['Quarto', 3, 3], ['Suíte', 3.5, 4], ['Banheiro', 1.5, 2.4], ['Cozinha', 3, 3.5], ['Sala', 4, 5], ['Lavanderia', 1.8, 2], ['Garagem', 3, 5.5]];
+const m2 = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function roomDialog(root, settings, anchored, commit, shared = null) {
   const dialog = document.createElement('dialog');
   dialog.className = 'pl-dimensions pl-room';
@@ -6,6 +9,7 @@ export function roomDialog(root, settings, anchored, commit, shared = null) {
   dialog.innerHTML = `<form>
  <h3 id="room-title">Cômodo por medidas</h3>
  <p>${anchored ? 'O ponto marcado será o canto inicial.' : 'O primeiro canto ficará na origem da planta.'} Medidas entre eixos das paredes.</p>
+ ${shared ? '' : `<div class="pl-presets" role="group" aria-label="Cômodos prontos">${COMODOS.map(([n, w, d], i) => `<button type="button" data-room="${i}">${n} · ${m2(w)} × ${m2(d)}</button>`).join('')}</div>`}
  <label>Nome do ambiente<input name="roomName" maxlength="60" placeholder="Ex. Sala de estar"></label>
  <div class="pl-pair">
  <label>Largura (m)<input name="w" inputmode="decimal" required></label>
@@ -33,6 +37,18 @@ export function roomDialog(root, settings, anchored, commit, shared = null) {
     f.dir.selectedIndex = shared.reverse ? 1 : 0;
   }
   const values = () => ['w', 'd', 'h', 't'].map((k) => Number(f[k].value.trim().replace(',', '.')));
+  const prontos = dialog.querySelector('.pl-presets');
+  if (prontos)
+    prontos.onclick = (e) => {
+      const b = e.target.closest('[data-room]');
+      if (!b) return;
+      const [nome, w, d] = COMODOS[+b.dataset.room];
+      f.w.value = m2(w);
+      f.d.value = m2(d);
+      if (!f.roomName.value.trim() || COMODOS.some(([n]) => n === f.roomName.value)) f.roomName.value = nome;
+      prontos.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+      dialog.dispatchEvent(new Event('input'));
+    };
   dialog.onclick = dialog.onkeydown = dialog.onchange = (e) => e.stopPropagation();
   dialog.oninput = (e) => {
     e.stopPropagation();
@@ -63,7 +79,7 @@ export function roomDialog(root, settings, anchored, commit, shared = null) {
         ? 'Área livre sem divisórias · ' + ((w - t) * (d - t)).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' m²'
         : 'Informe medidas válidas para visualizar a área.';
   };
-  form.querySelector('button').onclick = () => dialog.close();
+  form.querySelector('.pl-row button').onclick = () => dialog.close();
   form.onsubmit = (e) => {
     e.preventDefault();
     try {

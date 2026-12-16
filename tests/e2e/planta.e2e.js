@@ -37,6 +37,11 @@ const { chromium } = require('playwright'),
     await page.setViewportSize({ width: 390, height: 780 });
     await click('room');
     const room = page.locator('.pl-room');
+    // cômodos prontos: um clique preenche nome e medidas de mercado; altura e espessura já vêm no padrão (2,80 × 0,15)
+    await room.locator('[data-room="0"]').click();
+    assert.equal(await room.locator('[name=w]').inputValue(), '3,00');
+    assert.equal(await room.locator('[name=roomName]').inputValue(), 'Quarto');
+    assert.equal(await room.locator('[name=h]').inputValue(), '2.8');
     await room.locator('[name=roomName]').fill('Sala');
     for (const [k, v] of Object.entries({ w: '4', d: '3', h: '3', t: '0,1' })) await room.locator('[name=' + k + ']').fill(v);
     await room.locator('.primary').click();
@@ -52,13 +57,9 @@ const { chromium } = require('playwright'),
     await point(80, 120);
     assert.equal(await map.locator('.pl-anchor').count(), 1, 'O primeiro clique deve marcar o início mesmo sem medidas');
     await point(265, 120);
-    const dimensions = page.getByRole('dialog', { name: 'Medidas das paredes' });
-    await dimensions.waitFor();
-    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/medidas.png' });
-    await dimensions.getByLabel('Altura (m)').fill('3');
-    await dimensions.getByLabel('Espessura (m)').fill('0,12');
-    await dimensions.getByRole('button', { name: 'Aplicar e desenhar' }).click();
-    assert.equal(await map.locator('line[data-id]').first().getAttribute('stroke-width'), '0.12');
+    // planta nova já tem a parede padrão de mercado: desenha direto, sem pedir medidas
+    assert.equal(await page.getByRole('dialog', { name: 'Medidas das paredes' }).count(), 0, 'parede padrão dispensa a janela de medidas');
+    assert.equal(await map.locator('line[data-id]').first().getAttribute('stroke-width'), '0.15');
     await page.fill('[data-distance]', '3,2');
     await click('dir2');
     assert.equal(await map.locator('line[data-id]').count(), 2);
@@ -93,6 +94,10 @@ const { chromium } = require('playwright'),
     assert.equal(G.len(state.p.walls[1]), 3);
     assert.equal(G.model(state.p).rooms.length, 1);
     await tool('Porta');
+    // porta já vem pronta (porta interna 0,80 × 2,10, peitoril 0); outro modelo é um clique
+    assert.deepEqual(await Promise.all(['width', 'h', 'sill'].map((k) => page.locator('[data-key="' + k + '"]').first().inputValue())), ['0.8', '2.1', '0']);
+    await click('vao1');
+    assert.equal(await page.locator('[data-key="width"]').first().inputValue(), '0.9');
     await fill('width', 0.8);
     await fill('h', 2);
     await page.mouse.move(a + 180, b);
@@ -101,6 +106,7 @@ const { chromium } = require('playwright'),
     await page.mouse.move(a + 181, b);
     assert.ok(await page.locator('.pl-live.bad').isVisible());
     await tool('Janela');
+    assert.equal(await page.locator('[data-key="sill"]').first().inputValue(), '1', 'janela já vem com peitoril padrão');
     await fill('width', 1);
     await fill('h', 1);
     await fill('sill', 1);

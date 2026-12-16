@@ -21,6 +21,16 @@ const tools = {
   Medir: 'M2 16L16 2l6 6L8 22ZM6 12l3 3M10 8l3 3M14 4l3 3',
   Apagar: 'M3 15L15 3l6 6L9 21H8zM8 10l6 6M9 21h12',
 };
+// Medidas mais usadas no mercado (pedido do Italo): ponto de partida já pronto para clicar e desenhar; tudo continua editável no painel.
+const PADRAO_PAREDE = { h: 2.8, t: 0.15 };
+const comPadrao = (s) => ({ ...s, h: s.h ?? PADRAO_PAREDE.h, t: s.t ?? PADRAO_PAREDE.t });
+const MODELOS_VAO = {
+  Porta: [['Porta interna', 0.8, 2.1, 0], ['Porta de entrada', 0.9, 2.1, 0], ['Porta de banheiro', 0.7, 2.1, 0], ['Porta de correr', 1.2, 2.1, 0], ['Porta dupla', 1.6, 2.1, 0]],
+  Janela: [['Quarto e sala', 1.2, 1.2, 1.0], ['Sala ampla', 1.5, 1.2, 1.0], ['Cozinha', 1.2, 1.0, 1.1], ['Banheiro (basculante)', 0.6, 0.6, 1.5], ['Porta-janela', 1.5, 2.1, 0]],
+  Abertura: [['Passagem', 0.8, 2.1, 0], ['Passagem larga', 1.2, 2.1, 0], ['Passa-pratos', 1.0, 0.6, 1.1]],
+};
+const MODELOS_PAREDE = [['Parede externa', 2.8, 0.15, false], ['Parede interna', 2.8, 0.12, true], ['Muro', 2.0, 0.15, false]];
+const m2 = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const button = (cmd, label, cls = '') => `<button type="button" class="${cls}" data-c="${cmd}">${esc(label)}</button>`;
 const options = (arr, value) =>
   arr
@@ -94,7 +104,7 @@ export async function open(o, data) {
       items: [],
       gaps: [],
       labels: [],
-      settings: clone(data.catalog.settings),
+      settings: comPadrao(clone(data.catalog.settings)),
       panels: clone(data.catalog.panels),
     },
     m = G.model(p);
@@ -547,7 +557,8 @@ export async function open(o, data) {
         html =
           '<h3>' +
           tool +
-          '</h3><p>Informe as medidas e clique no centro do vão sobre uma parede.</p>' +
+          '</h3>' +
+          modelosVao(tool) +
           form('draft', draft, gapFields);
       else if (['Pilar', 'Varanda', 'Escada'].includes(tool))
         html =
@@ -568,6 +579,7 @@ export async function open(o, data) {
       else
         html =
           '<h3>Padrão de desenho</h3>' +
+          (edit ? modelosParede(s) : '') +
           form('settings', s, [
             ...panels(),
             ['h', 'Altura da parede (m)'],
@@ -994,12 +1006,24 @@ export async function open(o, data) {
     draft.kind = k;
     if (k === 'Pilar') Object.assign(draft, { width: p.settings.postX, depth: p.settings.postY, h: p.settings.h });
     if (k === 'Telhado') Object.assign(draft, roofDraft());
-    if (['Porta', 'Abertura'].includes(k)) draft.sill = 0;
+    if (MODELOS_VAO[k]) usarModelo(k, 0);
     if (layout === '3D') switchView('Dividida');
     else paint();
     if (innerWidth <= 680)
       root.classList.toggle('fold', !['Porta', 'Janela', 'Abertura', 'Pilar', 'Escada', 'Varanda', 'Telhado'].includes(k));
   }
+  function usarModelo(k, i) {
+    const [nome, width, h, sill] = MODELOS_VAO[k][i];
+    Object.assign(draft, { width, h, sill, type: nome });
+  }
+  const modelosVao = (k) =>
+    `<p class="pl-hint">Modelos prontos (medidas mais usadas no mercado). Escolha um e clique sobre a parede; dá para ajustar as medidas abaixo.</p><div class="pl-presets">${MODELOS_VAO[k]
+      .map(([nome, w, h, sill], i) => button('vao' + i, `${nome} · ${m2(w)} × ${m2(h)}${sill ? ' · peitoril ' + m2(sill) : ''}`, draft.type === nome && draft.width === w && draft.h === h && draft.sill === sill ? 'sel' : ''))
+      .join('')}</div>`;
+  const modelosParede = (st) =>
+    `<p class="pl-hint">Paredes prontas (medidas mais usadas no mercado):</p><div class="pl-presets">${MODELOS_PAREDE.map(([nome, h, t, interna], i) =>
+      button('pw' + i, `${nome} · ${m2(h)} × ${m2(t)}`, st.h === h && st.t === t && !!st.internal === interna ? 'sel' : ''),
+    ).join('')}</div>`;
   function requestDimensions(end) {
     const dialog = document.createElement('dialog');
     dialog.className = 'pl-dimensions';
@@ -1014,8 +1038,8 @@ export async function open(o, data) {
     </form>`;
     const form = dialog.querySelector('form');
     const { height, thickness } = form.elements;
-    height.value = p.settings.h ?? '';
-    thickness.value = p.settings.t ?? '';
+    height.value = p.settings.h ?? PADRAO_PAREDE.h;
+    thickness.value = p.settings.t ?? PADRAO_PAREDE.t;
     dialog.onclick = dialog.onkeydown = dialog.onchange = (e) => e.stopPropagation();
     form.querySelector('button').onclick = () => dialog.close();
     dialog.onclose = () => {
@@ -1432,7 +1456,7 @@ export async function open(o, data) {
       }
       roomDialog(
         root,
-        wall || p.settings,
+        wall || comPadrao(p.settings),
         !!start,
         (dx, dy, h, t, name) => {
           const n = clone(p),
@@ -1585,6 +1609,14 @@ export async function open(o, data) {
     try {
       if (k?.startsWith('dir')) return directed(+k.slice(3));
       if (b.dataset.tool) return configure(b.dataset.tool);
+      if (/^vao\d+$/.test(k) && MODELOS_VAO[tool]) {
+        usarModelo(tool, +k.slice(3));
+        return paint();
+      }
+      if (/^pw\d+$/.test(k)) {
+        const [, h, t, internal] = MODELOS_PAREDE[+k.slice(2)];
+        return mutate((n) => Object.assign(n.settings, { h, t, internal }));
+      }
       if (Object.hasOwn(commands, k)) return await commands[k]();
       if (['done', 'undone', 'wallDone', 'baseDone'].includes(k)) return await record(k);
       if (k.startsWith('pick')) {

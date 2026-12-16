@@ -6,6 +6,18 @@ Abra **Obras → detalhe → Planta da obra**. No cadastro também é possível 
 
 Para começar com um ambiente retangular, escolha **Cômodo por medidas**. Informe o nome, largura e comprimento entre eixos, altura e espessura das paredes. Confira a área livre estimada e confirme. Para começar em um canto específico, selecione **Cômodo**, toque no ponto da grade e use **Definir medidas**. A direção indica para onde o ambiente cresce.
 
+### Medidas prontas (padrão de mercado)
+
+Tudo já vem preenchido com as medidas mais usadas no mercado; basta clicar e, se precisar, ajustar depois no painel:
+
+- **Paredes:** planta nova nasce com 2,80 m de altura e 0,15 m de espessura (o padrão publicado pela empresa vale por cima). Em **Desenho** há atalhos: parede externa 2,80 × 0,15, parede interna 2,80 × 0,12 e muro 2,00 × 0,15. Planta antiga sem medida mostra a janela de medidas já preenchida.
+- **Cômodos:** em **Cômodo por medidas**, um clique preenche nome e tamanho — quarto 3,00 × 3,00, suíte 3,50 × 4,00, banheiro 1,50 × 2,40, cozinha 3,00 × 3,50, sala 4,00 × 5,00, lavanderia 1,80 × 2,00, garagem 3,00 × 5,50.
+- **Portas** (peitoril 0): interna 0,80 × 2,10 (já vem escolhida), entrada 0,90 × 2,10, banheiro 0,70 × 2,10, de correr 1,20 × 2,10, dupla 1,60 × 2,10.
+- **Janelas:** quarto e sala 1,20 × 1,20 com peitoril 1,00 (já vem escolhida), sala ampla 1,50 × 1,20 / 1,00, cozinha 1,20 × 1,00 / 1,10, banheiro basculante 0,60 × 0,60 / 1,50, porta-janela 1,50 × 2,10 / 0.
+- **Aberturas:** passagem 0,80 × 2,10 (já vem escolhida), passagem larga 1,20 × 2,10, passa-pratos 1,00 × 0,60 com peitoril 1,10.
+
+São pontos de partida usuais, não substituem o projeto: confira com o projeto arquitetônico e as normas da obra. Telhas continuam sem valor pronto (informadas pelo usuário).
+
 Para desenhar por trechos, escolha **Desenhar perímetro** e marque o primeiro ponto. Digite o comprimento em metros (por exemplo, 3,20) na barra sobre a grade e toque numa seta. Repita para cada lado e use **Fechar traçado** para ligar ao início ou **Concluir** para deixar aberto. Para retomar, selecione uma parede e escolha uma das pontas.
 
 Ao posicionar uma porta ou janela com o mouse, confira as folgas laterais e a largura na grade. Verde indica que o vão cabe. Em vermelho, ajuste a posição ou as medidas antes de inserir.
@@ -15,7 +27,7 @@ Ao posicionar uma porta ou janela com o mouse, confira as folgas laterais e a la
 1. Marque dois pontos com Parede, Cômodo ou Perímetro. Se faltarem medidas, informe a altura e a espessura na janela e confirme em **Aplicar e desenhar**. Para definir os valores antes de desenhar, em **Desenho**, informe a altura e a espessura das paredes em metros ou selecione uma placa cadastrada. Para preparar um catálogo, use **Projeto → Nova placa** e preencha os dados técnicos. Quem possui permissão de configuração pode publicar os padrões da empresa. Cada projeto guarda uma cópia.
 2. Selecione **Parede**, clique no início, indique a direção com o cursor e digite a distância em metros. Enter confirma e Esc encerra. Shift trava o eixo e Alt suspende o encaixe. **Cômodo** usa dois cantos opostos.
 3. Clique dentro de um ambiente fechado para nomeá-lo. Confira a classificação interna ou externa dos trechos. Selecione uma parede para alterar suas medidas ou arraste uma extremidade para deslocar o encontro.
-4. Para inserir **Porta** ou **Janela**, informe as dimensões e clique no centro do vão sobre a parede. Para mover um vão, arraste-o com **Selecionar**.
+4. Para inserir **Porta** ou **Janela**, escolha um modelo pronto (o mais comum já vem marcado) ou ajuste as dimensões e clique no centro do vão sobre a parede. Para mover um vão, arraste-o com **Selecionar**.
 5. Em **Referência**, importe uma imagem ou uma página de PDF. Marque dois pontos e indique a distância entre eles em metros. A página é rasterizada. A escala depende dos pontos escolhidos.
 6. Para comparar desenho e volume, clique em **Dividida**. Em 3D, arraste para girar e use Shift + arrastar para deslocar. A roda aproxima e afasta. Sem WebGL 2, use a vista 2D.
 7. Ctrl/Cmd + Z desfaz, Ctrl/Cmd + Shift + Z refaz, Ctrl/Cmd + C e V copiam e colam. Ctrl/Cmd + S salva. O histórico de revisões fica em **Versões**.

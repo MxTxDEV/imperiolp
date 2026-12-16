@@ -467,3 +467,12 @@
 .pl-editor .pl-room{padding:14px}
 .pl-editor .pl-room label{margin:7px 0}
 }
+
+/* modelos prontos (portas, janelas, aberturas, paredes e cômodos) */
+.pl-presets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.pl-presets button{font:inherit;font-size:.74rem;line-height:1.25;padding:6px 9px;border:1px solid var(--line);border-radius:calc(8px*var(--rk,1));background:var(--panel2);color:var(--txt);cursor:pointer;text-align:left}
+.pl-presets button:hover{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
+.pl-presets button.sel{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--panel2))}
+.pl-presets button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.pl-hint{font-size:.74rem;color:var(--mut);margin:4px 0 0}
+.pl-editor .pl-room .pl-presets button{min-height:0;padding:5px 9px}
