@@ -13,6 +13,8 @@ PAGES.admin = async () => {
   const ab = abas(); if (!ab.length) return '<div class="card empty">Sem acesso.</div>'; const tab = ab.some(([t]) => t === state.tab.admin) ? state.tab.admin : ab[0][0], h = header('Administração', 'Usuários, perfis de acesso, histórico de alterações, configurações e cópias de segurança.') + tabsHTML(tab, ab);
   if (tab === 'Usuários') return h + await usuarios(); if (tab === 'Perfis') return h + await perfis(); if (tab === 'Auditoria') return h + await auditoria(); if (tab === 'Configurações') return h + await config(); return h + await backup();
 };
+PAGES.usuarios = async () => header('Usuários', 'Gerencie os acessos e as sessões de cada usuário.') + await usuarios();
+PAGES.perfis = async () => header('Perfis de acesso', 'Defina permissões compartilhadas por função.') + await perfis();
 async function usuarios() {
   const us = await API.get('/api/usuarios');
   const busca = APP.state.q.trim().toLowerCase();

@@ -73,3 +73,29 @@ test('Tipos, referência, CNO e CIB nos cadastros', async (t) => {
   await ok(a.post('/api/auth/login', { email: 'admin@teste.com', senha: 'SenhaForte123' }));
   assert.equal((await ok(a.get(path + '/' + id))).tipo, 'Chácara');
 });
+
+test('Cadastro de tipos mantém vínculos e respeita permissões', async (t) => {
+  const api = await subir();
+  t.after(() => api.fechar());
+  const { admin: a, ok } = api;
+  const leitor = await api.usuario('Leitor', ['imoveis:ver']);
+  const ops = '/api/tipos-imoveis?nome=',
+    lista = '/api/imoveis/tipos';
+  await ok(a.post(lista, { nome: 'Loja' }));
+  const { id } = await ok(a.post('/api/imoveis', { nome: 'Loja A', tipo: 'Loja' }));
+  const url = '/api/imoveis/' + id;
+  await ok(a.post(url + '/arquivar'));
+  const reg = await ok(a.get(url));
+  assert.equal(Number((await ok(leitor.get(lista))).find((t) => t.nome === 'Loja').total), 1);
+  assert.equal((await leitor.put(ops + 'Loja', { nome: 'Sala' })).status, 403);
+  assert.equal((await leitor.del(ops + 'Loja')).status, 403);
+  assert.equal((await a.del(ops + 'Loja')).status, 409);
+  assert.equal((await a.del(ops + 'Terreno')).status, 409);
+  assert.equal((await a.put(ops + 'Loja', { nome: 'Casa' })).status, 422);
+  await ok(a.put(ops + 'Loja', { nome: 'Loja térrea' }));
+  const novo = await ok(a.get(url));
+  assert.equal(novo.tipo, 'Loja térrea');
+  assert.equal(novo.versao, reg.versao + 1);
+  await ok(a.del(url));
+  await ok(a.del(ops + encodeURIComponent(novo.tipo)));
+});

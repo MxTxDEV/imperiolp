@@ -131,3 +131,9 @@ Desmarque **Permitir login** para suspender uma conta. Para exigir novo login se
 Em **Imóveis próprios**, use a coluna **Documentos** ou **Adicionar documentos** no formulário. Ao salvar o cadastro, os anexos seguem um por vez. Se algum envio falhar, o imóvel continua salvo e a janela permite reenviar os arquivos pendentes. Cada arquivo aceita até 15 MB. PDF, PNG, JPEG, GIF e WebP reconhecidos podem abrir em nova aba. Outros formatos são entregues para download. Confira a procedência antes de abrir os arquivos.
 
 É preciso ver Imóveis próprios e Documentos. Envio e exclusão usam, respectivamente, as permissões de criar e excluir de Documentos. O banco armazena metadados e a verificação de integridade. Os originais ficam no volume persistente de uploads. Inclua o volume no backup junto com o banco.
+
+### Telas de cadastro
+
+Em **Módulos → Cadastros**, cada cartão abre uma página própria. A seção reúne Sócios, Tipos de imóveis próprios, Clientes, Unidades, Materiais, Fornecedores, Funcionários, Categorias financeiras, Caixas e bancos, Operações fiscais, Documentos, Usuários e Perfis de acesso. Cada página respeita as permissões do módulo correspondente. Os atalhos das telas operacionais continuam disponíveis.
+
+Em **Tipos de imóveis próprios**, renomear um tipo mantém os vínculos, inclusive de imóveis arquivados. A exclusão só é permitida quando o tipo está sem uso. Terreno é o padrão e fica protegido.

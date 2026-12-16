@@ -188,6 +188,14 @@ PAGES.funcionarios = () => {
     cols: [{ k: 'nome', h: 'Nome', o: 'nome', f: r => `<span class="avatar">${APP.initials(r.nome)}</span><b>${esc(r.nome)}</b>` }, 'cargo', 'vinculo', { h: 'Situação', f: r => pill(r.status) }, 'obraId'].concat(ver ? ['salario'] : []).concat(['admissao', 'telefone']) });
 };
 const vinculados = (k,h) => can(k+':ver') ? [{h, f:r=>r[k]?.map(v=>esc(v.nome)+(v.ativo?'':' (arquivado)')).join(', ')||'—'}] : [];
+PAGES.materiais = () => listPage({ ent: 'materiais', titulo: 'Materiais', sub: 'Cadastre os insumos e defina o estoque mínimo.',
+  filtros: [{ k:'categoria', label:'Categoria', opcoes:APP.META.entidades.materiais.campos.categoria.opcoes }] });
+PAGES.clientes = () => listPage({ ent: 'clientes', titulo: 'Clientes', sub: 'Dados cadastrais e contatos de pessoas e empresas.' });
+PAGES.unidades = () => listPage({ ent:'unidades', titulo:'Unidades', sub:'Unidades e valores de tabela por empreendimento.',
+  cols: ['empId','codigo','tipo','area','valorTabela','status'],
+  filtros: [{ k: 'empId', label: 'Empreendimento', ref: 'empreendimentos' }, { k: 'status', label: 'Situação', opcoes: ['Disponível','Reservada','Vendida','Bloqueada'] }] });
+PAGES.categoriasFin = () => listPage({ ent:'categoriasFin', titulo:'Categorias financeiras', sub:'Receitas, despesas e composição do custo das obras.' });
+PAGES.bancos = () => listPage({ ent:'bancos', titulo:'Caixas e bancos', sub:'Contas disponíveis para pagamentos e recebimentos.' });
 PAGES.socios = () => APP.listPage({ ent:'socios', titulo:'Sócios', sub:'Pessoas e empresas que participam dos imóveis próprios.', cols:[...APP.META.entidades.socios.lista,...vinculados('imoveis','Imóveis próprios')] });
 APP.tipoImovel = fm => {
   const select = fm.elements.tipo;
@@ -210,14 +218,44 @@ ACT.novoTipoImovel = () => dialogo('Novo tipo de imóvel',
     await API.post('/api/imoveis/tipos', { nome: fm.elements.nome.value });
     await feito('Tipo cadastrado.');
   });
+PAGES['tipos-imoveis'] = async () => {
+  const tipos = await API.get('/api/imoveis/tipos');
+  const busca = state.q.toLowerCase().trim();
+  const itens = tipos.filter(t => t.nome.toLowerCase().includes(busca));
+  const novo = can('imoveis:criar') ? '<button class="btn" data-act="novoTipoImovel">+ Novo tipo</button>' : '';
+  return header('Tipos de imóveis próprios', 'A contagem inclui os imóveis arquivados. Renomear um tipo atualiza todos os imóveis vinculados.',
+    '<a href="#/imoveis" class="btn ghost">Imóveis próprios</a>' + novo) +
+    (itens.length ? `<div class="tw"><table><thead><tr><th>Tipo</th><th>Imóveis vinculados</th><th>Ações</th></tr></thead>
+    <tbody>${itens.map(({nome,total}) => `<tr><td><b>${esc(nome)}</b></td><td><span class="tipo-quantidade">${num(total)}</span><span class="tipo-legenda"> ${Number(total)===1?"imóvel":"imóveis"}</span></td><td>
+    ${nome==='Terreno' ? '<span class="sm mut">Tipo padrão</span>' : `<div class="acts">
+      ${can('imoveis:editar') ? `<button class="btn ghost sm" data-act="renomearTipo" data-id="${esc(nome)}">Renomear</button>` : ''}
+      ${can('imoveis:excluir') && !Number(total) ? `<button class="btn red sm" data-act="excluirTipo" data-id="${esc(nome)}">Excluir</button>` : ''}
+    </div>`}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Nenhum tipo encontrado.</div>');
+};
+const tipoUrl = nome => '/api/tipos-imoveis' + API.qs({ nome });
+ACT.renomearTipo = nome => dialogo('Renomear tipo de imóvel',
+  lbl('Nome do tipo', 'nome', `<input name="nome" maxlength="80" required value="${esc(nome)}">`,1) +
+  '<p class="full sm mut">A alteração vale para todos os imóveis que usam esse tipo.</p>', 'Salvar', async fm => {
+    const novo = fm.elements.nome.value.trim();
+    await API.put(tipoUrl(nome), {nome:novo});
+    const st=APP.listState('imoveis');
+    if(st.filtros.tipo===nome) delete st.filtros.tipo;
+    await feito('Tipo atualizado.');
+  });
+ACT.excluirTipo = nome => confirmBox(`Excluir o tipo <b>${esc(nome)}</b>?`, () => agir(async () => {
+  await API.del(tipoUrl(nome));
+  const st=APP.listState('imoveis');
+  if(st.filtros.tipo===nome) delete st.filtros.tipo;
+},'Tipo excluído.'),'Excluir');
 PAGES.imoveis = () => APP.listPage({
   ent: 'imoveis', titulo: 'Imóveis próprios', sub: 'Busque por referência, nome, tipo, matrícula, CNO, CIB ou localização.',
-  cols: [APP.colunaFotos, ...APP.META.entidades.imoveis.lista.filter(k => k !== 'participacaoEmpresa'),
-    ...(can('documentos:ver') ? [APP.colunaDocumentos] : []),
+  cols: [APP.colunaFotos, ...(can('documentos:ver') ? [APP.colunaDocumentos] : []),
+    ...APP.META.entidades.imoveis.lista.filter(k => k !== 'participacaoEmpresa'),
     ...vinculados('socios', 'Sócios'),
     ...(can('socios:ver') ? [{ h: 'Participação da empresa', o: 'participacaoEmpresa',
       f: r => r.participacaoEmpresa != null ? num(r.participacaoEmpresa) + '%' : r.socios?.length ? 'Não informada' : '—' }] : [])],
-  acoesTopo: can('imoveis:criar') ? '<button class="btn ghost" data-act="novoTipoImovel">+ Novo tipo</button>' : '',
+  acoesTopo: '<a class="btn ghost" href="#/tipos-imoveis">Gerenciar tipos</a>' +
+    (can('imoveis:criar') ? '<button class="btn ghost" data-act="novoTipoImovel">+ Novo tipo</button>' : ''),
   filtros: ['tipo', 'status'].map(k => ({ k, ...APP.META.entidades.imoveis.campos[k] })),
 });
 PAGES.fornecedores = () => APP.listPage({ ent: 'fornecedores', titulo: 'Fornecedores', sub: 'Parceiros de materiais e serviços: prazos e contatos.', cols: [{ k: 'nome', h: 'Fornecedor', o: 'nome', f: r => `<span class="avatar">${APP.initials(r.nome)}</span><b>${esc(r.nome)}</b>` }, 'documento', 'categoria', { h: 'Prazo', o: 'prazo', f: r => r.prazo + ' dias' }, 'telefone', 'email', { h: 'Materiais', f: r => S.materiais.filter(m => m.forn === r.id).length }] });

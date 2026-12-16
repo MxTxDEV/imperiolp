@@ -14,7 +14,7 @@ const ROAD = {
   // financeiro: moeda rolando pela linha
   'Financeiro e fiscal': `<span class="road-move road-roda">${SV('fi-moeda', '0 0 24 24', 14, 14, '<circle cx="12" cy="12" r="9"/><path d="M14.5 8.8h-3.4a1.8 1.8 0 0 0 0 3.6h1.8a1.8 1.8 0 0 1 0 3.6H9.5M12 6.5v11"/>')}</span>`,
   // pessoas: bonequinho caminhando
-  'Pessoas e cadastros': `<span class="road-move road-anda">${SV('pe-pessoa', '0 0 24 24', 15, 15, '<circle cx="12" cy="4" r="2"/><path d="M12 6.5v7"/><path class="pe-b1" d="M12 8.5v4.5"/><path class="pe-b2" d="M12 8.5v4.5"/><path class="pe-p1" d="M12 13.5v7.5"/><path class="pe-p2" d="M12 13.5v7.5"/>')}</span>`,
+  'Cadastros': `<span class="road-move road-anda">${SV('pe-pessoa', '0 0 24 24', 15, 15, '<circle cx="12" cy="4" r="2"/><path d="M12 6.5v7"/><path class="pe-b1" d="M12 8.5v4.5"/><path class="pe-b2" d="M12 8.5v4.5"/><path class="pe-p1" d="M12 13.5v7.5"/><path class="pe-p2" d="M12 13.5v7.5"/>')}</span>`,
   // gestão: gráfico de barras subindo e descendo
   'Gestão': SV('road-fix road-graf', '0 0 24 22', 18, 16, '<path d="M2 21.5h20"/><rect class="ge-b1" x="4" y="12" width="3.5" height="9" rx=".4"/><rect class="ge-b2" x="10.25" y="7" width="3.5" height="14" rx=".4"/><rect class="ge-b3" x="16.5" y="3" width="3.5" height="18" rx=".4"/>'),
 };
@@ -25,6 +25,15 @@ const DESC = {
   dashboard: 'Indicadores de obras, vendas, estoque e finanças, com filtros, comparação de períodos e insights.',
   casas: 'Projetos de placas, plantas, recebimentos e etapas de execução.',
   obras: 'Obras em tabela, orçamento e custo e, dentro de cada obra, o andamento: passos, avanço, materiais e equipe.',
+  clientes: 'Dados e contatos de pessoas e empresas.',
+  unidades: 'Unidades por empreendimento, áreas, valores e disponibilidade.',
+  'tipos-imoveis': 'Crie e organize os tipos usados em Imóveis próprios.',
+  materiais: 'Insumos, unidades de medida, fornecedores e estoque mínimo.',
+  categoriasFin: 'Categorias de receita e despesa e composição do custo da obra.',
+  bancos: 'Caixas e contas bancárias usadas nos pagamentos e recebimentos.',
+  'operacoes-fiscais': 'Tributação das operações de venda de materiais e serviços.',
+  usuarios: 'Contas de usuário, acesso individual, bloqueios e sessões.',
+  perfis: 'Conjuntos de permissões compartilhados entre usuários.',
   socios: 'Cadastro de sócios, contatos e imóveis vinculados.',
   imoveis: 'Imóveis próprios, documentos, fotos, matrículas, localização e valores.',
   empreendimentos: 'Condomínios e loteamentos, unidades, tabela de preços e situação de venda.',
@@ -41,14 +50,15 @@ const DESC = {
   fornecedores: 'Cadastro de fornecedores, prazos e histórico de compras.',
   tarefas: 'Pendências por obra, prioridade e prazo.',
   diario: 'Registro diário da obra: clima, equipe, serviços e ocorrências.',
-  documentos: 'Alvarás, projetos, contratos e laudos anexados, com controle de validade.',
+  documentos: 'Anexos e controle de vencimentos.',
   admin: 'Usuários, perfis de acesso, auditoria, configurações e backup.',
 };
 const GRUPOS = [
   ['Obras e operação', ['casas', 'obras', 'estoque', 'orcamentos', 'compras', 'contratos', 'diario', 'tarefas']],
-  ['Comercial', ['empreendimentos', 'imoveis', 'socios', 'vendas']],
+  ['Comercial', ['empreendimentos', 'imoveis', 'vendas']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
-  ['Pessoas e cadastros', ['funcionarios', 'fornecedores', 'documentos']],
+  ['Cadastros', ['socios', 'tipos-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios',
+    'categoriasFin', 'bancos', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],
   ['Gestão', ['dashboard', 'admin']],
 ];
 

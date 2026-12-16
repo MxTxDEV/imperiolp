@@ -56,10 +56,10 @@ const { subir } = require('../helpers'),
     await p.click('[data-capa]');
     await p.click('#frmOk');
     await p.waitForSelector('.im-capa img');
-    assert.deepEqual((await p.locator('thead th').allTextContents()).slice(3, 8), [
+    assert.deepEqual((await p.locator('thead th').allTextContents()).slice(4, 9), [
       'Tipo', 'Referência', 'Situação', 'CNO da obra', 'CIB',
     ]);
-    assert.deepEqual((await p.locator('tbody td').allTextContents()).slice(3, 8), [
+    assert.deepEqual((await p.locator('tbody td').allTextContents()).slice(4, 9), [
       'Chácara', 'CH-002', 'Disponível', '001.234', 'AB-123',
     ]);
     await p.getByRole('cell', { name: '60,25%', exact: true }).waitFor();

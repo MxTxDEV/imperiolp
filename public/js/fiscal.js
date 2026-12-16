@@ -184,6 +184,7 @@ function coletar(tipo, f) {
 
 /* ============================ OPERAÇÕES FISCAIS ============================ */
 const NFSE_OPS = { tribISSQN: [['1', 'Operação tributável'], ['4', 'Não incidência']], tpRetISSQN: [['1', 'ISS não retido'], ['2', 'Retido pelo tomador'], ['3', 'Retido pelo intermediário']], opSimpNac: [['1', 'Não optante pelo Simples Nacional'], ['2', 'Optante — MEI'], ['3', 'Optante — ME/EPP']], regApTribSN: [['', '— (só para ME/EPP)'], ['1', 'Tributos federais e municipal pelo Simples Nacional'], ['2', 'Federais pelo Simples; ISSQN fora do Simples'], ['3', 'Tributos federais e municipal fora do Simples']], regEspTrib: [['0', 'Nenhum'], ['1', 'Ato cooperado (cooperativa)'], ['2', 'Estimativa'], ['3', 'Microempresa municipal'], ['4', 'Notário ou registrador'], ['5', 'Profissional autônomo'], ['6', 'Sociedade de profissionais'], ['9', 'Outros']] };
+PAGES['operacoes-fiscais'] = async () => header('Operações fiscais', 'Cadastros para emissão de NF-e e NFS-e.') + await operacoes();
 async function operacoes() {
   const ops = await API.get('/api/fiscal/operacoes');
   const resumo = o => (o.tipo === 'NFSE' ? `Cód. ${esc(o.params.cTribNac)} · ISS ${o.params.pAliq ? esc(o.params.pAliq) + '%' : 'definido pelo município'} · ${o.params.tpRetISSQN === '1' ? 'não retido' : 'retido'}` : `${esc(o.params.naturezaOperacao)} · CFOP ${esc(o.params.cfopInState)}/${esc(o.params.cfopOutState)}`);
