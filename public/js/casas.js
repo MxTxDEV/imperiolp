@@ -134,8 +134,55 @@
   const vinculo = (c) => APP.S.obras.find((o) => o.id === c.obra);
   const lista = () => APP.S.casas.filter((c) => !c.obra || vinculo(c));
   const link = (c) => '#/casas?id=' + c.id;
-  const status = (c) => (c.obra ? filtro(c) : fase(c));
-  const tom = (c) => (c.parcelas.some((p) => p.saldo) ? 'espera' : c.obra ? 'feito' : 'rascunho');
+  const colunas = [...fases, 'Em execução', 'Aguardando pagamento', 'Entregues'];
+  const filtros = ['Todos', 'Projetos', ...colunas.slice(4)];
+  const proxima = ['Desenhar planta', 'Definir valor e escopo', 'Confirmar assinatura', 'Definir equipe e datas'];
+  function cartao(c) {
+    const o = vinculo(c), pos = fases.indexOf(fase(c)), i = c.historico?.length || 0;
+    const pendente = c.parcelas.find(p => p.saldo);
+    const acao = !o ? proxima[pos] : pendente ? 'Conferir pagamento' : c.etapas[i]?.[0] || 'Entrega concluída';
+    const progresso = o ? i + ' de ' + c.etapas.length + ' etapas' : 'Preparação · ' + (pos + 1) + '/4';
+    const detalhe = pendente ? (can('financeiro:ver') ? brl(pendente.saldo / 100) + ' a receber' : 'Pagamento pendente')
+      : o ? 'Previsão · ' + dt(o.previsao) : c.rev ? 'Planta · rev. ' + c.rev : 'Nova planta';
+    return `<article class="c70-ticket">
+      <a href="${link(c)}" draggable="false">
+        <strong>${esc(c.nome)}</strong><small>${esc(c.cliente || 'Projeto de placas')}</small>
+        <span class="c70-meta${pendente ? ' espera' : ''}">${esc(detalhe)}</span>
+        <span class="c70-status">${progresso}${o ? '<b>' + o.prog + '%</b>' : ''}</span>
+        <span class="c70-track"><i style="width:${o ? o.prog : (pos+1)*25}%"></i></span>
+        <span class="c70-action">${esc(acao)} <span aria-hidden="true">→</span></span>
+      </a>
+      ${can('*') ? `<button class="c70-remove" data-excluir="casas" data-registro="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}" title="Excluir projeto">🗑️</button>` : ''}
+    </article>`;
+  }
+  function quadro(todos, filtroAtual) {
+    const q = APP.state.q.trim().toLowerCase();
+    const grupos = colunas.map(() => []);
+    for (const c of todos) {
+      if (![c.nome, c.cliente, vinculo(c)?.endereco].join(' ').toLowerCase().includes(q)) continue;
+      grupos[colunas.indexOf(c.obra ? filtro(c) : fase(c))].push(c);
+    }
+    const visivel = (f, i) => f === 'Todos' || (f === 'Projetos' ? i < fases.length : colunas[i] === f);
+    const total = f => grupos.reduce((n, cards, i) => n + (visivel(f,i) ? cards.length : 0), 0);
+    const indices = colunas.map((_, i) => i).filter(i => visivel(filtroAtual, i));
+    const coluna = i => `<section class="c70-lane lane-${i}" aria-label="${colunas[i]}">
+      <header><h3>${colunas[i]}</h3><b>${grupos[i].length}</b></header>
+      <div class="c70-stack">${grupos[i].map(cartao).join('') || '<p class="c70-empty">Sem projetos</p>'}</div>
+    </section>`;
+    return `<div class="c70-toolbar">
+      <nav class="c70-tabs" aria-label="Filtrar obras">${filtros.map(f =>
+        `<a href="#/casas?f=${encodeURIComponent(f)}" ${f === filtroAtual ? 'aria-current="page"' : ''}>${f} <b>${total(f)}</b></a>`).join('')}</nav>
+      ${indices.length>1 ? `<select class="c70-jump" aria-label="Ir para etapa"><option value="">Ir para etapa</option>${indices.map(i=>`<option value="${i}">${colunas[i]} (${grupos[i].length})</option>`).join('')}</select>` : ''}
+    </div>
+    ${total(filtroAtual) ? '' : '<p class="empty">Nenhum projeto nesta seleção.</p>'}
+    <div class="c70-board" role="region" aria-label="Kanban de Casas 70%" tabindex="0">${indices.map(coluna).join('')}</div>`;
+  }
+  document.addEventListener('change', e => {
+    if (!e.target.matches('.c70-jump') || !e.target.value) return;
+    const lane = document.querySelector('.c70-board .lane-' + Number(e.target.value));
+    lane?.scrollIntoView({ block:'nearest', inline:'start' });
+    e.target.value = '';
+  });
   const barra = (p) => `<progress value="${p}" max="100" aria-label="Avanço da obra">${p}%</progress>`;
   const excluir = c => can('*') ? `<button class="btn red sm" data-excluir="casas" data-registro="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` : '';
   const acesso = '<a class="btn ghost" href="#/casas">← Casas 70%</a>';
@@ -171,11 +218,7 @@
         `<div class="casas c70"><ol class="c70-flow">${fases.map((s, i) => `<li class="${i === pos ? 'agora' : i < pos ? 'feito' : ''}">${i < pos ? '✓' : i + 1} · ${s}</li>`).join('')}</ol><div class="c70-grid"><section class="card"><small>Etapa ${pos + 1} de 4</small><h2>${['Desenhe a planta', 'Prepare a proposta', 'Registre a assinatura', 'Cadastre a obra'][pos]}</h2>${projeto(c)}</section><aside class="card">${desenho(c)}</aside></div></div>`
       );
     }
-    const f = params.get('f') || 'Todos',
-      q = APP.state.q.toLowerCase();
-    const rows = todos.filter(
-      (c) => (f === 'Todos' || filtro(c) === f) && [c.nome, c.cliente, vinculo(c)?.endereco].join(' ').toLowerCase().includes(q),
-    );
+    const f = filtros.includes(params.get('f')) ? params.get('f') : 'Todos';
     return (
       APP.header(
         'Casas 70%',
@@ -184,17 +227,7 @@
       ) +
       `<div class="casas c70">
     ${can('obras:criar') ? `<div class="card c70-start"><div><small>Novo projeto</small><h2>Comece pela planta</h2><p>Desenhe, prepare a proposta e registre o contrato.</p></div>${form(null, input('projeto', 'Nome do projeto'), 'Criar planta')}</div>` : ''}
-    <nav class="c70-tabs" aria-label="Filtrar obras">${['Todos', 'Projetos', 'Em execução', 'Aguardando pagamento', 'Entregues'].map((k) => `<a href="#/casas?f=${encodeURIComponent(k)}" ${f === k ? 'aria-current="page"' : ''}>${k} <b>${todos.filter((c) => k === 'Todos' || filtro(c) === k).length}</b></a>`).join('')}</nav>
-    <div class="card c70-list">${
-      rows
-        .map((c) => {
-          const o = vinculo(c),
-            i = c.historico?.length,
-            prox = c.etapas[i]?.[0];
-          return `<div class="c70-linha"><a href="${link(c)}"><div><strong>${esc(c.nome)}</strong><small>${esc(c.cliente || 'Projeto de placas')}</small></div><div><b class="${tom(c)}">${status(c)}</b><small>${o ? prox || 'Entrega concluída' : ['Desenhar planta', 'Informar valor e escopo', 'Confirmar assinatura', 'Definir equipe e datas'][fases.indexOf(fase(c))]}</small></div><div>${o ? i + ' de ' + c.etapas.length + ' etapas' + barra(o.prog) : 'Preparação · ' + (1 + fases.indexOf(fase(c))) + '/4'}</div><span>→</span></a>${excluir(c)}</div>`;
-        })
-        .join('') || '<p class="empty">Nenhum projeto nesta seleção.</p>'
-    }</div></div>`
+    ${quadro(todos,f)}</div>`
     );
   };
   APP.casaDetalhe = (o, c) => {

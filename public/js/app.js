@@ -620,9 +620,6 @@ const setPin = v => { pinned = v; document.querySelector('.app').classList.toggl
 setPin(pinned); $('#btnPin').onclick = () => setPin(!pinned);
 $('#btnMenu').onclick = () => $('#side').classList.toggle('open');
 $('#btnReset').onclick = () => confirmBox('Restaurar os dados de exemplo? Todos os dados que você cadastrou serão substituídos.', () => { S = seedData(); save(); render(); toast('Dados de exemplo restaurados'); }, 'Restaurar');
-let theme = 'dark'; try { theme = localStorage.getItem('imperio_theme') || 'dark'; } catch (e) {}
-document.documentElement.dataset.theme = theme;
-$('#btnTheme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = theme; try { localStorage.setItem('imperio_theme', theme); } catch (e) {} };
 HOLO.init({ esc, dt });
 FIN.init({ S: () => S, nm, esc, brl, brlS, dt, daysTo, header, pill, table, match, render });
 BI.init({ S: () => S, by, nm, esc, brl, brlS, num, dt, daysTo, prog, isLate, low, pill, COLOR, header, modal, closeModal, toast, render, openObra });

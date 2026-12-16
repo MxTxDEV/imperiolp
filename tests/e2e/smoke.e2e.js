@@ -61,15 +61,16 @@ const db = require('../../server/db');
       assert.ok(await p.locator('#q').isVisible());
       assert.ok(await p.evaluate(()=>document.querySelector('.top').scrollWidth<=innerWidth));
     }
-    /* Aparência: só visual — ícones em linha, sem ícones (botões do topo não somem), cantos e letra, e a escolha persiste */
     await p.setViewportSize({ width: 1280, height: 800 }); await ir('modulos');
-    await p.click('#btnAparencia'); await p.click('[data-ap=icones][data-v=linha]'); await p.click('[data-ap=cantos][data-v=quadrado]'); await p.click('[data-ap=peso][data-v=fina]');
-    assert.ok(await p.evaluate(() => { const s = document.querySelector('.mod-ic .emj svg'); return !!s && getComputedStyle(s).display !== 'none'; }), 'ícones em linha aparecem nos módulos');
-    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.mod-tile')).borderTopLeftRadius), '0px', 'cantos quadrados');
-    await p.click('[data-ap=icones][data-v=nenhum]'); await p.keyboard.press('Escape');
-    assert.ok(await p.evaluate(() => ['btnBell', 'btnTheme'].every(id => { const s = document.querySelector('#' + id + ' .emj svg'); return s && getComputedStyle(s).display !== 'none'; })), 'sem ícones: botões do topo continuam com ícone');
+    await p.evaluate(() => {
+      localStorage.setItem('imperio_aparencia', JSON.stringify({icones:'nenhum',peso:'grossa',fonte:'inter'}));
+      localStorage.setItem('imperio_theme','light');
+    });
     await p.reload(); await p.waitForSelector('.mod-tile');
-    assert.deepEqual(await p.evaluate(() => [document.documentElement.dataset.icones, document.documentElement.dataset.cantos, document.documentElement.dataset.peso]), ['nenhum', 'quadrado', 'fina'], 'aparência persiste');
+    assert.equal(await p.locator('#btnAparencia,#btnTheme,[data-ap]').count(),0);
+    assert.ok(await p.locator('.mod-ic .emj svg').first().isVisible());
+    assert.match(await p.evaluate(()=>getComputedStyle(document.body).fontFamily),/^Outfit/);
+    assert.equal(await p.evaluate(()=>getComputedStyle(document.body).fontWeight),'300');
     await ir('orcamentos');
     await p.click('[data-act=orcNovo]');
     for (const tipo of ['Mat', 'Forn']) {

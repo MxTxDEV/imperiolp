@@ -28,6 +28,12 @@ const { chromium } = require('playwright'),
     await page.click('.mod-tile[href="#/casas"]');
     const fill = (n, v) => page.fill('.casas [name="' + n + '"]', v),
       submit = () => page.click('.casas form:last-of-type button[type=submit] >> nth=-1');
+    const voltar = async coluna => {
+      await page.locator('.page-h a[href="#/casas"]').click();
+      await page.waitForSelector('.lane-' + coluna + ' .c70-ticket');
+      assert.equal(await page.locator('.c70-ticket').count(),1);
+      await page.click('.lane-' + coluna + ' .c70-ticket a');
+    };
     await fill('projeto', 'Casa modelo');
     await submit();
     await page.click('[data-c=room]');
@@ -47,6 +53,7 @@ const { chromium } = require('playwright'),
     await page.click('[data-c=close]');
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/projeto.png' });
     await page.waitForSelector('[data-previa] svg');
+    await voltar(1);
     await fill('cliente', 'Cliente');
     await fill('escopo', 'Casa');
     await page.click('[data-incluir]');
@@ -54,6 +61,8 @@ const { chromium } = require('playwright'),
     await page.fill('.c70-item input:last-of-type', '100,00');
     assert.equal(await page.inputValue('[name=valor]'), '100,00');
     await submit();
+    await page.waitForSelector('a[download]');
+    await voltar(2);
     const download = page.waitForEvent('download');
     await page.click('a[download]');
     assert.match((await download).suggestedFilename(), /proposta.*pdf/);
@@ -61,6 +70,8 @@ const { chromium } = require('playwright'),
     await fill('contrato', 'Contrato 1');
     await page.selectOption('.casas [name=cat]', 'cat_venda');
     await submit();
+    await page.waitForSelector('[name=endereco]');
+    await voltar(3);
     await fill('endereco', 'Rua teste');
     await fill('previsao', '2030-01-01');
     for (const n of ['jonathan', 'carlos']) {
@@ -69,10 +80,12 @@ const { chromium } = require('playwright'),
     }
     await submit();
     await page.waitForSelector('.casas [data-act=cBaixa]');
+    await voltar(5);
     await page.waitForSelector('.casas section h3.down');
     await page.click('.casas [data-act=cBaixa]');
     await page.click('#frmOk');
     await page.waitForSelector('[name=agenda]');
+    await voltar(4);
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/fluxo.png' });
     await page.fill('[name=agenda]', '2030-01-01');
     await submit();
@@ -100,7 +113,9 @@ const { chromium } = require('playwright'),
     await page.locator('a[href="#/casas"]').first().click();
     await page.getByText('Entrega concluída').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.click('.c70-list [data-excluir]');
+    await page.selectOption('.c70-jump','6');
+    assert.equal(await page.locator('.c70-lane').count(),7);
+    await page.click('.lane-6 [data-excluir]');
     await page.getByText('Baixas financeiras',{exact:false}).waitFor();
     assert.ok(await page.isDisabled('#apagarRegistro'));
     await page.fill('#confirmarExclusao','EXCLUIR');
