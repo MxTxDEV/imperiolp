@@ -137,3 +137,7 @@ Em **Imóveis próprios**, use a coluna **Documentos** ou **Adicionar documentos
 Em **Módulos → Cadastros**, cada cartão abre uma página própria. A seção reúne Sócios, Tipos de imóveis próprios, Clientes, Unidades, Materiais, Fornecedores, Funcionários, Categorias financeiras, Caixas e bancos, Operações fiscais, Documentos, Usuários e Perfis de acesso. Cada página respeita as permissões do módulo correspondente. Os atalhos das telas operacionais continuam disponíveis.
 
 Em **Tipos de imóveis próprios**, renomear um tipo mantém os vínculos, inclusive de imóveis arquivados. A exclusão só é permitida quando o tipo está sem uso. Terreno é o padrão e fica protegido.
+
+### Valores de imóveis próprios
+
+O **Valor de compra** usa o valor de aquisição já cadastrado. Informe em **Valor gasto** a soma acumulada das demais despesas do imóvel, sem repetir o preço de compra. O **Valor total** é a soma automática desses dois campos. O cálculo considera o imóvel inteiro e independe do valor estimado e da participação da empresa. Os gastos são manuais até a integração com Obras.

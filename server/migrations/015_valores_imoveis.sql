@@ -1,0 +1,2 @@
+ALTER TABLE imoveis ADD COLUMN valorGastoC BIGINT NOT NULL DEFAULT 0 CHECK (valorGastoC >= 0);
+ALTER TABLE imoveis ADD COLUMN valorTotalC BIGINT GENERATED ALWAYS AS (valorAquisicaoC + valorGastoC) STORED;

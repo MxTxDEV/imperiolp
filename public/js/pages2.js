@@ -197,6 +197,35 @@ PAGES.unidades = () => listPage({ ent:'unidades', titulo:'Unidades', sub:'Unidad
 PAGES.categoriasFin = () => listPage({ ent:'categoriasFin', titulo:'Categorias financeiras', sub:'Receitas, despesas e composição do custo das obras.' });
 PAGES.bancos = () => listPage({ ent:'bancos', titulo:'Caixas e bancos', sub:'Contas disponíveis para pagamentos e recebimentos.' });
 PAGES.socios = () => APP.listPage({ ent:'socios', titulo:'Sócios', sub:'Pessoas e empresas que participam dos imóveis próprios.', cols:[...APP.META.entidades.socios.lista,...vinculados('imoveis','Imóveis próprios')] });
+APP.valoresImovel = fm => {
+  const compra = fm.elements.valorAquisicao, gasto = fm.elements.valorGasto;
+  const grupo = document.createElement('section');
+  grupo.className = 'full im-valores';
+  grupo.setAttribute('aria-label', 'Investimento no imóvel');
+  grupo.innerHTML = `<div class="im-total"><span>Valor total</span><output aria-live="polite"></output></div>
+    <small>Compra + gastos acumulados. Informe os gastos sem incluir o preço de compra.</small>`;
+  fm.elements.status.closest('label').after(grupo);
+  grupo.prepend(compra.closest('label'), gasto.closest('label'));
+  const total = grupo.querySelector('output');
+  const valido = v => Number.isFinite(v) && v >= 0 && v <= 1e11 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+  const ler = el => el.value.trim() ? parseMoney(el.value) : 0;
+  const campos = [compra, gasto];
+  for (const el of campos) {
+    const formatar = () => {
+      const valor = ler(el);
+      if (valido(valor)) el.value = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+    formatar();
+    el.addEventListener('blur', formatar);
+    el.addEventListener('focus', () => { if (ler(el) === 0) el.select(); });
+  }
+  function calcular() {
+    const valores = campos.map(ler);
+    total.value = valores.every(valido) ? brl(valores.reduce((s,v) => s + Math.round(v * 100), 0) / 100) : 'Confira os valores';
+  }
+  grupo.addEventListener('input', calcular);
+  calcular();
+};
 APP.tipoImovel = fm => {
   const select = fm.elements.tipo;
   select.add(new Option('+ Cadastrar novo tipo', ''));
@@ -250,7 +279,8 @@ ACT.excluirTipo = nome => confirmBox(`Excluir o tipo <b>${esc(nome)}</b>?`, () =
 PAGES.imoveis = () => APP.listPage({
   ent: 'imoveis', titulo: 'Imóveis próprios', sub: 'Busque por referência, nome, tipo, matrícula, CNO, CIB ou localização.',
   cols: [APP.colunaFotos, ...(can('documentos:ver') ? [APP.colunaDocumentos] : []),
-    ...APP.META.entidades.imoveis.lista.filter(k => k !== 'participacaoEmpresa'),
+    ...APP.META.entidades.imoveis.lista.filter(k => k !== 'participacaoEmpresa').map(k =>
+      k === 'valorTotal' ? { h: 'Valor total (R$)', o: k, f: r => `<strong class="im-soma">${brl(r.valorTotal)}</strong>` } : k),
     ...vinculados('socios', 'Sócios'),
     ...(can('socios:ver') ? [{ h: 'Participação da empresa', o: 'participacaoEmpresa',
       f: r => r.participacaoEmpresa != null ? num(r.participacaoEmpresa) + '%' : r.socios?.length ? 'Não informada' : '—' }] : [])],

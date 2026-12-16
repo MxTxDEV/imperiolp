@@ -137,7 +137,10 @@ async function openForm(ent, id, opts) {
     try { const r = id ? await API.put(`/api/${ent}/${id}`, dados) : await API.post(`/api/${ent}`, dados); closeModal(); if (anexos.length) APP.documentosImovel(id || r.id, dados.nome, anexos); await reload(); render(); toast(id ? 'Alterações salvas.' : 'Cadastro criado: ' + E.rotulo.toLowerCase() + '.'); if (opts.aoSalvar) opts.aoSalvar(r && r.id || id); if(fm.querySelector("#abrirPlanta:checked")) APP.planta(id||r.id); }
     catch (e) { b.disabled = false; if (e.status === 422 && Object.keys(e.erros).length) { mostrarErros(fm, e.erros); toast('Corrija os campos destacados.', 'erro'); } else falha(e); }
   };
-  if (ent === "imoveis" && can("imoveis:criar")) APP.tipoImovel(fm);
+  if (ent === 'imoveis') {
+    APP.valoresImovel(fm);
+    if (can('imoveis:criar')) APP.tipoImovel(fm);
+  }
   $('#frmOk').onclick = ok; fm.onsubmit = e => { e.preventDefault(); ok(); };
 }
 APP.openForm = openForm;

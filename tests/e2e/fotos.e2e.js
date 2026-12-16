@@ -35,6 +35,11 @@ const { subir } = require('../helpers'),
     await p.fill('#frm [name=referencia]', 'CH-002');
     await p.fill('#frm [name=cno]', '001.234');
     await p.fill('#frm [name=cib]', 'AB-123');
+    await p.fill('[name=valorAquisicao]', '120.000,10');
+    await p.fill('[name=valorGasto]', '5.500,25');
+    assert.match(await p.innerText('.im-total output'), /125\.500,35/);
+    await p.locator('.im-valores').scrollIntoViewIfNeeded();
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/valores.png' });
     await p.check('#possuiSocios');
     await p.click('#frmOk');
     await p.getByLabel('Ana', { exact: true }).check();
@@ -63,6 +68,7 @@ const { subir } = require('../helpers'),
       'Chácara', 'CH-002', 'Disponível', '001.234', 'AB-123',
     ]);
     await p.getByRole('cell', { name: '60,25%', exact: true }).waitFor();
+    assert.match(await p.innerText('.im-soma'), /125\.500,35/);
     await p.selectOption('[data-lsf="imoveis:tipo"]', 'Chácara');
     await p.click('.im-capa');
     await p.waitForFunction(() => document.querySelector('.im-palco img')?.naturalWidth > 0);
@@ -82,6 +88,11 @@ const { subir } = require('../helpers'),
     await p.fill('#frm [name=cno]', '000.456');
     await p.fill('#frm [name=cib]', 'XY-009');
     assert.equal(await p.inputValue(parte), '60,25');
+    assert.equal(await p.inputValue('[name=valorAquisicao]'), '120.000,10');
+    await p.fill('[name=valorGasto]', '7.000,60');
+    assert.match(await p.innerText('.im-total output'), /127\.000,70/);
+    await p.locator('.im-valores').scrollIntoViewIfNeeded();
+    await shot('valores-celular');
     await p.fill(parte, '55');
     await p.locator('.im-socios').scrollIntoViewIfNeeded();
     await p.waitForSelector('.im-socios [data-lista] input');
@@ -93,6 +104,7 @@ const { subir } = require('../helpers'),
     await p.click('#frmOk');
     await p.getByText('1 foto', { exact: true }).waitFor();
     await p.reload();
+    await p.getByText(/127\.000,70/).first().waitFor();
     await p.getByRole('cell', { name: '55%', exact: true }).waitFor();
     await p.getByRole('cell', { name: '000.456', exact: true }).waitFor();
     await p.getByRole('cell', { name: 'XY-009', exact: true }).waitFor();

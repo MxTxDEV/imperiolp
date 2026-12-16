@@ -132,7 +132,10 @@ async function salvarConfig(ctx, d) {
 const TABELAS = ['roles', 'users', 'meta', 'tipos_imoveis', 'imoveis', 'fotos_imoveis', 'socios', 'imoveis_socios', 'empreendimentos', 'clientes', 'unidades', 'fornecedores', 'materiais', 'obras', 'funcionarios', 'passos', 'passoMateriais', 'pedidos', 'pedidoItens', 'movimentacoes', 'categoriasFin', 'bancos', 'contratos', 'vendas', 'medicoes', 'folhas', 'folhaItens', 'contas', 'liquidacoes', 'tarefas', 'diario', 'documentos', 'alocacoes', 'operacoesFiscais', 'fiscalConfig', 'notasFiscais', 'notasFiscaisHist', 'orcamentos', 'orcamentoItens', 'orcamentoForns', 'orcamentoPrecos', 'basesplanta', 'plantas', 'execucoes', 'modelos', 'casas', 'parcelasCasa', 'auditLog'];
 const bdir = () => { const d = path.join(cfg.dataDir, 'backups'); fs.mkdirSync(d, { recursive: true }); return d; };
 /** Lê todas as tabelas de uma vez só (visão consistente, sem gravações no meio). */
-async function lerTudo(comAuditoria) { return tx(async () => { const t = {}; for (const n of TABELAS) { if (n === 'auditLog' && !comAuditoria) continue; t[n] = await q.all(`SELECT * FROM ${n}`); if (n === 'fiscalConfig') t[n].forEach(r => { r.apiKeyEnc = null; }); }   // a chave de API do ID Fiscal nunca vai para backup: depois de restaurar, digite-a de novo
+async function lerTudo(comAuditoria) { return tx(async () => { const t = {}; for (const n of TABELAS) { if (n === 'auditLog' && !comAuditoria) continue; t[n] = await q.all(`SELECT * FROM ${n}`);
+    // O PostgreSQL recalcula a coluna gerada na restauração.
+    if (n === 'imoveis') t[n].forEach(r => { delete r.valorTotalC; });
+    if (n === 'fiscalConfig') t[n].forEach(r => { r.apiKeyEnc = null; }); }   // a chave de API do ID Fiscal nunca vai para backup: depois de restaurar, digite-a de novo
    return t; }); }
 /** Cópia de segurança em arquivo (JSON compactado) dentro do volume de dados; pode ser enviada de volta em "Importar backup". */
 async function snapshot(prefixo) {
