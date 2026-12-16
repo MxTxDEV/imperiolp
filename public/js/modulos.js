@@ -25,7 +25,8 @@ const DESC = {
   dashboard: 'Indicadores de obras, vendas, estoque e finanças, com filtros, comparação de períodos e insights.',
   casas: 'Projetos de placas, plantas, recebimentos e etapas de execução.',
   obras: 'Obras em tabela, orçamento e custo e, dentro de cada obra, o andamento: passos, avanço, materiais e equipe.',
-  imoveis: 'Cadastro patrimonial de imóveis próprios, matrículas, localização, áreas e valores.',
+  socios: 'Cadastro de sócios, contatos e imóveis vinculados.',
+  imoveis: 'Imóveis próprios, fotos, matrículas, localização, áreas e valores.',
   empreendimentos: 'Condomínios e loteamentos, unidades, tabela de preços e situação de venda.',
   vendas: 'Clientes, reservas, vendas de unidades e parcelas a receber.',
   estoque: 'Materiais, entradas, saídas, ajustes, custo médio e estoque mínimo.',
@@ -45,7 +46,7 @@ const DESC = {
 };
 const GRUPOS = [
   ['Obras e operação', ['casas', 'obras', 'estoque', 'orcamentos', 'compras', 'contratos', 'diario', 'tarefas']],
-  ['Comercial', ['empreendimentos', 'imoveis', 'vendas']],
+  ['Comercial', ['empreendimentos', 'imoveis', 'socios', 'vendas']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
   ['Pessoas e cadastros', ['funcionarios', 'fornecedores', 'documentos']],
   ['Gestão', ['dashboard', 'admin']],

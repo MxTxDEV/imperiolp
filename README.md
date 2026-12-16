@@ -105,3 +105,11 @@ data/              dados em execução (não vai para o Git)
 
 O sistema guarda uma cópia automática a cada 6 horas (as 14 últimas) em `data/backups/`. Em *Administração → Backup* é possível baixar um arquivo
 JSON completo e restaurá-lo (o estado atual é guardado antes). Guarde cópias fora da máquina.
+
+### Imóveis próprios e sócios
+
+Em **Comercial → Sócios**, cadastre pessoas ou empresas. Em **Imóveis próprios**, marque **Possui sócios?** e selecione um ou mais nomes. Para incluir alguém durante o preenchimento, use **Abrir cadastro** e depois **Atualizar lista**. Desmarcar a opção e salvar remove os vínculos daquele imóvel. Sócios vinculados podem ser arquivados e continuam no histórico.
+
+Para gerenciar vínculos, o perfil precisa ver Sócios e poder criar ou editar imóveis. A galeria exige acesso a Imóveis próprios. Remover fotos já gravadas exige a permissão de exclusão do módulo.
+
+Use **Adicionar fotos** para selecionar até 12 imagens por imóvel (JPG, PNG ou WebP de até 25 MB cada). Escolha a capa, informe legendas se desejar e salve. O navegador converte as imagens para JPEG com até 1920 pixels no lado maior e 900 KB. Guarde os originais separadamente. As versões otimizadas, miniaturas e vínculos entram no backup. O limite de envio para restaurar um backup é de 128 MiB.

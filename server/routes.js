@@ -23,6 +23,8 @@ const dataset = require('./services/dataset');
 const log = require('./log');
 require('./services/plantas').rotas(route);
 require('./services/casas').rotas(route);
+require('./services/fotos-imoveis').rotas(route);
+require('./services/socios').rotas(route);
 
 const eu = u => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, permissoes: u.permissoes, senhaTemp: u.senhaTemp });
 const novoCookie = (token, usuario) => ({ __cookie: auth.cookieHeader(token, require('./config').sessionHours * 3600), data: { usuario: eu(usuario) } });
@@ -121,7 +123,7 @@ route('PUT', '/api/config', { perm: 'admin:config' }, async ctx => { await admin
 route('GET', '/api/backup/lista', { perm: 'admin:backup' }, async () => await admin.listarBackups());
 route('POST', '/api/backup/snapshot', { perm: 'admin:backup' }, async ctx => { const s = await admin.snapshot('manual'); return { nome: s.nome, tamanho: s.tamanho }; });
 route('GET', '/api/backup/exportar', { perm: 'admin:backup' }, async ctx => { const d = await admin.exportarJson(ctx); return { __raw: true, status: 200, body: Buffer.from(JSON.stringify(d)), headers: { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="imperio-backup-${U.hoje()}.json"`, 'Cache-Control': 'no-store' } }; });
-route('POST', '/api/backup/importar', { perm: 'admin:backup', raw: true }, async ctx => { let d; try { const buf = ctx.rawBody[0] === 0x1f && ctx.rawBody[1] === 0x8b ? require('zlib').gunzipSync(ctx.rawBody) : ctx.rawBody; d = JSON.parse(buf.toString('utf8')); } catch (_) { throw U.bad('O arquivo não é um JSON válido.'); } return await admin.importarJson(ctx, d); });
+route('POST', '/api/backup/importar', { perm: 'admin:backup', raw: true, maxRaw: 128 * 1024 * 1024 }, async ctx => { let d; try { const buf = ctx.rawBody[0] === 0x1f && ctx.rawBody[1] === 0x8b ? require('zlib').gunzipSync(ctx.rawBody) : ctx.rawBody; d = JSON.parse(buf.toString('utf8')); } catch (_) { throw U.bad('O arquivo não é um JSON válido.'); } return await admin.importarJson(ctx, d); });
 route('POST', '/api/admin/exemplo', { perm: 'admin:backup' }, async ctx => { await require('./seed').carregarExemplo(ctx); return { ok: true }; });
 
 /* ---------- cadastros genéricos (por último, para não encobrir rotas próprias) ---------- */

@@ -130,8 +130,8 @@ async function openForm(ent, id, opts) {
   const planta = ent === 'obras' && can('obras:ver') ? '<label class="full chk"><input id="abrirPlanta" type="checkbox"><span>Abrir planta da obra após salvar</span></label>' : '';
   modal(titulo, `<form class="form" id="frm" data-ent="${ent}" novalidate>${campos.map(([k, d]) => campoHTML(k, d, reg[k], opts.opcoes)).join('')}${planta}</form>${id && E.arquivavel && reg.ativo === false ? '<p class="sm down" style="margin-top:12px">Este registro está arquivado.</p>' : ''}`,
     `<button class="btn ghost" data-close>Cancelar</button><button class="btn" id="frmOk">Salvar</button>`, campos.length > 10);
-  const fm = $('#frm'), ok = async () => {
-    const b = $('#frmOk'); b.disabled = true; const dados = lerCampos(fm, E.campos, !id); if (id) dados.versao = reg.versao;
+  const fm = $('#frm'), fotos = ent==='imoveis' ? APP.editarFotos(fm,reg) : null, socios = ent==='imoveis' && can('socios:ver') ? APP.editarSocios(fm,reg) : null, ok = async () => {
+    const b = $('#frmOk'); if (b.disabled) return; const dados = lerCampos(fm, E.campos, !id); if (socios && !socios(dados)) return; b.disabled = true; if (id) dados.versao = reg.versao; fotos?.(dados);
     try { const r = id ? await API.put(`/api/${ent}/${id}`, dados) : await API.post(`/api/${ent}`, dados); closeModal(); await reload(); render(); toast(id ? 'Alterações salvas.' : 'Cadastro criado: ' + E.rotulo.toLowerCase() + '.'); if (opts.aoSalvar) opts.aoSalvar(r && r.id || id); if(fm.querySelector("#abrirPlanta:checked")) APP.planta(id||r.id); }
     catch (e) { b.disabled = false; if (e.status === 422 && Object.keys(e.erros).length) { mostrarErros(fm, e.erros); toast('Corrija os campos destacados.', 'erro'); } else falha(e); }
   };
@@ -189,7 +189,7 @@ document.addEventListener('change', e => { const s = e.target.closest('[data-lsf
 Object.assign(APP, { listState: lst });
 
 /* ---------- roteador e desenho ---------- */
-const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', 'Painel geral', 'painel'], ['casas', '🏠', 'Casas 70%', 'obras'], ['obras', '🏗️', 'Obras', 'obras'], ['empreendimentos', '🏢', 'Condomínios', 'empreendimentos'], ['imoveis', '🏠', 'Imóveis próprios', 'imoveis'], ['vendas', '🤝', 'Vendas e clientes', 'vendas'], ['estoque', '📦', 'Estoque e insumos', 'estoque'], ['compras', '🛒', 'Compras', 'compras'], ['orcamentos', '🧮', 'Orçamentos', 'orcamentos'],
+const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', 'Painel geral', 'painel'], ['casas', '🏠', 'Casas 70%', 'obras'], ['obras', '🏗️', 'Obras', 'obras'], ['empreendimentos', '🏢', 'Condomínios', 'empreendimentos'], ['imoveis', '🏠', 'Imóveis próprios', 'imoveis'], ['socios', '👥', 'Sócios', 'socios'], ['vendas', '🤝', 'Vendas e clientes', 'vendas'], ['estoque', '📦', 'Estoque e insumos', 'estoque'], ['compras', '🛒', 'Compras', 'compras'], ['orcamentos', '🧮', 'Orçamentos', 'orcamentos'],
   ['contratos', '📑', 'Contratos', 'contratos'], ['contas', '🧾', 'Contas a pagar/receber', 'financeiro'], ['financeiro', '💰', 'Financeiro', 'financeiro'], ['fiscal', '📃', 'Notas fiscais', 'fiscal'], ['folha', '👷', 'Folha', 'folha'], ['funcionarios', '🪪', 'Funcionários', 'funcionarios'], ['fornecedores', '🚚', 'Fornecedores', 'fornecedores'], ['tarefas', '✅', 'Tarefas', 'tarefas'], ['diario', '📓', 'Diário de obra', 'diario'], ['documentos', '📎', 'Documentos', 'documentos'], ['admin', '⚙️', 'Administração', 'admin']];
 const visivel = ([, , , m]) => (m === 'modulos' ? true : m === 'admin' ? APP.ME.permissoes.includes('*') || APP.ME.permissoes.some(p => p.startsWith('admin:')) : can(m + ':ver'));
 const SEM_BUSCA = new Set(['modulos', 'orcamentos', 'dashboard', 'financeiro', 'andamento', 'admin', 'folha']);

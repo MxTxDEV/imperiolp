@@ -82,7 +82,7 @@ async function atender(req, res) {
     if (ctx.user && ctx.user.senhaTemp && !r.opts.semTroca) throw new HttpError(403, 'Troque a senha temporária para continuar.', { trocarSenha: true });
     if (r.opts.perm) { const keys = [].concat(typeof r.opts.perm === 'function' ? r.opts.perm(ctx) : r.opts.perm); if (!keys.every(k => can(ctx.user, k))) throw forbidden(); }
     if (req.method !== 'GET' && req.method !== 'DELETE') {
-      const buf = await lerCorpo(req, r.opts.raw ? cfg.maxUpload : r.opts.maxJson || cfg.maxJson);
+      const buf = await lerCorpo(req, r.opts.raw ? (r.opts.maxRaw || cfg.maxUpload) : r.opts.maxJson || cfg.maxJson);
       if (r.opts.raw) ctx.rawBody = buf; else if (buf.length) { try { ctx.body = JSON.parse(buf.toString('utf8')); } catch (_) { throw new HttpError(400, 'JSON inválido.'); } } else ctx.body = {};
     }
     const out = await r.handler(ctx);

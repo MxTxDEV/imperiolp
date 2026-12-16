@@ -1,0 +1,9 @@
+CREATE TABLE fotos_imoveis (
+  id TEXT PRIMARY KEY,
+  imovel TEXT NOT NULL REFERENCES imoveis(id) ON DELETE CASCADE,
+  posicao INTEGER NOT NULL CHECK(posicao BETWEEN 0 AND 11),
+  legenda TEXT NOT NULL DEFAULT '',
+  foto TEXT NOT NULL,
+  miniatura TEXT NOT NULL,
+  UNIQUE(imovel,posicao) DEFERRABLE INITIALLY DEFERRED
+);

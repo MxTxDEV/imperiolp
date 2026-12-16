@@ -8,7 +8,20 @@ const T = (label, extra) => Object.assign({ t: 'text', label }, extra);
 const vf = (...l) => l; // vínculos: [tabela, coluna, rótulo, filtroExtra]
 
 const ENTIDADES = {
+  socios: {
+    prefixo: 'soc', tabela: 'socios', modulo: 'socios', rotulo: 'Sócio', plural: 'Sócios', titulo: 'nome', arquivavel: true,
+    campos: {
+      nome: T('Nome / razão social', { obrig: 1, max: 140, full: 1 }),
+      documento: { t: 'cpfcnpj', label: 'CPF / CNPJ' }, telefone: { t: 'phone', label: 'Telefone' },
+      email: { t: 'email', label: 'E-mail', full: 1 }, obs: { t: 'textarea', label: 'Observações', max: 1000, full: 1 },
+    },
+    lista: { cols: ['nome', 'documento', 'telefone', 'email'], busca: ['nome', 'documento', 'telefone', 'email'], ordem: 'nome' },
+    vinculos: [vf('imoveis_socios', 'socio', 'Imóveis próprios')],
+    validar: async (d, atual) => d.documento && await q.val('SELECT 1 FROM socios WHERE documento=? AND id<>?', d.documento, atual?.id || '') ? { documento: 'Este CPF ou CNPJ já está cadastrado.' } : {},
+    decorar: (rows,user) => require('./services/socios').vinculos(rows,user,true),
+  },
   imoveis: {
+    decorar: async (rows,user) => require('./services/socios').vinculos(await require('./services/fotos-imoveis').decorar(rows),user),
     prefixo: 'imv', tabela: 'imoveis', modulo: 'imoveis', rotulo: 'Imóvel próprio', plural: 'Imóveis próprios', titulo: 'nome', arquivavel: true,
     campos: {
       nome: T('Nome do imóvel', { obrig: 1, max: 140, full: 1 }), matricula: T('Matrícula', { max: 100 }), cartorio: T('Cartório de registro', { max: 160 }),
