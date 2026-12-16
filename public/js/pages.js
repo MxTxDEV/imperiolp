@@ -32,7 +32,7 @@ function obraDetalhe(id) {
   const prevT = ps.reduce((s, x) => s + passoCost(x), 0), cts = S.contratos.filter(c => c.obraId === id);
   const cVal = cts.reduce((s, c) => s + c.valor, 0), cPago = cts.reduce((s, c) => s + c.pago, 0), dias = daysTo(o.previsao);
   const head = `<div class="card an-head">
-    <div class="an-title"><p>${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.endereco || 'sem endereço')} · Resp.: ${esc(o.resp || '—')} · ${dt(o.inicio)} → ${dt(o.previsao)}</p>${isLate(o) ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</div>
+    <div class="an-title"><p>${esc(nm(S.empreendimentos, o.empId))} · ${esc(o.endereco || 'sem endereço')} · Matrícula: ${esc(o.matricula || '—')} · Resp.: ${esc(o.resp || '—')} · ${dt(o.inicio)} → ${dt(o.previsao)}</p>${isLate(o) ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</div>
     <div class="an-bar ${p === 100 ? 'ok' : ''}"><i style="width:${p}%"></i></div>
     <div class="an-stats">${stat('Avanço', p + '%', '', `${done} de ${ps.length} passos`)}${stat('Atrasados', late, late ? 'down' : '', late ? 'passo(s) fora do prazo' : 'nenhum')}${stat('Prazo final', dias >= 0 ? dias + ' dias' : -dias + ' dias', dias < 0 ? 'down' : '', dias >= 0 ? 'restantes' : 'de atraso')}${stat('Previsto', brlS(prevT), prevT > o.orcamento ? 'down' : '', 'de ' + brlS(o.orcamento) + ' orçados')}${stat('Contratos', brlS(cVal), '', cts.length + ' · pago ' + brlS(cPago))}</div></div>`;
   const tb = `<div class="an-tabs"><div class="seg-g" role="tablist">${tabs.map(t => `<button class="seg ${tab === t ? 'on' : ''}" role="tab" aria-selected="${tab === t}" data-act="tab" data-k="and" data-v="${t}">${t}</button>`).join('')}</div>
@@ -154,15 +154,15 @@ function tabCron(o) {
 /* ============ OBRAS ============ */
 PAGES.obras = () => {
   const oid = hashObra(); if (oid && by(S.obras, oid)) return obraDetalhe(oid);
-  if (state.tab.obrasLista) return APP.listPage({ ent: 'obras', titulo: 'Obras (lista completa)', cols: [{ k: 'nome', h: 'Obra', o: 'nome', f: r => `<b>${esc(r.nome)}</b>` }, { h: 'Situação', f: r => pill(r.status) }, 'empId', 'orcamento', { h: 'Gasto', f: r => brl(r.gasto) }, { h: 'Avanço', f: r => r.prog + '%' }, 'previsao', 'resp'], acoesTopo: '<button class="btn ghost" data-act="obrasCards">▦ Ver em cartões</button>' });
-  const f = fil('obras'), qq = state.q.toLowerCase(), rows = S.obras.filter(o => (f === 'Todos' || o.status === f || (f === 'Atrasadas' && isLate(o))) && (!qq || (o.nome + ' ' + o.resp + ' ' + nm(S.empreendimentos, o.empId)).toLowerCase().includes(qq)));
+  if (state.tab.obrasLista) return APP.listPage({ ent: 'obras', titulo: 'Obras (lista completa)', cols: [{ k: 'nome', h: 'Obra', o: 'nome', f: r => `<b>${esc(r.nome)}</b>` }, { h: 'Situação', f: r => pill(r.status) }, 'matricula', 'empId', 'orcamento', { h: 'Gasto', f: r => brl(r.gasto) }, { h: 'Avanço', f: r => r.prog + '%' }, 'previsao', 'resp'], acoesTopo: '<button class="btn ghost" data-act="obrasCards">▦ Ver em cartões</button>' });
+  const f = fil('obras'), qq = state.q.toLowerCase(), rows = S.obras.filter(o => (f === 'Todos' || o.status === f || (f === 'Atrasadas' && isLate(o))) && (!qq || (o.nome + ' ' + (o.matricula || '') + ' ' + o.resp + ' ' + nm(S.empreendimentos, o.empId)).toLowerCase().includes(qq)));
   const ativas = S.obras.filter(o => o.status === 'Em andamento');
   return header('Obras', 'Acompanhe andamento, orçamento, equipe e consumo de cada obra. O gasto é calculado sozinho a partir do estoque consumido e das contas da obra.', `<button class="btn ghost" data-act="obrasLista">☰ Lista e arquivadas</button><button class="btn ghost" data-ls="csv:obras">⬇ CSV</button>${can('obras:criar') ? '<button class="btn" data-act="new" data-k="obras">+ Nova obra</button>' : ''}`) + `
   <div class="grid g-kpi">${kpi('🏗️', 'blue', ativas.length, 'Em andamento')}${kpi('⏰', 'red', S.obras.filter(isLate).length, 'Atrasadas')}${kpi('✅', 'green', S.obras.filter(o => o.status === 'Concluída').length, 'Concluídas')}${kpi('💰', 'gold', brlS(S.obras.reduce((s, o) => s + o.gasto, 0)), 'Custo apropriado')}</div>
   ${chips('obras', ['Todos', 'Em andamento', 'Planejamento', 'Pausada', 'Concluída', 'Atrasadas'])}
   ${obrasTabela(rows)}`;
 };
-const OB_COLS = [['nome', 'Obra'], ['status', 'Situação'], ['prog', 'Avanço'], ['uso', 'Orçamento usado'], ['orcamento', 'Orçamento'], ['gasto', 'Custo'], ['previsao', 'Previsão'], ['resp', 'Responsável'], ['eq', 'Equipe']];
+const OB_COLS = [['nome', 'Obra'], ['matricula', 'Matrícula'], ['status', 'Situação'], ['prog', 'Avanço'], ['uso', 'Orçamento usado'], ['orcamento', 'Orçamento'], ['gasto', 'Custo'], ['previsao', 'Previsão'], ['resp', 'Responsável'], ['eq', 'Equipe']];
 function obrasTabela(rows) {
   if (!rows.length) return `<div class="card empty">${S.obras.length ? 'Nenhuma obra encontrada.' : 'Nenhuma obra cadastrada ainda.' + (can('obras:criar') ? '<br><br><button class="btn sm" data-act="new" data-k="obras">+ Cadastrar a primeira obra</button>' : '')}</div>`;
   const eqDe = o => S.funcionarios.filter(x => x.obraId === o.id && x.status !== 'Desligado').length;
@@ -176,7 +176,7 @@ function obrasTabela(rows) {
     const p = prog(o), g = pct(o.gasto, o.orcamento), late = isLate(o), atraso = late ? daysTo(o.previsao) : 0;
     return `<tr class="ob-tr ${late ? 'late' : ''}" data-act="obra" data-id="${o.id}" role="button" tabindex="0" aria-label="Abrir ${esc(o.nome)}">
       <td class="ob-n"><b>${esc(o.nome)}</b><small>${esc(nm(S.empreendimentos, o.empId))}</small></td>
-      <td>${late ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</td>
+      <td>${esc(o.matricula || '—')}</td><td>${late ? pill('Atrasada').replace('c-blue', 'c-red') : pill(o.status)}</td>
       <td>${mini(p, late ? 'r' : '')}</td><td>${mini(g, g > p + 20 ? 'r' : 'b')}</td>
       <td class="num">${brlS(o.orcamento)}</td><td class="num">${brlS(o.gasto)}</td>
       <td class="num">${dt(o.previsao)}${late ? `<small class="down">${-atraso}d de atraso</small>` : ''}</td>
