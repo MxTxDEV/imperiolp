@@ -100,14 +100,40 @@ APP.openPedido = openPedido;
 
 /* ============ CONTAS A PAGAR / RECEBER ============ */
 const cats = tipo => APP.categoriasPara(tipo === 'Pagar' ? 'Despesa' : 'Receita');
+function camposCategoria(tipo, id, anterior) {
+  const lista = cats(tipo), atual = lista.find(c=>c.id===id);
+  const principais = lista.filter(c=>!c.principalId);
+  const opcoes = opsNome(principais,'Selecione a categoria');
+  if (id && !atual && anterior) opcoes.push({v:id,l:anterior});
+  if (!principais.length && !anterior) return '<p class="full mut">Cadastre uma categoria de '+(tipo==='Pagar'?'despesa':'receita')+' para lançar esta conta.</p>';
+  return lbl(tipo==='Pagar'?'Categoria de despesa':'Categoria de receita','catId',
+    sel('catId',opcoes,atual?.principalId || id,`required data-natureza="${tipo}"`)) +
+    `<div class="subcat-conta">${campoSubcategoria(lista,atual?.principalId || id,id)}</div>`;
+}
+function campoSubcategoria(lista,pai,id) {
+  const filhas = lista.filter(c=>c.principalId && c.principalId===pai);
+  return filhas.length ? lbl('Subcategoria','subcatId',sel('subcatId',opsNome(filhas,'Sem subcategoria'),id)) : '';
+}
+document.addEventListener('change',e=>{
+  const s=e.target;
+  if(s.matches('select[data-natureza]')) s.form.querySelector('.subcat-conta').innerHTML=campoSubcategoria(cats(s.dataset.natureza),s.value);
+});
+const categoriaEscolhida = f => f.elements.subcatId?.value || f.elements.catId?.value;
 function novaConta(tipo, pre) {
+  if (!cats(tipo).length) {
+    const natureza = tipo === 'Pagar' ? 'Despesa' : 'Receita';
+    modal('Categoria necessária', `<p>Cadastre uma categoria de ${natureza.toLowerCase()} ou altere uma existente para Receita e Despesa.</p>`,
+      '<button class="btn ghost" data-close>Fechar</button><button class="btn" id="gerirCat">Categorias financeiras</button>');
+    $('#gerirCat').onclick=()=>{closeModal();location.hash='#/categoriasFin';};
+    return;
+  }
   pre = pre || {}; const pagar = tipo === 'Pagar';
   const fm = dialogo(pagar ? 'Nova conta a pagar' : 'Nova conta a receber', lbl('Descrição', 'descricao', `<input name="descricao" required maxlength="200" value="${esc(pre.descricao || '')}" placeholder="${pagar ? 'Ex.: Empreiteiro — fundação' : 'Ex.: Entrada da unidade 101'}">`, 1) + lbl('Valor total (R$)', 'valor', '<input name="valor" inputmode="decimal" required placeholder="0,00">') + lbl('Vencimento', 'vencimento', `<input name="vencimento" type="date" required value="${pre.vencimento || addDays(todayISO(), 10)}">`) +
     lbl('Competência', 'competencia', `<input name="competencia" type="date" required value="${todayISO()}">`) +
-    lbl('Parcelas', 'parcelas', '<input name="parcelas" type="number" min="1" max="60" value="1">') + lbl(pagar ? 'Categoria de despesa' : 'Categoria de receita', 'catId', sel('catId', cats(tipo).map(c => ({ v: c.id, l: c.nome + (pagar && c.apropriaObra ? ' (entra no custo da obra)' : '') })), pre.catId)) + lbl('Obra', 'obraId', sel('obraId', opsNome(S.obras, '— nenhuma —'), pre.obraId)) +
+    lbl('Parcelas', 'parcelas', '<input name="parcelas" type="number" min="1" max="60" value="1">') + camposCategoria(tipo,pre.catId) + lbl('Obra', 'obraId', sel('obraId', opsNome(S.obras, '— nenhuma —'), pre.obraId)) +
     (pagar ? lbl('Fornecedor', 'fornId', sel('fornId', opsNome(S.fornecedores, '— nenhum —'), pre.fornId)) : lbl('Cliente', 'clienteId', sel('clienteId', opsNome(S.clientes, '— nenhum —'), pre.clienteId)) + lbl('Empreendimento', 'empId', sel('empId', opsNome(S.empreendimentos, '— nenhum —'), pre.empId))) + lbl('Documento / NF', 'doc', '<input name="doc" maxlength="60">') +
     `<label class="full chk"><input type="checkbox" name="jaPago" id="jaP"> <span>${pagar ? 'Já foi paga' : 'Já foi recebida'} (lançar a baixa agora)</span></label><div id="boxPago" class="full form" hidden style="grid-template-columns:1fr 1fr;gap:14px">${lbl('Data da baixa', 'data', `<input name="dataPago" type="date" value="${todayISO()}" max="${todayISO()}">`)}${lbl('Forma', 'forma', sel('forma', FORMAS))}${lbl('Caixa / banco', 'bancoId', sel('bancoId', opsNome(S.bancos), 'banco_caixa'), 1)}</div><p class="sm mut full">Despesa só entra no custo da obra se a categoria for marcada com "entra no custo da obra".</p>`,
-    'Lançar', async f => { const d = { tipo, descricao: f.descricao.value, valor: parseMoney(f.valor.value), vencimento: f.vencimento.value, competencia: f.competencia.value, parcelas: Number(f.parcelas.value) || 1, catId: f.catId.value, obraId: f.obraId.value || null, doc: f.doc.value, fornId: pagar ? f.fornId.value || null : null, clienteId: pagar ? null : f.clienteId.value || null, empId: pagar ? null : f.empId.value || null }; if (f.jaPago.checked) { APP.validarBaixa(f); d.jaPago = { data: f.dataPago.value, forma: f.forma.value, bancoId:f.bancoId.value }; } await API.post('/api/contas', d); await feito('Conta lançada.'); }, true);
+    'Lançar', async f => { const d = { tipo, descricao: f.descricao.value, valor: parseMoney(f.valor.value), vencimento: f.vencimento.value, competencia: f.competencia.value, parcelas: Number(f.parcelas.value) || 1, catId: categoriaEscolhida(f), obraId: f.obraId.value || null, doc: f.doc.value, fornId: pagar ? f.fornId.value || null : null, clienteId: pagar ? null : f.clienteId.value || null, empId: pagar ? null : f.empId.value || null }; if (f.jaPago.checked) { APP.validarBaixa(f); d.jaPago = { data: f.dataPago.value, forma: f.forma.value, bancoId:f.bancoId.value }; } await API.post('/api/contas', d); await feito('Conta lançada.'); }, true);
   APP.camposBaixa(fm,S);
   $('#jaP').onchange = e => { $('#boxPago').hidden = !e.target.checked; };
 }
@@ -131,8 +157,8 @@ function abrirConta(id, depois) {
     const fim = () => { if (depois) depois(); };
     $('#modal').querySelectorAll('[data-lq]').forEach(b => b.onclick = () => pedirMotivo('Estornar baixa', 'A baixa continua no histórico, marcada como estornada, e o saldo da conta volta.', async m => { try { await API.post(`/api/liquidacoes/${b.dataset.lq}/estornar`, { motivo: m }); await APP.reload(); render(); toast('Baixa estornada.'); abrirConta(id, depois); } catch (e) { falha(e); abrirConta(id, depois); } }, 'Estornar'));
     if ($('#cBx')) $('#cBx').onclick = () => abrirBaixa(id, fim); if ($('#cCan')) $('#cCan').onclick = () => pedirMotivo('Cancelar conta', 'Só é possível sem baixas vigentes. A conta fica registrada como cancelada.', async m => { try { await API.post(`/api/contas/${id}/cancelar`, { motivo: m }); await APP.reload(); render(); toast('Conta cancelada.'); fim(); } catch (e) { falha(e); } }, 'Cancelar conta');
-    if ($('#cEd')) $('#cEd').onclick = () => dialogo('Editar conta', lbl('Descrição', 'descricao', `<input name="descricao" value="${esc(c.descricao)}" maxlength="200">`, 1) + lbl('Vencimento', 'vencimento', `<input name="vencimento" type="date" value="${c.vencimento}">`) + lbl('Competência', 'competencia', `<input name="competencia" type="date" value="${c.competencia}">`) + lbl('Categoria', 'catId', sel('catId', cats(c.tipo).map(k => ({ v: k.id, l: k.nome })), c.catId)) + lbl('Obra', 'obraId', sel('obraId', opsNome(S.obras, '— nenhuma —'), c.obraId)) + lbl('Documento', 'doc', `<input name="doc" value="${esc(c.doc)}" maxlength="60">`) + (c.pago === 0 && !c.vendaId && !c.medicaoId && !c.folhaId && !c.pedidoId ? lbl('Valor (R$)', 'valor', `<input name="valor" inputmode="decimal" value="${APP.fmtMoneyIn(c.valor)}">`) : '<p class="sm mut full">O valor não pode ser alterado (há baixas ou vem de outra operação).</p>'),
-      'Salvar', async f => { const d = { versao: c.versao, descricao: f.descricao.value, vencimento: f.vencimento.value, competencia: f.competencia.value, catId: f.catId.value, obraId: f.obraId.value || null, doc: f.doc.value }; if (f.valor) d.valor = parseMoney(f.valor.value); await API.put('/api/contas/' + id, d); await APP.reload(); render(); toast('Conta atualizada.'); abrirConta(id, depois); }, true);
+    if ($('#cEd')) $('#cEd').onclick = () => dialogo('Editar conta', lbl('Descrição', 'descricao', `<input name="descricao" value="${esc(c.descricao)}" maxlength="200">`, 1) + lbl('Vencimento', 'vencimento', `<input name="vencimento" type="date" value="${c.vencimento}">`) + lbl('Competência', 'competencia', `<input name="competencia" type="date" value="${c.competencia}">`) + camposCategoria(c.tipo,c.catId,c.catNome) + lbl('Obra', 'obraId', sel('obraId', opsNome(S.obras, '— nenhuma —'), c.obraId)) + lbl('Documento', 'doc', `<input name="doc" value="${esc(c.doc)}" maxlength="60">`) + (c.pago === 0 && !c.vendaId && !c.medicaoId && !c.folhaId && !c.pedidoId ? lbl('Valor (R$)', 'valor', `<input name="valor" inputmode="decimal" value="${APP.fmtMoneyIn(c.valor)}">`) : '<p class="sm mut full">O valor não pode ser alterado (há baixas ou vem de outra operação).</p>'),
+      'Salvar', async f => { const d = { versao: c.versao, descricao: f.descricao.value, vencimento: f.vencimento.value, competencia: f.competencia.value, catId: categoriaEscolhida(f), obraId: f.obraId.value || null, doc: f.doc.value }; if (f.valor) d.valor = parseMoney(f.valor.value); await API.put('/api/contas/' + id, d); await APP.reload(); render(); toast('Conta atualizada.'); abrirConta(id, depois); }, true);
   }).catch(falha);
 }
 Object.assign(APP, { novaConta, abrirBaixa, abrirConta });
@@ -207,15 +233,22 @@ function categoriasFinanceiras(antes = '') {
     <button class="btn" type="submit">Pesquisar</button>
     <button class="btn ghost" type="button" data-act="limparCategorias">Limpar</button>
   </form>`;
-  return listPage({ent:'categoriasFin', titulo:'Categorias financeiras', antes:antes+filtros,
-    sub:'Categorias compartilhadas aparecem tanto na busca por receita quanto na busca por despesa.',
+  return listPage({ent:'categoriasFin', tamanho:100, titulo:'Categorias financeiras', antes:antes+filtros,
+    sub:'Use + Subcategoria na categoria principal. Em Lançar, escolha a classificação da conta.',
     formNovo:{valores:{tipo:st.filtros.tipo || 'Receita'}},
-    extra:r=>r.ativo && can('financeiro:criar') ? `<button class="btn sm ghost" data-act="lancarCategoria" data-id="${esc(r.id)}">Lançar</button>` : '',
-    cols:['nome','tipo',{h:'Grupo DRE',f:r=>[
+    extra:r=>r.ativo && can('financeiro:criar') ? `${!r.principalId ? `<button class="btn sm ghost" data-act="novaSubcat" data-id="${esc(r.id)}">+ Subcategoria</button>` : ''}
+      <button class="btn sm ghost" data-act="lancarCategoria" data-id="${esc(r.id)}">Lançar</button>` : '',
+    cols:[{h:'Categoria / subcategoria',o:'nome',f:r=>r.principalId ?
+      `<div class="cat-filha">${state.q || st.ordem || st.filtros.tipo ? `<small class="mut">${esc(APP.refName('categoriasFin',r.principalId))}</small>` : ''}<div>${esc(r.nome)}</div></div>` :
+      `<b>${esc(r.nome)}</b> <small class="mut">Principal</small>`},'tipo',{h:'Grupo DRE',f:r=>[
       r.tipo !== 'Despesa' ? esc(r.dreReceita) : '',
       r.tipo !== 'Receita' ? esc(r.dreDespesa) : ''
     ].filter(Boolean).join('<br>')},'apropriaObra']});
 }
+ACT.novaSubcat = id => {
+  const p=S.categorias.find(c=>c.id===id);
+  if(p) openForm('categoriasFin',null,{valores:{principalId:id,tipo:p.tipo,dreReceita:p.dreReceita,dreDespesa:p.dreDespesa}});
+};
 ACT.lancarCategoria = id => {
   const categoria = S.categorias.find(c=>c.id===id);
   if (!categoria) return toast('Categoria indisponível. Atualize a lista.', 'erro');

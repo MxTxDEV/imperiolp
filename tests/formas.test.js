@@ -18,7 +18,7 @@ test('Formas de pagamento, vínculos fixos e escolha na baixa', async t => {
   assert.equal(await q.val('SELECT saldoInicialC FROM bancos WHERE id=?',id),12300);
   assert.equal((await a.post(url,{linhas:[{nome:'Teste',banco:'Novo'},{nome:'Cheque',banco:'Novo'}]})).status,409);
   assert.equal(await q.val("SELECT COUNT(*) FROM bancos WHERE nome='Novo'"),0);
-  const dados = {tipo:'Pagar',catId:'cat_adm',descricao:'Despesa',valor:10,vencimento:U.hoje()};
+  const dados = {tipo:'Pagar',catId:'cat_outrasdsp',descricao:'Despesa',valor:10,vencimento:U.hoje()};
   const { ids } = await ok(a.post('/api/contas',dados));
   const baixar = d=>a.post('/api/contas/'+ids[0]+'/liquidar',d);
   assert.equal((await baixar({forma:longa,bancoId:'banco_caixa'})).status,422);

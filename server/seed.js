@@ -95,7 +95,7 @@ async function carregarExemplo(ctx) {
     /* despesas dos últimos 12 meses (administrativas e de obra) */
     for (let m = 11; m >= 0; m--) {
       const base = U.addMonths(H, -m), dia = U.addDays(base, 0 - 0);
-      for (const [desc, cat, val] of [['Aluguel do escritório', 'cat_adm', 8500, null], ['Contabilidade', 'cat_adm', 3200, null], ['Software e internet', 'cat_adm', 1450, null]]) { const venc = base; if (venc <= H) await fin.criarContas(ctx, { tipo: 'Pagar', descricao: desc, valor: val, vencimento: venc, competencia: venc, catId: cat, jaPago: { data: venc, forma: 'Débito' } }); }
+      for (const [desc, cat, val] of [['Aluguel do escritório', 'cat_outrasdsp', 8500, null], ['Contabilidade', 'cat_outrasdsp', 3200, null], ['Software e internet', 'cat_outrasdsp', 1450, null]]) { const venc = base; if (venc <= H) await fin.criarContas(ctx, { tipo: 'Pagar', descricao: desc, valor: val, vencimento: venc, competencia: venc, catId: cat, jaPago: { data: venc, forma: 'Débito' } }); }
       for (const [i, o] of OBRAS.slice(0, 3).entries()) { const venc = U.addDays(base, 5 + i); if (venc <= H && m < 10 - i) await fin.criarContas(ctx, { tipo: 'Pagar', descricao: 'Mão de obra e serviços', valor: 380000 + i * 140000 + m * 9000, vencimento: venc, competencia: venc, catId: 'cat_empreit', obraId: o.id, jaPago: { data: venc, forma: 'PIX' } }); }
     }
     /* folha: 3 meses fechados e pagos + o mês atual aberto */
@@ -157,7 +157,7 @@ async function carregarExemplo(ctx) {
       for (const m of meses) { const venc = U.addDays(U.addMonths(H, -m), 8); if (venc <= H) await fin.criarContas(ctx, { tipo: 'Pagar', descricao: 'Mão de obra e serviços', valor: valor + m * 4000, vencimento: venc, competencia: venc, catId: 'cat_empreit', obraId: OBRAS[oi].id, jaPago: { data: venc, forma: 'PIX' } }); }
 
     /* contas a pagar em aberto: vencidas e a vencer */
-    for (const [desc, val, venc, cat, oi] of [['Locação de andaimes', 18400, -6, 'cat_empreit', 0], ['Taxa de aprovação na prefeitura', 7350, -2, 'cat_projetos', 3], ['Seguro de obra (parcela)', 12900, 4, 'cat_projetos', 2], ['Locação de grua', 42000, 6, 'cat_empreit', 1], ['Energia do canteiro', 3870, 9, 'cat_empreit', 0], ['Aluguel do escritório (próximo mês)', 8500, 18, 'cat_adm', null]])
+    for (const [desc, val, venc, cat, oi] of [['Locação de andaimes', 18400, -6, 'cat_empreit', 0], ['Taxa de aprovação na prefeitura', 7350, -2, 'cat_empreit', 3], ['Seguro de obra (parcela)', 12900, 4, 'cat_empreit', 2], ['Locação de grua', 42000, 6, 'cat_empreit', 1], ['Energia do canteiro', 3870, 9, 'cat_empreit', 0], ['Aluguel do escritório (próximo mês)', 8500, 18, 'cat_outrasdsp', null]])
       await fin.criarContas(ctx, Object.assign({ tipo: 'Pagar', descricao: desc, valor: val, vencimento: d(venc), competencia: d(Math.min(venc, 0)), catId: cat }, oi == null ? {} : { obraId: OBRAS[oi].id }));
     // receita avulsa recebida todo mês (aluguel de uma sala comercial)
     for (let m = 5; m >= 0; m--) { const venc = U.addDays(U.addMonths(H, -m), -3); await fin.criarContas(ctx, { tipo: 'Receber', descricao: 'Aluguel de sala comercial', valor: 6200, vencimento: venc, competencia: venc, catId: 'cat_outrasrec', jaPago: { data: venc, forma: 'PIX' } }); }

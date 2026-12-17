@@ -63,7 +63,7 @@ async function cobrar(ctx, r, d, i, dia) {
       contratoId: r.contrato,
       catId: d.cat,
     },
-    { automatico: true },
+    { automatico: true, categoriaContratada: i > 0 },
   );
   await q.run('INSERT INTO parcelasCasa (casa,numero,conta) VALUES (?,?,?)', r.id, i, id);
 }

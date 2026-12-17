@@ -335,3 +335,6 @@ input[type=file]:focus-visible::file-selector-button { outline:2px solid var(--g
 #catPesquisa label, #periodoDre label { display:grid; gap:5px; font-size:.82rem; color:var(--mut); min-width:0 }
 #catPesquisa label:first-child { flex:1 1 230px }
 #catPesquisa input, #catPesquisa select, #periodoDre input { width:100%; min-width:0; max-width:none }
+.subcat-conta:empty { display:none }
+.cat-filha { padding-left:12px; border-left:2px solid var(--line) }
+.cat-filha small { display:block; margin-bottom:3px }

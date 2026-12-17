@@ -32,7 +32,7 @@ const fmtMoneyIn = v => (v == null || v === '' ? '' : String(v).replace('.', ','
 Object.assign(APP, { $, esc, brl, brlS, num, dt, todayISO, addDays, daysTo, pct, by, nm, initials, can, prog, isLate, low, COLOR, pill, bar, header, kpi, debounce, parseMoney, localISO });
 
 /* ---------- dados em cache ---------- */
-const REF = { empreendimentos: ['empreendimentos', 'nome'], obras: ['obras', 'nome'], fornecedores: ['fornecedores', 'nome'], clientes: ['clientes', 'nome'], materiais: ['materiais', 'nome'], users: ['usuarios', 'nome'], funcionarios: ['funcionarios', 'nome'], contratos: ['contratos', 'nome'] };
+const REF = { categoriasFin:['categorias','nome'], empreendimentos: ['empreendimentos', 'nome'], obras: ['obras', 'nome'], fornecedores: ['fornecedores', 'nome'], clientes: ['clientes', 'nome'], materiais: ['materiais', 'nome'], users: ['usuarios', 'nome'], funcionarios: ['funcionarios', 'nome'], contratos: ['contratos', 'nome'] };
 APP.refName = (ref, id) => { if (!id) return '—'; const m = REF[ref]; const r = m && APP.S ? by(APP.S[m[0]], id) : null; return r ? r[m[1]] : '—'; };
 APP.refOpts = ref => { const m = REF[ref]; return m && APP.S ? APP.S[m[0]].map(r => ({ v: r.id, l: r[m[1]] })) : []; };
 async function reload(silencioso) {
@@ -131,6 +131,7 @@ async function openForm(ent, id, opts) {
   let reg = {};
   if (id) { try { reg = await API.get(`/api/${ent}/${id}`); } catch (e) { return falha(e); } } else for (const [k, d] of Object.entries(E.campos)) if (d.padrao !== undefined && !d.readonly) reg[k] = d.padrao; Object.assign(reg, !id && opts.valores);
   if(ent==='obras'&&!id) opts.ocultar=[...(opts.ocultar||[]),'tipoObra','planta'];
+  if(ent==='categoriasFin') opts.opcoes={principalId:APP.S.categorias.filter(c=>!c.principalId && c.id!==id).map(c=>({v:c.id,l:c.nome}))};
   const campos = Object.entries(E.campos).filter(([k, d]) => !d.readonly && (id ? !d.virtual && !d.criarSo : true) && !(opts.ocultar || []).includes(k));
   const titulo = ent === 'obras' ? (id ? 'Editar obra' : 'Nova obra') : (id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase();
   const planta = ent === 'obras' && can('obras:ver') ? '<label class="full chk"><input id="abrirPlanta" type="checkbox"><span>Abrir planta da obra após salvar</span></label>' : '';
@@ -152,6 +153,17 @@ async function openForm(ent, id, opts) {
       fm.elements.dreReceita.closest('label').hidden = tipo.value === 'Despesa';
       for (const k of ['dreDespesa','apropriaObra']) fm.elements[k].closest('label').hidden = tipo.value === 'Receita';
     };
+    const principal = fm.elements.principalId;
+    principal.options[0].textContent = 'Nenhuma (categoria principal)';
+    principal.onchange = () => {
+      const p = APP.S.categorias.find(c=>c.id===principal.value);
+      if (p) {
+        tipo.value = p.tipo;
+        fm.elements.dreReceita.value = p.dreReceita;
+        fm.elements.dreDespesa.value = p.dreDespesa;
+        ajustar();
+      }
+    };
     tipo.onchange = ajustar;
     ajustar();
     fm.insertAdjacentHTML('beforeend','<p class="full sm mut">Em Receita e Despesa, a conta a receber registra receita e a conta a pagar registra despesa. Alterar um grupo da DRE atualiza também os períodos anteriores.</p>');
@@ -160,6 +172,9 @@ async function openForm(ent, id, opts) {
 }
 APP.openForm = openForm;
 APP.categoriasPara = natureza => (APP.S.categorias || []).filter(c => c.tipo === natureza || c.tipo === 'Receita e Despesa');
+APP.opcoesCategorias = natureza => APP.categoriasPara(natureza).map(c=>({
+  ...c, nome:c.principalId ? APP.refName('categoriasFin',c.principalId)+' › '+c.nome : c.nome
+})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
 async function excluirRegistro(ent, id, nome) {
   if (can('*') && ent === 'obras') return APP.excluirDefinitivo(ent,id);
   const E = APP.META.entidades[ent];
@@ -187,7 +202,7 @@ APP.celula = celula;
 /** cfg: { ent, titulo, sub, cols:[k | {h,f}], filtros:[{k, label, ref|opcoes}], extra(row)->html de ações, acoesTopo, semNovo, onde:{...filtros fixos} } */
 async function listPage(cfg) {
   const ent = cfg.ent, E = APP.META.entidades[ent]; APP.lists[ent] = cfg; const st = lst(ent);
-  const query = Object.assign({ busca: APP.state.q, pagina: st.pagina, tamanho: 25, arquivados: E.arquivavel ? st.arq : undefined, ordem: st.ordem, dir: st.dir }, st.filtros, cfg.onde);
+  const query = Object.assign({ busca: APP.state.q, pagina: st.pagina, tamanho: cfg.tamanho || 25, arquivados: E.arquivavel ? st.arq : undefined, ordem: st.ordem, dir: st.dir }, st.filtros, cfg.onde);
   let r; try { r = await API.get('/api/' + ent, query); } catch (e) { return `<div class="card empty">${esc(e.message)}</div>`; }
   const cols = (cfg.cols || E.lista).map(c => typeof c === 'string' ? { k: c, h: E.campos[c].label, f: row => celula(ent, c, row), o: c } : c);
   const pode = a => can(E.modulo + ':' + a), paginas = Math.max(1, Math.ceil(r.total / r.tamanho));

@@ -195,18 +195,47 @@ const ENTIDADES = {
   categoriasFin: {
     prefixo: 'cat', tabela: 'categoriasFin', modulo: 'financeiro', rotulo: 'Categoria financeira', plural: 'Categorias financeiras', titulo: 'nome', arquivavel: true,
     campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Natureza', opcoes: ['Receita', 'Despesa', 'Receita e Despesa'], obrig: 1 },
+      principalId: {t:'ref', label:'Categoria principal', ref:'categoriasFin'},
       dreReceita: { t:'enum', label:'Grupo DRE de receita', opcoes:['Receitas sem grupo','Receita Operacional Bruta','Receita Financeira','Outras Receitas','Não Exibir no DRE'], padrao:'Receitas sem grupo', obrig:1 },
       dreDespesa: { t:'enum', label:'Grupo DRE de despesa', opcoes:['Despesas sem grupo','Deduções da Receita','Custos','Despesas Operacionais','Despesas Financeiras','Outras Despesas','Não Exibir no DRE'], padrao:'Despesas sem grupo', obrig:1 },
       apropriaObra: { t: 'bool', label: 'Incluir despesas no custo da obra' } },
     async validar(d, atual) {
+      if (atual?.interna) throw U.conflict('Categoria reservada ao sistema.');
+      const pai = 'principalId' in d ? d.principalId : atual?.principalId;
+      const tipo = d.tipo || atual?.tipo;
+      if (pai) {
+        const p = await q.one('SELECT * FROM categoriasFin WHERE id=?', pai);
+        if (!p || p.principalId || p.interna || !p.ativo || pai === atual?.id)
+          return {principalId:'Escolha uma categoria principal ativa.'};
+        if (p.tipo !== 'Receita e Despesa' && p.tipo !== tipo)
+          return {tipo:'A natureza deve ser compatível com a categoria principal.'};
+        if (!atual) {
+          if (d.dreReceita === 'Receitas sem grupo') d.dreReceita = p.dreReceita;
+          if (d.dreDespesa === 'Despesas sem grupo') d.dreDespesa = p.dreDespesa;
+        }
+      }
+      if (atual && (pai || tipo !== atual.tipo)) {
+        const filhas = await q.all('SELECT tipo FROM categoriasFin WHERE principalId=?',atual.id);
+        if (pai && filhas.length) return {principalId:'Esta categoria já tem subcategorias.'};
+        if (tipo !== 'Receita e Despesa' && filhas.some(f=>f.tipo!==tipo))
+          return {tipo:'A natureza precisa atender às subcategorias vinculadas.'};
+      }
       if (!atual || !['Receita','Despesa'].includes(d.tipo) || d.tipo === atual.tipo) return;
       const contrario = d.tipo === 'Receita' ? 'Pagar' : 'Receber';
       const fixas = contrario === 'Pagar' ? ['cat_estoque','cat_folha','cat_empreit','cat_outrasdsp'] : ['cat_venda','cat_vendamat'];
       if (fixas.includes(atual.id) || await q.val('SELECT 1 FROM contas WHERE catId=? AND tipo=? LIMIT 1',atual.id,contrario))
         return {tipo:'Há lançamentos ou rotinas que usam a outra natureza. Selecione Receita e Despesa.'};
     },
-    lista: { cols: ['nome', 'tipo', 'apropriaObra'], csv: ['nome','tipo','dreReceita','dreDespesa','apropriaObra'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('contas', 'catId', 'Contas financeiras')],
-    podeArquivar: r => (r.id.startsWith('cat_') && ['cat_venda', 'cat_vendamat', 'cat_estoque', 'cat_folha', 'cat_empreit'].includes(r.id) ? 'Categoria usada pelo próprio sistema.' : null),
+    lista: { cols: ['nome', 'tipo', 'apropriaObra'], csv: ['nome','principalId','tipo','dreReceita','dreDespesa','apropriaObra'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('contas', 'catId', 'Contas financeiras'),vf('categoriasFin','principalId','Subcategorias')],
+    async podeArquivar(r) {
+      if (r.interna || ['cat_venda','cat_vendamat'].includes(r.id)) return 'Categoria usada pelo próprio sistema.';
+      if (await q.val('SELECT 1 FROM categoriasFin WHERE principalId=? AND ativo=1',r.id)) return 'Arquive primeiro as subcategorias.';
+    },
+    async podeRestaurar(r) {
+      if (r.principalId && !await q.val('SELECT 1 FROM categoriasFin WHERE id=? AND ativo=1',r.principalId)) return 'Restaure primeiro a categoria principal.';
+      if (await q.val('SELECT 1 FROM categoriasFin WHERE lower(nome)=lower(?) AND ativo=1 AND NOT interna',r.nome)) return 'Já existe uma categoria ativa com este nome.';
+    },
+    aoExcluir(r) { if (r.interna || ['cat_venda','cat_vendamat'].includes(r.id)) throw U.conflict('Categoria usada pelo próprio sistema.'); },
   },
   bancos: {
     prefixo: 'bco', tabela: 'bancos', modulo: 'financeiro', rotulo: 'Conta (caixa/banco)', plural: 'Caixas e bancos', titulo: 'nome', arquivavel: true,

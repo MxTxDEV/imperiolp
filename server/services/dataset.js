@@ -34,9 +34,9 @@ async function calcular(user) {
   if (ver('tarefas') || ver('obras')) S.tarefas = (await lista('tarefas')).map(t => ({ id: t.id, titulo: t.titulo, obraId: t.obraId || '', prio: t.prio, status: t.status, prazo: t.prazo || '', respId: t.respId || '', versao: t.versao }));
   if (ver('contratos') || ver('financeiro') || ver('andamento')) S.contratos = (await lista('contratos')).map(c => ({ id: c.id, obraId: c.obraId, nome: c.nome, empresa: c.empresa, tipo: c.tipo, status: c.status, valor: c.valor, pago: c.pago, comprometido: c.comprometido, aPagar: c.aPagar, medido: c.medido, retido: c.retido, retencaoPct: c.retencaoPct, inicio: c.inicio || '', fim: c.fim || '', fornId: c.fornId || '', versao: c.versao }));
   if (ver('financeiro')) {
-    S.lancamentos = (await q.all(`SELECT l.id, l.contaId, l.data, l.caixaC, c.descricao, c.tipo, c.obraId, c.empId, k.nome cat FROM liquidacoes l JOIN contas c ON c.id = l.contaId JOIN categoriasFin k ON k.id = c.catId WHERE l.estornadaEm IS NULL AND l.data >= ? ORDER BY l.data DESC LIMIT 30000`, desde))
+    S.lancamentos = (await q.all(`SELECT l.id, l.contaId, l.data, l.caixaC, c.descricao, c.tipo, c.obraId, c.empId, concat_ws(' › ',p.nome,k.nome) cat FROM liquidacoes l JOIN contas c ON c.id = l.contaId JOIN categoriasFin k ON k.id = c.catId LEFT JOIN categoriasFin p ON p.id=k.principalId WHERE l.estornadaEm IS NULL AND l.data >= ? ORDER BY l.data DESC LIMIT 30000`, desde))
       .map(l => ({ id: l.id, contaId: l.contaId, data: l.data, desc: l.descricao, tipo: l.tipo === 'Receber' ? 'Receita' : 'Despesa', valor: U.fromC(l.caixaC), obraId: l.obraId || '', empId: l.empId || '', cat: l.cat }));
-    S.categorias = (await q.all('SELECT id, nome, tipo, apropriaObra, ativo FROM categoriasFin WHERE ativo = 1 ORDER BY tipo, nome')).map(c => ({ id: c.id, nome: c.nome, tipo: c.tipo, apropriaObra: !!c.apropriaObra }));
+    S.categorias = (await q.all('SELECT id, nome, tipo, principalId, dreReceita, dreDespesa, apropriaObra FROM categoriasFin WHERE ativo = 1 AND NOT interna ORDER BY ordemPlano, nome')).map(c => ({ ...c, apropriaObra: !!c.apropriaObra }));
     S.formasPagamento = await require('./formas').listar();
     S.bancos = await q.all('SELECT id, nome, tipo FROM bancos WHERE ativo = 1 ORDER BY nome');
   }

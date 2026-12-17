@@ -95,7 +95,7 @@
             select(
               'cat',
               'Categoria de receita',
-              APP.categoriasPara('Receita'),
+              APP.opcoesCategorias('Receita'),
             ),
           'Confirmar assinatura e cobrar 50%',
         )

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
   let browser;
   try {
     const { admin,ok } = api;
-    await ok(admin.post('/api/contas',{ tipo:'Pagar',descricao:'Teste de baixa',catId:'cat_adm',valor:100,vencimento:U.hoje() }));
+    await ok(admin.post('/api/contas',{ tipo:'Pagar',descricao:'Teste de baixa',catId:'cat_outrasdsp',valor:100,vencimento:U.hoje() }));
     browser = await chromium.launch({ executablePath:process.env.CHROMIUM });
     const page = await browser.newPage();
     page.setDefaultTimeout(9000);

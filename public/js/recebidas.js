@@ -294,7 +294,7 @@
     const motivo = '<label class="full">Motivo<input name="motivo" required minlength="3" maxlength="300"></label>';
     let corpo = `<p class="full">${cab(d)} · ${esc(d.fornecedor)}</p>`;
     if (k === 'contas') {
-      const cats = APP.categoriasPara('Despesa');
+      const cats = [{id:d.tipo==='NFE'?'cat_estoque':'cat_outrasdsp',nome:'Padrão da nota fiscal'}, ...APP.opcoesCategorias('Despesa')];
       corpo += `<div class="full rx-resumo">${parcelas(d)}</div>
         <label>Categoria de despesa${APP.sel('catId', APP.opsNome(cats), d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp')}</label>
         ${!d.parcelas.length ? '<label>Vencimento da parcela única<input type="date" name="vencimento" required></label>' : ''}`;

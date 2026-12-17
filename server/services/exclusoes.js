@@ -52,8 +52,10 @@ async function planejar(t, id, operador) {
   if (!raiz) throw U.notFound();
   if (t === 'users' && id === operador) throw U.conflict('Você não pode excluir seu próprio acesso.');
   if ((t === 'bancos' && id === 'banco_caixa') ||
-      (t === 'categoriasFin' && ['cat_estoque','cat_folha','cat_venda','cat_empreit'].includes(id)))
+      (t === 'categoriasFin' && (raiz.interna || ['cat_estoque','cat_folha','cat_venda','cat_empreit','cat_vendamat'].includes(id))))
     throw U.conflict('Este cadastro é usado pelos lançamentos automáticos do sistema.');
+  if (t === 'categoriasFin' && await q.val('SELECT 1 FROM categoriasFin WHERE principalId=?',id))
+    throw U.conflict('Mova ou exclua as subcategorias primeiro.');
   if (t === 'passos' && await q.val('SELECT 1 FROM casas WHERE obra=?',raiz.obraId))
     throw U.conflict('Passo obrigatório de Casas 70%. Exclua a casa pelo painel do projeto.');
   if (t === 'funcionarios' && await q.val("SELECT 1 FROM casas WHERE dados::jsonb->>'jonathan'=? OR dados::jsonb->>'carlos'=? OR dados::jsonb->>'montador'=?",id,id,id))

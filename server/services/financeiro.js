@@ -29,7 +29,7 @@ async function criarContas(ctx, d, interno) {
     if (!U.isDate(d.vencimento)) erros.vencimento = 'Informe o vencimento.';
     const competencia = d.competencia || U.hoje(); if (!U.isDate(competencia)) erros.competencia = 'Competência inválida.';
     const n = d.parcelas == null ? 1 : Number(d.parcelas); if (!Number.isInteger(n) || n < 1 || n > 60) erros.parcelas = 'Parcelas de 1 a 60.';
-    const cat = await checarRef('categoriasFin', d.catId, 'catId', erros); if (!d.catId) erros.catId = 'Escolha a categoria.';
+    const cat = await checarRef('categoriasFin', d.catId, 'catId', erros, !interno?.categoriaContratada); if (!d.catId) erros.catId = 'Escolha a categoria.';
     if (cat && cat.tipo !== 'Receita e Despesa' && (cat.tipo === 'Despesa') !== (d.tipo === 'Pagar')) erros.catId = `A categoria "${cat.nome}" é de ${cat.tipo.toLowerCase()} e não combina com este lançamento.`;
     const obra = await checarRef('obras', d.obraId, 'obraId', erros); await checarRef('empreendimentos', d.empId, 'empId', erros);
     const passo = d.passoId ? await q.one('SELECT * FROM passos WHERE id = ?', d.passoId) : null; if (d.passoId && !passo) erros.passoId = 'Passo não encontrado.'; if (passo && d.obraId && passo.obraId !== d.obraId) erros.passoId = 'O passo é de outra obra.';
@@ -142,8 +142,8 @@ function paraApi(r) {
     catId: r.catId, catNome: r.catNome, obraId: r.obraId, obraNome: r.obraNome, empId: r.empId, passoId: r.passoId, contratoId: r.contratoId, medicaoId: r.medicaoId, fornId: r.fornId, fornNome: r.fornNome,
     clienteId: r.clienteId, clienteNome: r.clienteNome, vendaId: r.vendaId, pedidoId: r.pedidoId, folhaId: r.folhaId, parcela: r.parcela, parcelas: r.parcelas, doc: r.doc, obs: r.obs, status: r.status, situacao: r.situacao, versao: r.versao, motivoCancelamento: r.motivoCancelamento };
 }
-const BASE_SELECT = `SELECT c.*, ${PAGO_SQL} AS pagoC, ${SITUACAO_SQL} AS situacao, cat.nome AS catNome, o.nome AS obraNome, f.nome AS fornNome, cl.nome AS clienteNome
-  FROM contas c JOIN categoriasFin cat ON cat.id = c.catId LEFT JOIN obras o ON o.id = c.obraId LEFT JOIN fornecedores f ON f.id = c.fornId LEFT JOIN clientes cl ON cl.id = c.clienteId`;
+const BASE_SELECT = `SELECT c.*, ${PAGO_SQL} AS pagoC, ${SITUACAO_SQL} AS situacao, concat_ws(' › ',pai.nome,cat.nome) AS catNome, o.nome AS obraNome, f.nome AS fornNome, cl.nome AS clienteNome
+  FROM contas c JOIN categoriasFin cat ON cat.id = c.catId LEFT JOIN categoriasFin pai ON pai.id=cat.principalId LEFT JOIN obras o ON o.id = c.obraId LEFT JOIN fornecedores f ON f.id = c.fornId LEFT JOIN clientes cl ON cl.id = c.clienteId`;
 async function listarContas(query) {
   const where = [], p = { hoje: U.hoje() }; let i = 0; const add = (sql, v) => { const k = 'p' + i++; where.push(sql.replace('?', '@' + k)); p[k] = v; };
   if (['Pagar', 'Receber'].includes(query.tipo)) add('c.tipo = ?', query.tipo);

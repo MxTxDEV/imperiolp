@@ -15,8 +15,8 @@ test('financeiro: título, baixa parcial, juros/multa/desconto, estorno, cancela
   await t.test('categoria precisa combinar com o tipo; refs inexistentes e valores ruins são recusados', async () => {
     assert.equal((await admin.post('/api/contas', { tipo: 'Pagar', descricao: 'X', valor: 10, vencimento: M.hoje, catId: 'cat_venda' })).status, 422);
     assert.equal((await admin.post('/api/contas', { tipo: 'Receber', descricao: 'X', valor: 10, vencimento: M.hoje, catId: 'cat_estoque' })).status, 422);
-    for (const valor of [0, -5, 10.005, 'abc']) assert.equal((await admin.post('/api/contas', { tipo: 'Pagar', descricao: 'X', valor, vencimento: M.hoje, catId: 'cat_adm' })).status, 422, String(valor));
-    assert.equal((await admin.post('/api/contas', { tipo: 'Pagar', descricao: 'X', valor: 10, vencimento: M.hoje, catId: 'cat_adm', obraId: 'obr_x' })).status, 422);
+    for (const valor of [0, -5, 10.005, 'abc']) assert.equal((await admin.post('/api/contas', { tipo: 'Pagar', descricao: 'X', valor, vencimento: M.hoje, catId: 'cat_outrasdsp' })).status, 422, String(valor));
+    assert.equal((await admin.post('/api/contas', { tipo: 'Pagar', descricao: 'X', valor: 10, vencimento: M.hoje, catId: 'cat_outrasdsp', obraId: 'obr_x' })).status, 422);
   });
   await t.test('baixa parcial com desconto, juros e multa; caixa = valor − desconto + juros + multa', async () => {
     const id = c3[0]; const l = await ok(admin.post(`/api/contas/${id}/liquidar`, { valor: 300, desconto: 10, juros: 5, multa: 2, data: M.hoje, forma: 'PIX', doc: 'COMP-1' }));
@@ -32,7 +32,7 @@ test('financeiro: título, baixa parcial, juros/multa/desconto, estorno, cancela
     assert.equal(d.pago, 33.33); assert.equal(d.liquidacoes.find(x => x.id === l.id).estornada, true, 'o estorno não apaga a baixa'); assert.equal((await admin.post(`/api/liquidacoes/${l.id}/estornar`, { motivo: 'outra vez' })).status, 409);
   });
   await t.test('situação Vencida e resumo (a pagar, vencido, próximos dias, saldo por conta)', async () => {
-    const vencida = await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Atrasada', valor: 700, vencimento: U.addDays(M.hoje, -3), catId: 'cat_adm' }));
+    const vencida = await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Atrasada', valor: 700, vencimento: U.addDays(M.hoje, -3), catId: 'cat_outrasdsp' }));
     assert.equal((await conta(vencida.ids[0])).situacao, 'Vencida'); const r = (await admin.get('/api/financeiro/resumo')).dados; assert.ok(r.pagar.vencido >= 700); assert.ok(r.pagar.qtdVencidas >= 1);
     const lv = (await admin.get('/api/contas?situacao=Vencida')).dados; assert.ok(lv.itens.every(i => i.situacao === 'Vencida')); assert.ok(lv.somaSaldo >= 700);
     const bancos = r.saldos.find(b => b.id === 'banco_caixa'); assert.ok(bancos.saldo < 0, 'pagamentos reduzem o saldo do caixa');
@@ -43,11 +43,11 @@ test('financeiro: título, baixa parcial, juros/multa/desconto, estorno, cancela
     const c = await conta(id); assert.equal(c.situacao, 'Cancelada'); assert.equal((await admin.post(`/api/contas/${id}/liquidar`, { valor: 1 })).status, 409); assert.equal((await admin.put('/api/contas/' + id, { versao: c.versao, descricao: 'x' })).status, 409);
   });
   await t.test('prevenção de duplicidade: mesma origemChave não gera dois títulos', async () => {
-    const corpo = { tipo: 'Pagar', descricao: 'Boleto 123', valor: 50, vencimento: M.hoje, catId: 'cat_adm', origemChave: 'boleto:123' }; assert.equal((await admin.post('/api/contas', corpo)).status, 200); assert.equal((await admin.post('/api/contas', corpo)).status, 409);
+    const corpo = { tipo: 'Pagar', descricao: 'Boleto 123', valor: 50, vencimento: M.hoje, catId: 'cat_outrasdsp', origemChave: 'boleto:123' }; assert.equal((await admin.post('/api/contas', corpo)).status, 200); assert.equal((await admin.post('/api/contas', corpo)).status, 409);
   });
   await t.test('lançar já pago: título e baixa no mesmo ato', async () => {
-    const id = (await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Taxa', valor: 120, vencimento: M.hoje, catId: 'cat_projetos', obraId: M.obra, jaPago: { data: M.hoje, forma: 'Dinheiro' } }))).ids[0]; assert.equal((await conta(id)).situacao, 'Paga');
-    assert.equal((await admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Y', valor: 120, vencimento: M.hoje, catId: 'cat_adm', parcelas: 2, jaPago: {} })).status, 422);
+    const id = (await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Taxa', valor: 120, vencimento: M.hoje, catId: 'cat_empreit', obraId: M.obra, jaPago: { data: M.hoje, forma: 'Dinheiro' } }))).ids[0]; assert.equal((await conta(id)).situacao, 'Paga');
+    assert.equal((await admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Y', valor: 120, vencimento: M.hoje, catId: 'cat_outrasdsp', parcelas: 2, jaPago: {} })).status, 422);
   });
   await t.test('fluxo mensal separa REALIZADO (baixas) de PREVISTO (saldos a vencer)', async () => {
     const f = (await admin.get(`/api/financeiro/fluxo?de=${M.hoje.slice(0, 7)}&ate=${U.addMonths(M.hoje, 3).slice(0, 7)}`)).dados; assert.ok(f.length >= 4); assert.ok(f[0].saidas > 0, 'baixas do mês atual'); assert.ok(f.some(m => m.aPagar > 0), 'parcelas futuras como previsto');
