@@ -30,7 +30,7 @@ async function criarContas(ctx, d, interno) {
     const competencia = d.competencia || U.hoje(); if (!U.isDate(competencia)) erros.competencia = 'Competência inválida.';
     const n = d.parcelas == null ? 1 : Number(d.parcelas); if (!Number.isInteger(n) || n < 1 || n > 60) erros.parcelas = 'Parcelas de 1 a 60.';
     const cat = await checarRef('categoriasFin', d.catId, 'catId', erros); if (!d.catId) erros.catId = 'Escolha a categoria.';
-    if (cat && (cat.tipo === 'Despesa') !== (d.tipo === 'Pagar')) erros.catId = `A categoria "${cat.nome}" é de ${cat.tipo.toLowerCase()} e não combina com este lançamento.`;
+    if (cat && cat.tipo !== 'Receita e Despesa' && (cat.tipo === 'Despesa') !== (d.tipo === 'Pagar')) erros.catId = `A categoria "${cat.nome}" é de ${cat.tipo.toLowerCase()} e não combina com este lançamento.`;
     const obra = await checarRef('obras', d.obraId, 'obraId', erros); await checarRef('empreendimentos', d.empId, 'empId', erros);
     const passo = d.passoId ? await q.one('SELECT * FROM passos WHERE id = ?', d.passoId) : null; if (d.passoId && !passo) erros.passoId = 'Passo não encontrado.'; if (passo && d.obraId && passo.obraId !== d.obraId) erros.passoId = 'O passo é de outra obra.';
     await checarRef('fornecedores', d.fornId, 'fornId', erros); await checarRef('clientes', d.clienteId, 'clienteId', erros);
@@ -123,7 +123,7 @@ async function atualizarConta(ctx, id, d) {
     for (const k of EDITAVEIS_SEMPRE) if (k in d) set[k] = d[k] === '' ? null : d[k];
     if ('descricao' in set && String(set.descricao || '').trim().length < 2) erros.descricao = 'Descreva o lançamento.';
     if ('vencimento' in set && !U.isDate(set.vencimento)) erros.vencimento = 'Data inválida.'; if ('competencia' in set && !U.isDate(set.competencia)) erros.competencia = 'Data inválida.';
-    if ('catId' in set) { const cat = await q.one('SELECT * FROM categoriasFin WHERE id = ?', set.catId); if (!cat) erros.catId = 'Categoria inválida.'; else if ((cat.tipo === 'Despesa') !== (c.tipo === 'Pagar')) erros.catId = 'Categoria de tipo diferente.'; }
+    if ('catId' in set) { const cat = await q.one('SELECT * FROM categoriasFin WHERE id = ?', set.catId); if (!cat || (!cat.ativo && set.catId !== c.catId)) erros.catId = 'Categoria inválida.'; else if (cat.tipo !== 'Receita e Despesa' && (cat.tipo === 'Despesa') !== (c.tipo === 'Pagar')) erros.catId = 'Categoria de tipo diferente.'; }
     if ('obraId' in set && set.obraId && !await q.one('SELECT 1 FROM obras WHERE id = ?', set.obraId)) erros.obraId = 'Obra inválida.'; if ('empId' in set && set.empId && !await q.one('SELECT 1 FROM empreendimentos WHERE id = ?', set.empId)) erros.empId = 'Empreendimento inválido.';
     if ('valor' in d) {
       if (temBaixa) erros.valor = 'Há baixas vigentes: estorne antes de mudar o valor.'; else if (c.parcelas > 1 && (c.vendaId || c.pedidoId || c.medicaoId || c.folhaId)) erros.valor = 'O valor deste título vem de outra operação.';

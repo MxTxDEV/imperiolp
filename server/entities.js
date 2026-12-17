@@ -194,8 +194,18 @@ const ENTIDADES = {
   },
   categoriasFin: {
     prefixo: 'cat', tabela: 'categoriasFin', modulo: 'financeiro', rotulo: 'Categoria financeira', plural: 'Categorias financeiras', titulo: 'nome', arquivavel: true,
-    campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Tipo', opcoes: ['Receita', 'Despesa'], obrig: 1, criarSo: 1 }, apropriaObra: { t: 'bool', label: 'Entra no custo da obra' } },
-    lista: { cols: ['nome', 'tipo', 'apropriaObra'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('contas', 'catId', 'Contas financeiras')],
+    campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Natureza', opcoes: ['Receita', 'Despesa', 'Receita e Despesa'], obrig: 1 },
+      dreReceita: { t:'enum', label:'Grupo DRE de receita', opcoes:['Receitas sem grupo','Receita Operacional Bruta','Receita Financeira','Outras Receitas','Não Exibir no DRE'], padrao:'Receitas sem grupo', obrig:1 },
+      dreDespesa: { t:'enum', label:'Grupo DRE de despesa', opcoes:['Despesas sem grupo','Deduções da Receita','Custos','Despesas Operacionais','Despesas Financeiras','Outras Despesas','Não Exibir no DRE'], padrao:'Despesas sem grupo', obrig:1 },
+      apropriaObra: { t: 'bool', label: 'Incluir despesas no custo da obra' } },
+    async validar(d, atual) {
+      if (!atual || !['Receita','Despesa'].includes(d.tipo) || d.tipo === atual.tipo) return;
+      const contrario = d.tipo === 'Receita' ? 'Pagar' : 'Receber';
+      const fixas = contrario === 'Pagar' ? ['cat_estoque','cat_folha','cat_empreit','cat_outrasdsp'] : ['cat_venda','cat_vendamat'];
+      if (fixas.includes(atual.id) || await q.val('SELECT 1 FROM contas WHERE catId=? AND tipo=? LIMIT 1',atual.id,contrario))
+        return {tipo:'Há lançamentos ou rotinas que usam a outra natureza. Selecione Receita e Despesa.'};
+    },
+    lista: { cols: ['nome', 'tipo', 'apropriaObra'], csv: ['nome','tipo','dreReceita','dreDespesa','apropriaObra'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('contas', 'catId', 'Contas financeiras')],
     podeArquivar: r => (r.id.startsWith('cat_') && ['cat_venda', 'cat_vendamat', 'cat_estoque', 'cat_folha', 'cat_empreit'].includes(r.id) ? 'Categoria usada pelo próprio sistema.' : null),
   },
   bancos: {

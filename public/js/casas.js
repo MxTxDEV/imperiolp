@@ -95,7 +95,7 @@
             select(
               'cat',
               'Categoria de receita',
-              APP.S.categorias.filter((x) => x.tipo === 'Receita'),
+              APP.categoriasPara('Receita'),
             ),
           'Confirmar assinatura e cobrar 50%',
         )

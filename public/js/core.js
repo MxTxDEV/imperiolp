@@ -146,9 +146,20 @@ async function openForm(ent, id, opts) {
     APP.valoresImovel(fm);
     if (can('imoveis:criar')) APP.tipoImovel(fm);
   }
+  if (ent === 'categoriasFin') {
+    const tipo = fm.elements.tipo;
+    const ajustar = () => {
+      fm.elements.dreReceita.closest('label').hidden = tipo.value === 'Despesa';
+      for (const k of ['dreDespesa','apropriaObra']) fm.elements[k].closest('label').hidden = tipo.value === 'Receita';
+    };
+    tipo.onchange = ajustar;
+    ajustar();
+    fm.insertAdjacentHTML('beforeend','<p class="full sm mut">Em Receita e Despesa, a conta a receber registra receita e a conta a pagar registra despesa. Alterar um grupo da DRE atualiza também os períodos anteriores.</p>');
+  }
   $('#frmOk').onclick = ok; fm.onsubmit = e => { e.preventDefault(); ok(); };
 }
 APP.openForm = openForm;
+APP.categoriasPara = natureza => (APP.S.categorias || []).filter(c => c.tipo === natureza || c.tipo === 'Receita e Despesa');
 async function excluirRegistro(ent, id, nome) {
   if (can('*') && ent === 'obras') return APP.excluirDefinitivo(ent,id);
   const E = APP.META.entidades[ent];

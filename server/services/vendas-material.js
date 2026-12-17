@@ -39,7 +39,7 @@ const fone = t => { const d = String(t || '').replace(/\D/g, ''); return d.lengt
 async function categoria(ctx) {
   if (await q.one("SELECT 1 FROM categoriasFin WHERE id = 'cat_vendamat'")) return 'cat_vendamat';
   const mesma = await q.one("SELECT id, tipo FROM categoriasFin WHERE lower(nome) = 'venda de materiais'");
-  if (mesma && mesma.tipo === 'Receita') return mesma.id;
+  if (mesma && ['Receita','Receita e Despesa'].includes(mesma.tipo)) return mesma.id;
   const ag = U.nowIso();
   await q.run("INSERT INTO categoriasFin (id, nome, tipo, apropriaObra, criadoEm, atualizadoEm, criadoPor, atualizadoPor) VALUES ('cat_vendamat', ?, 'Receita', 0, ?, ?, ?, ?)", mesma ? 'Venda de materiais (vendas)' : 'Venda de materiais', ag, ag, ctx.user.id, ctx.user.id);
   return 'cat_vendamat';

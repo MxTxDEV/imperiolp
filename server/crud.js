@@ -128,7 +128,11 @@ async function listar(def, query, user, semPaginar) {
   const busca = String(query.busca || '').trim();
   if (busca) { const like = '%' + busca.replace(/[%_\\]/g, m => '\\' + m) + '%'; where.push('(' + def.lista.busca.map(c => `t.${c} LIKE ? ESCAPE '\\'`).join(' OR ') + ')'); def.lista.busca.forEach(() => params.push(like)); }
   for (const [k, d] of Object.entries(def.campos)) {
-    if (query[k] !== undefined && query[k] !== '' && ['enum', 'ref', 'bool'].includes(d.t)) { where.push(`t.${col(k, d)} = ?`); params.push(d.t === 'bool' ? (query[k] === 'true' || query[k] === '1' ? 1 : 0) : query[k]); }
+    if (query[k] !== undefined && query[k] !== '' && ['enum', 'ref', 'bool'].includes(d.t)) {
+      if (def.tabela === 'categoriasFin' && k === 'tipo' && ['Receita','Despesa'].includes(query[k]))
+        where.push("(t.tipo = ? OR t.tipo = 'Receita e Despesa')");
+      else where.push(`t.${col(k, d)} = ?`);
+      params.push(d.t === 'bool' ? (query[k] === 'true' || query[k] === '1' ? 1 : 0) : query[k]); }
     if (d.t === 'date') { if (U.isDate(query[k + '_de'])) { where.push(`t.${k} >= ?`); params.push(query[k + '_de']); } if (U.isDate(query[k + '_ate'])) { where.push(`t.${k} <= ?`); params.push(query[k + '_ate']); } }
   }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
