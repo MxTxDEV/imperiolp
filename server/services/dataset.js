@@ -30,7 +30,18 @@ async function calcular(user) {
     S.movs = (await q.all("SELECT id, data, matId, tipo, qtd, obraId, motivo, doc, estornada FROM movimentacoes WHERE data >= ? ORDER BY data DESC, criadoEm DESC LIMIT 20000", desde)).map(m => ({ id: m.id, data: m.data, matId: m.matId, tipo: m.tipo, qtd: m.qtd, obraId: m.obraId || '', obs: m.motivo || m.doc || '', estornada: !!m.estornada }));
   }
   if (ver('funcionarios') || ver('obras')) S.funcionarios = (await lista('funcionarios')).map(f => ({ id: f.id, nome: f.nome, cargo: f.cargo, obraId: f.obraId || '', status: f.status, salario: f.salario, adm: f.admissao || '', tel: f.telefone, vinculo: f.vinculo, versao: f.versao }));
-  if (ver('fornecedores') || ver('estoque') || ver('compras') || ver('contratos')) S.fornecedores = (await lista('fornecedores')).map(f => ({ id: f.id, nome: f.nome, cat: f.categoria, prazo: f.prazo, tel: f.telefone, email: f.email, versao: f.versao }));
+  if (ver('fornecedores') || ver('estoque') || ver('compras') || ver('contratos')) S.fornecedores = (await lista('fornecedores')).map(f => ({ id: f.id, nome: f.nome, documento:f.documento, categoriaPadraoId:f.categoriaPadraoId, cat: f.categoria, prazo: f.prazo, tel: f.telefone, email: f.email, versao: f.versao }));
+  else if (ver('financeiro')) S.fornecedores=await q.all('SELECT id,nome,documento,categoriaPadraoId FROM fornecedores WHERE ativo=1 ORDER BY nome');
+  const nomesFornecedores = new Map();
+  for (const f of S.fornecedores) {
+    const nome = f.nome.toLowerCase();
+    nomesFornecedores.set(nome, (nomesFornecedores.get(nome) || 0) + 1);
+  }
+  for (const f of S.fornecedores) {
+    if (nomesFornecedores.get(f.nome.toLowerCase()) > 1) f.nome += ' · ' + (f.documento || 'sem documento');
+    delete f.documento;
+  }
+  if (ver('fornecedores') && !ver('financeiro')) S.categorias=await q.all("SELECT id,nome,tipo,principalId FROM categoriasFin WHERE ativo=1 AND NOT interna AND tipo IN ('Despesa','Receita e Despesa') ORDER BY nome");
   if (ver('tarefas') || ver('obras')) S.tarefas = (await lista('tarefas')).map(t => ({ id: t.id, titulo: t.titulo, obraId: t.obraId || '', prio: t.prio, status: t.status, prazo: t.prazo || '', respId: t.respId || '', versao: t.versao }));
   if (ver('contratos') || ver('financeiro') || ver('andamento')) S.contratos = (await lista('contratos')).map(c => ({ id: c.id, obraId: c.obraId, nome: c.nome, empresa: c.empresa, tipo: c.tipo, status: c.status, valor: c.valor, pago: c.pago, comprometido: c.comprometido, aPagar: c.aPagar, medido: c.medido, retido: c.retido, retencaoPct: c.retencaoPct, inicio: c.inicio || '', fim: c.fim || '', fornId: c.fornId || '', versao: c.versao }));
   if (ver('financeiro')) {

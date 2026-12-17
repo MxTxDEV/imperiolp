@@ -50,10 +50,12 @@ const assert = require('node:assert/strict');
       name: 'teste.xml',
       mimeType: 'application/xml',
       buffer: Buffer.from(
-        xml.replace(
-          '<total>',
-          '<det><prod><xProd>Cimento</xProd><qCom>1</qCom><uCom>saco</uCom><vUnCom>123.45</vUnCom><vProd>123.45</vProd></prod></det><cobr><dup><vDup>123.45</vDup><dVenc>2026-04-13</dVenc></dup></cobr><total>',
-        ),
+        xml
+          .replace('12345678000190', '04252011000110')
+          .replace(
+            '<total>',
+            '<det><prod><xProd>Cimento</xProd><NCM>25232910</NCM><qCom>1</qCom><uCom>saco</uCom><vUnCom>123.45</vUnCom><vProd>123.45</vProd></prod></det><cobr><dup><vDup>123.45</vDup><dVenc>2026-04-13</dVenc></dup></cobr><total>',
+          ),
       ),
     });
     await p.click('#frmOk');
@@ -89,9 +91,13 @@ const assert = require('node:assert/strict');
     await p.click('#frmOk');
     await p.waitForSelector('.rx-resumo button');
     await p.click('#modal .mf [data-close]');
-    await p.click('[data-act=rxDetalhes]');
+    await p.click('.rx-nota b:text-is("Loja & Cia")');
     await p.waitForSelector('#rxDownload');
     await p.waitForSelector('#rxPdf');
+    await p.waitForSelector('.rx-produtos article:has-text("25232910")');
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/produtos-mobile.png' });
+    await p.setViewportSize({ width: 1280, height: 820 });
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/produtos-desktop.png' });
     await p.click('#modal .mf [data-close]');
     await p.click('[data-v=Emitidas]');
     await p.waitForSelector('.fx-amb');

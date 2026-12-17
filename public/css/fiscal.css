@@ -113,3 +113,27 @@
 .rx-consultas[open] summary {margin-bottom:10px}
 .rx .rx-top>.acts {display:flex;gap:6px;flex-wrap:wrap}
 .rx-resumo .btn {white-space:normal;overflow-wrap:anywhere}
+
+.rx-produtos {min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.rx-produtos h3 {padding:14px;margin:0;font-size:1rem}
+.rx-linha {display:grid;grid-template-columns:minmax(0,2fr) 1fr 1fr 1.2fr 1.25fr;gap:10px;padding:12px 14px;align-items:center;border-top:1px solid var(--line);font-size:.84rem;font-variant-numeric:tabular-nums}
+.rx-linha>:nth-child(n+3) {text-align:right}
+.rx-linha>div>span {display:none}
+.rx-titulos {color:var(--mut);font-size:.76rem;background:var(--panel2)}
+@media(max-width:740px){
+  .rx-linha {grid-template-columns:1fr 1fr}
+  .rx-linha>div:first-child {grid-column:1/-1}
+  .rx-linha>div>span {display:block;color:var(--mut);font-size:.74rem;margin-bottom:3px}
+  .rx-linha>:nth-child(4){text-align:left}
+  .rx-titulos {display:none}
+}
+.rx-nota {cursor:pointer}
+.rx-origem summary {font-size:.82rem;color:var(--mut);cursor:pointer}
+.rx-dados {grid-template-columns:2fr 1fr 1fr}
+.rx-dados .fx-kv:last-child {grid-column:span 2}
+@media(max-width:740px){
+  .rx-dados {grid-template-columns:1fr 1fr;gap:6px 10px}
+  .rx-dados .fx-kv {margin:2px 0}
+  .rx-dados .fx-kv:first-child {grid-column:1/-1}
+  .rx-dados .fx-kv:last-child {grid-column:auto}
+}

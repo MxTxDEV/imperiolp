@@ -91,10 +91,16 @@ const ENTIDADES = {
   fornecedores: {
     prefixo: 'frn', tabela: 'fornecedores', modulo: 'fornecedores', rotulo: 'Fornecedor', plural: 'Fornecedores', titulo: 'nome', arquivavel: true,
     campos: {
-      nome: T('Razão social / nome', { obrig: 1, max: 140, full: 1 }), documento: { t: 'cpfcnpj', label: 'CPF / CNPJ' }, categoria: T('Categoria', { max: 60 }),
+      nome: T('Razão social / nome', { obrig: 1, max: 140, full: 1 }), fantasia:T('Nome fantasia',{max:140}), documento: { t: 'cpfcnpj', label: 'CPF / CNPJ' }, ie:T('Inscrição estadual',{max:30}),
+      categoriaPadraoId:{t:'ref',label:'Categoria padrão de despesa',ref:'categoriasFin'},
+      cep:{t:'cep',label:'CEP'},endereco:T('Logradouro',{max:180}),numero:T('Número',{max:60}),complemento:T('Complemento',{max:120}),
+      bairro:T('Bairro',{max:100}),cidade:T('Cidade',{max:100}),uf:{t:'uf',label:'Estado (UF)'},pais:T('País',{max:80}),
+      categoria: T('Ramo de atividade', { max: 60 }),
       prazo: { t: 'int', label: 'Prazo de entrega (dias)', min: 0, max: 365, padrao: 0 }, telefone: { t: 'phone', label: 'Telefone' }, email: { t: 'email', label: 'E-mail' }, contato: T('Pessoa de contato', { max: 80 }),
+      obs:{t:'textarea',label:'Observações',max:2000,full:1},
     },
-    lista: { cols: ['nome', 'documento', 'categoria', 'prazo', 'telefone', 'email'], busca: ['nome', 'documento', 'categoria', 'email'], ordem: 'nome' },
+    validar:require('./services/fornecedores').validar,
+    lista: { cols: ['nome','fantasia','documento','categoriaPadraoId','categoria','prazo','telefone','email'], busca: ['nome','fantasia','cidade','documento','categoria','email'], ordem: 'nome' },
     vinculos: [vf('materiais', 'fornId', 'Materiais'), vf('pedidos', 'fornId', 'Pedidos de compra'), vf('contas', 'fornId', 'Contas a pagar'), vf('contratos', 'fornId', 'Contratos'), vf('movimentacoes', 'fornId', 'Movimentações de estoque')],
   },
   materiais: {
@@ -221,6 +227,8 @@ const ENTIDADES = {
           return {tipo:'A natureza precisa atender às subcategorias vinculadas.'};
       }
       if (!atual || !['Receita','Despesa'].includes(d.tipo) || d.tipo === atual.tipo) return;
+      if (d.tipo==='Receita' && await q.val('SELECT 1 FROM fornecedores WHERE categoriaPadraoId=?',atual.id))
+        return {tipo:'Categoria padrão de fornecedor. Mantenha a natureza de despesa ou altere o fornecedor.'};
       const contrario = d.tipo === 'Receita' ? 'Pagar' : 'Receber';
       const fixas = contrario === 'Pagar' ? ['cat_estoque','cat_folha','cat_empreit','cat_outrasdsp'] : ['cat_venda','cat_vendamat'];
       if (fixas.includes(atual.id) || await q.val('SELECT 1 FROM contas WHERE catId=? AND tipo=? LIMIT 1',atual.id,contrario))
@@ -228,6 +236,7 @@ const ENTIDADES = {
     },
     lista: { cols: ['nome', 'tipo', 'apropriaObra'], csv: ['nome','principalId','tipo','dreReceita','dreDespesa','apropriaObra'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('contas', 'catId', 'Contas financeiras'),vf('categoriasFin','principalId','Subcategorias')],
     async podeArquivar(r) {
+      if (await q.val('SELECT 1 FROM fornecedores WHERE categoriaPadraoId=?',r.id)) return 'Altere a categoria padrão dos fornecedores vinculados antes de arquivar.';
       if (r.interna || ['cat_venda','cat_vendamat'].includes(r.id)) return 'Categoria usada pelo próprio sistema.';
       if (await q.val('SELECT 1 FROM categoriasFin WHERE principalId=? AND ativo=1',r.id)) return 'Arquive primeiro as subcategorias.';
     },

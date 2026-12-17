@@ -338,3 +338,4 @@ input[type=file]:focus-visible::file-selector-button { outline:2px solid var(--g
 .subcat-conta:empty { display:none }
 .cat-filha { padding-left:12px; border-left:2px solid var(--line) }
 .cat-filha small { display:block; margin-bottom:3px }
+.forn-secao {margin:4px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line);color:var(--gold);font-size:.93rem}

@@ -41,6 +41,32 @@ const filho = (no, k) => no?.filhos.find((x) => x.nome === k);
 const val = (no, k) => filho(no, k)?.texto.trim() || '';
 const atributo = (no, k) => no?.atributos[k]?.value || '';
 const doc = (no) => val(no, 'CNPJ') || val(no, 'CPF');
+function cadastro(emit, oficial) {
+  const enderecos = [oficial, emit]
+    .flatMap((x) => ['enderEmit', 'enderNac', 'end', 'endNac'].map((k) => filho(x, k)))
+    .filter(Boolean);
+  const lerCampo = (k) =>
+    [oficial, emit, ...enderecos, ...enderecos.map((x) => filho(x, 'endNac'))].map((n) => val(n, k)).find(Boolean) || '';
+  const texto = (k, max) => lerCampo(k).slice(0, max);
+  const email = lerCampo('email') || lerCampo('xEmail'),
+    telefone = U.onlyDigits(lerCampo('fone'));
+  const uf = lerCampo('UF').toUpperCase(),
+    cep = U.onlyDigits(lerCampo('CEP'));
+  return {
+    fantasia: texto('xFant', 140),
+    ie: texto('IE', 30),
+    endereco: texto('xLgr', 180),
+    numero: texto('nro', 60),
+    complemento: texto('xCpl', 120),
+    bairro: texto('xBairro', 100),
+    cidade: texto('xMun', 100) || texto('xCidade', 100),
+    pais: texto('xPais', 80),
+    uf: /^[A-Z]{2}$/.test(uf) ? uf : '',
+    cep: U.cepOk(cep) ? cep : '',
+    telefone: U.phoneOk(telefone) ? (telefone.length > 11 ? telefone.slice(2) : telefone) : '',
+    email: U.emailOk(email) ? email.toLowerCase() : '',
+  };
+}
 function nota(xml, cfg, manual = false) {
   const raiz = ler(xml);
   const resumo = raiz.nome === 'resNFe';
@@ -84,7 +110,7 @@ function nota(xml, cfg, manual = false) {
     numero = val(inf, 'nNFSe');
     amb = val(dps, 'tpAmb');
     destino = doc(filho(dps, 'toma'));
-    emit = filho(dps, 'prest') || filho(inf, 'emit');
+    emit = doc(filho(dps, 'prest')) ? filho(dps, 'prest') : filho(inf, 'emit');
     nome = val(emit, 'xNome') || val(filho(inf, 'emit'), 'xNome');
     data = val(dps, 'dhEmi') || val(inf, 'dhProc');
     valor = val(buscar(dps, 'vServPrest'), 'vServ') || val(filho(inf, 'valores'), 'vLiq');
@@ -116,6 +142,10 @@ function nota(xml, cfg, manual = false) {
     emissao: data.slice(0, 10),
     fornecedor: nome || val(emit, 'xNome') || doc(emit),
     documento: doc(emit),
+    emitente:
+      resumo || (tipo === 'NFE' && !['', '100', '150'].includes(val(buscar(raiz, 'infProt'), 'cStat')))
+        ? null
+        : cadastro(emit, tipo === 'NFSE' ? filho(filho(raiz, 'infNFSe'), 'emit') : null),
     valorC: U.toC(Number(valor)),
     situacao,
     resumo,
@@ -142,6 +172,10 @@ function extrair(d) {
     return {
       item: i + 1,
       codigo: val(p, 'cProd'),
+      ncm: val(p, 'NCM'),
+      brutoC: bruto,
+      descontoC: desconto,
+      unitarioXml: val(p, 'vUnCom'),
       nome: val(p, 'xProd'),
       unidade: val(p, 'uCom'),
       qtd: Number(val(p, 'qCom')),

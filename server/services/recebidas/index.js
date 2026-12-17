@@ -6,6 +6,7 @@ const a1 = require('./certificado');
 const dist = require('./distribuicao');
 const { nota } = require('./xml');
 const proc = require('./processar');
+const { cadastrarEmitente } = require('../fornecedores');
 const tipos = ['NFE', 'NFSE'];
 const depois = (minutos) => new Date(Date.now() + minutos * 60000).toISOString();
 
@@ -86,7 +87,10 @@ async function sincronizar(ctx, tipo, transporte) {
           alteradas += mudou;
           if (mudou && !d.evento) novas.push(d);
         }
-        for (const d of novas) await proc.automaticas(ctx, atual, d, 'SEFAZ');
+        for (const d of novas) {
+          await cadastrarEmitente(ctx, d, c.cnpj);
+          await proc.automaticas(ctx, atual, d, 'SEFAZ');
+        }
         if (BigInt(pagina.ultimo) > BigInt(nsu)) nsu = pagina.ultimo;
         aviso = pagina.fim ? 'Consulta em dia.' : 'Há mais lotes para consultar.';
         await q.run(
@@ -156,6 +160,18 @@ async function importar(ctx) {
     const alteradas = await gravar(c, d, 'XML');
     if (alteradas) await audit(ctx, 'importar', 'fiscalRecebidas', d.chave, d.tipo + ' por XML');
     if (ctx.query.auto === '1' && !proc.autoriza(ctx.user)) throw U.forbidden();
+    if (alteradas) await cadastrarEmitente(ctx, d, c.cnpj);
+    else {
+      // Reimportação de uma nota antiga usa o original já guardado e nunca relança parcelas.
+      const anterior = await q.one(
+        "SELECT xml FROM fiscalRecebidas WHERE cnpj=? AND ambiente=? AND tipo=? AND chave=? AND situacao='Recebida' AND NOT resumo",
+        c.cnpj,
+        c.ambiente,
+        d.tipo,
+        d.chave,
+      );
+      if (anterior) await cadastrarEmitente(ctx, nota(anterior.xml, c, true), c.cnpj);
+    }
     const parcelas = alteradas ? await proc.automaticas(ctx, c, d, 'XML') : 0;
     return { alteradas, parcelas };
   });

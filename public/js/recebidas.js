@@ -105,7 +105,7 @@
     const ativo = b.dataset.ativo !== '1';
     APP.confirmBox(
       ativo
-        ? 'Gerar contas a pagar nas próximas consultas à SEFAZ para este CNPJ? Só entram NF-e completas com duplicatas que somem o valor total, na categoria Compra de materiais. Nenhum pagamento será feito.'
+        ? 'Gerar contas a pagar nas próximas consultas à SEFAZ para este CNPJ? Só entram NF-e completas com duplicatas que somem o valor total, usando a categoria padrão do fornecedor ou, se não houver, a de compras. Nenhum pagamento será feito.'
         : 'Desativar a geração automática de contas para novas NF-e?',
       async () => {
         try {
@@ -219,9 +219,29 @@
   }
   const produto = (p) =>
     `<div><b>${esc(p.codigo)} ${esc(p.nome)}</b><small>${quantidade(p.qtd)} ${esc(p.unidade)} × R$ ${quantidade(p.unitario)} · Líquido ${brl(p.totalC / 100)}</small></div>`;
+  function tabelaProdutos(produtos) {
+    if (!produtos.length) return '';
+    const moeda = (v) => (v == null ? '—' : brl(v / 100));
+    const unitario = (p) =>
+      p.unitarioXml && Number.isFinite(p.unitario)
+        ? p.unitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 10 })
+        : '—';
+    return `<section class="rx-produtos"><h3>Produtos da nota · ${produtos.length} ${produtos.length === 1 ? 'item' : 'itens'}</h3>
+      <div class="rx-linha rx-titulos" aria-hidden="true"><span>Descrição</span><span>NCM</span><span>Quantidade</span><span>Valor unitário</span><span>Total do item</span></div>
+      ${produtos
+        .map(
+          (p) => `<article class="rx-linha">
+        <div><strong>${esc(p.nome)}</strong>${p.codigo ? `<small>Cód. ${esc(p.codigo)}</small>` : ''}</div>
+        <div><span>NCM</span>${esc(p.ncm || '—')}</div>
+        <div><span>Quantidade</span>${quantidade(p.qtd)} ${esc(p.unidade)}</div>
+        <div><span>Valor unitário</span>${unitario(p)}</div>
+        <div><span>Total do item</span><b>${moeda(p.brutoC)}</b>${p.descontoC ? `<small>Desconto ${moeda(p.descontoC)}</small><small>Líquido ${moeda(p.totalC)}</small>` : ''}</div>
+      </article>`,
+        )
+        .join('')}</section>`;
+  }
   function resumo(d) {
-    return `<div class="rx-resumo">${parcelas(d)}
-    ${d.produtos.length ? '<h3>Produtos da nota</h3>' + d.produtos.map(produto).join('') : ''}
+    return `<div class="rx-resumo">${tabelaProdutos(d.produtos)}${parcelas(d)}
     ${d.movs.length ? '<h3>Movimentações de estoque</h3>' + d.movs.map((x) => `<div class="rx-info"><div>${esc(x.tipo)} · ${dt(x.data)} · ${esc(x.nome)} ${x.estornada ? '(estornada)' : ''}<small>${esc(x.loteDevolucao || x.id)} · ${esc(x.motivo)}</small></div><b>${quantidade(x.qtd)} ${esc(x.unidade)} × ${brl(x.custoUnitC / 100)}</b></div>`).join('') : ''}</div>`;
   }
   const rotulo = {
@@ -294,9 +314,12 @@
     const motivo = '<label class="full">Motivo<input name="motivo" required minlength="3" maxlength="300"></label>';
     let corpo = `<p class="full">${cab(d)} · ${esc(d.fornecedor)}</p>`;
     if (k === 'contas') {
-      const cats = [{id:d.tipo==='NFE'?'cat_estoque':'cat_outrasdsp',nome:'Padrão da nota fiscal'}, ...APP.opcoesCategorias('Despesa')];
+      const cats = [
+        { id: d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp', nome: 'Padrão da nota fiscal' },
+        ...APP.opcoesCategorias('Despesa'),
+      ];
       corpo += `<div class="full rx-resumo">${parcelas(d)}</div>
-        <label>Categoria de despesa${APP.sel('catId', APP.opsNome(cats), d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp')}</label>
+        <label>Categoria de despesa${APP.sel('catId', APP.opsNome(cats), d.categoriaPadraoId || (d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp'))}</label>
         ${!d.parcelas.length ? '<label>Vencimento da parcela única<input type="date" name="vencimento" required></label>' : ''}`;
     }
     if (k === 'entrada') {
@@ -354,24 +377,32 @@
       true,
     );
   }
+  document.addEventListener('click', (e) => {
+    const nota = e.target.closest('.rx-nota');
+    if (nota && !e.target.closest('button,a') && !window.getSelection()?.toString())
+      nota.querySelector('[data-act=rxDetalhes]').click();
+  });
   ACT.rxDetalhes = (id) => abrir(id, 'detalhes').catch(falha);
   function mostrar(d) {
     const id = d.id;
     const campos = [
       ['Fornecedor', d.fornecedor],
       ['CPF ou CNPJ', d.documento],
-      ['CNPJ da consulta', d.cnpj],
       ['Emissão', dt(d.emissao)],
       ['Valor', brl(d.valorC / 100)],
       ['Situação', d.situacao],
+      ['CNPJ da consulta', d.cnpj],
       ['Origem', d.origem + ' · ' + ambiente(d.ambiente)],
       ['Importação', hora(d.importada)],
       ['NSU', d.nsu || '—'],
       ['Chave de acesso', d.chave],
     ];
+    const grade = (lista) =>
+      `<div class="fx-kvs rx-dados">${lista.map(([k, v]) => `<div class="fx-kv"><span>${k}</span>${esc(v)}</div>`).join('')}</div>`;
     modal(
       nome(d.tipo) + ' ' + esc(d.numero),
-      `<div class="fx-kvs">${campos.map(([k, v]) => `<div class="fx-kv"><span>${k}</span>${esc(v)}</div>`).join('')}</div>
+      `${grade(campos.slice(0, 5))}
+      <details class="rx-origem"><summary>Chave de acesso e dados da importação</summary>${grade(campos.slice(5))}</details>
       ${d.resumo ? '<p>A SEFAZ enviou o resumo. O XML completo poderá chegar em outra consulta ou ser importado pelo arquivo do fornecedor. Nenhuma manifestação foi enviada.</p>' : ''}
       ${resumo(d)}
       ${d.origem === 'XML' ? '<p>Arquivo fornecido manualmente. A autorização e a assinatura não foram verificadas.</p>' : ''}`,
@@ -404,9 +435,9 @@
   ACT.rxArquivo = () => {
     const form = APP.dialogo(
       'Importar XML',
-      '<label class="full rx-upload"><span class="rx-pick">Selecionar XML</span><strong id="rxNome">NF-e ou NFS-e nacional</strong><input type="file" name="xml" accept=".xml" required></label><p class="mut full sm">Use o XML completo do fornecedor, com até 5 MB. A importação manual não verifica a assinatura digital.</p>' +
+      '<label class="full rx-upload"><span class="rx-pick">Selecionar XML</span><strong id="rxNome">NF-e ou NFS-e nacional</strong><input type="file" name="xml" accept=".xml" required></label><p class="mut full sm">Use o XML completo do fornecedor, com até 5 MB. O sistema cadastra o emitente pelo CPF ou CNPJ e completa os campos vazios. A importação manual não verifica a assinatura digital.</p>' +
         (can('financeiro:criar')
-          ? '<label class="full rx-auto"><input type="checkbox" name="auto"><span>Gerar contas a pagar<small>Usar as duplicatas da NF-e em Compra de materiais. Sem parcelas válidas, a nota fica pendente.</small></span></label>'
+          ? '<label class="full rx-auto"><input type="checkbox" name="auto"><span>Gerar contas a pagar<small>Usar as duplicatas da NF-e e a categoria do fornecedor ou o padrão de compras. Sem parcelas válidas, a nota fica pendente.</small></span></label>'
           : ''),
       'Importar',
       async (f) => {

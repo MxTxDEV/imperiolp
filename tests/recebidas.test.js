@@ -194,3 +194,103 @@ test('Recebidas • filtros, parcelas reais, baixas, entrada e devolução', asy
   await sincronizar(null, 'NFE', async () => sefaz(1, x.replace(chave, '7'.repeat(44)).replace('>123<', '>444<')));
   assert.equal((await list('?numero=444'))[0].contas, true);
 });
+
+test('XML completo cadastra emitente, conserva cadastro manual e sugere a despesa', async (t) => {
+  const api = await subir(),
+    { admin: a, ok } = api;
+  t.after(api.fechar);
+  await ok(a.put(base + '/certificado', { cnpj, uf: 'MG', arquivo: certificado(), senha: 'teste-local', automatico: true }));
+  const doc = '04252011000110';
+  const nota = xml
+    .replace('12345678000190', doc)
+    .replace(
+      '</emit>',
+      `<IE>00231</IE><xFant>Casa &amp; Cia</xFant><enderEmit><xLgr>Rua A</xLgr><nro>22</nro><xCpl>Sala 1</xCpl><xBairro>Centro</xBairro><xMun>Lavras</xMun><UF>MG</UF><CEP>37200000</CEP><fone>35912345678</fone><xPais>Brasil</xPais></enderEmit><email>loja@teste.com</email></emit>`,
+    )
+    .replace(
+      '<total>',
+      `<det><prod><xProd>Produto A</xProd><NCM>01234567</NCM><qCom>3</qCom><uCom>kg</uCom><vUnCom>42.1500</vUnCom><vProd>126.45</vProd><vDesc>3.00</vDesc></prod></det><cobr><dup><vDup>123.45</vDup><dVenc>2026-05-01</dVenc></dup></cobr><total>`,
+    );
+  const enviar = (x) => a.f('POST', base + '/xml?auto=1', Buffer.from(x), { headers: { 'content-type': 'application/xml' } });
+  const listar = async () => (await ok(a.get('/api/fornecedores'))).itens;
+  assert.equal((await enviar(nota.replace(cnpj, '11222333000180'))).status, 400);
+  assert.equal((await listar()).length, 0);
+  await sincronizar(null, 'NFE', async () => sefaz(1, nota));
+  assert.equal((await listar()).length, 1);
+  const [f] = await listar();
+  assert.deepEqual(
+    [
+      f.nome,
+      f.documento,
+      f.fantasia,
+      f.ie,
+      f.endereco,
+      f.numero,
+      f.complemento,
+      f.bairro,
+      f.cidade,
+      f.uf,
+      f.cep,
+      f.telefone,
+      f.email,
+      f.pais,
+    ],
+    [
+      'Loja & Cia',
+      doc,
+      'Casa & Cia',
+      '00231',
+      'Rua A',
+      '22',
+      'Sala 1',
+      'Centro',
+      'Lavras',
+      'MG',
+      '37200000',
+      '35912345678',
+      'loja@teste.com',
+      'Brasil',
+    ],
+  );
+  const url = '/api/fornecedores/' + f.id;
+  await ok(
+    a.put(url, { versao: f.versao, novaCategoria: 'Materiais de construção', email: 'manual@teste.com', obs: 'Preferencial' }),
+  );
+  const padrao = (await ok(a.get(url))).categoriaPadraoId;
+  assert.ok(padrao);
+  const segunda = nota.replace(chave, '4'.repeat(44));
+  assert.equal((await ok(enviar(segunda))).parcelas, 1);
+  await ok(enviar(segunda));
+  assert.equal((await listar()).length, 1);
+  assert.equal((await ok(a.get(url))).email, 'manual@teste.com');
+  const n = (await ok(a.get(base))).itens.find((n) => n.chave === '4'.repeat(44));
+  const dados = await ok(a.get(base + '/' + n.id + '/detalhes'));
+  assert.equal(dados.categoriaPadraoId, padrao);
+  const [p] = dados.produtos;
+  assert.deepEqual(
+    [p.nome, p.ncm, p.brutoC, p.totalC, p.unitario, p.qtd, p.unidade],
+    ['Produto A', '01234567', 12645, 12345, 42.15, 3, 'kg'],
+  );
+  const [c] = (await ok(a.get('/api/contas?fornId=' + f.id))).itens;
+  assert.equal(c.catId, padrao);
+  const { id: outra } = await ok(a.post('/api/categoriasFin', { nome: 'Outra classificação', tipo: 'Despesa' }));
+  for (const catId of [undefined, outra]) {
+    const { ids } = await ok(
+      a.post('/api/contas', { tipo: 'Pagar', descricao: 'Compra', valor: 50, vencimento: '2026-04-01', fornId: f.id, catId }),
+    );
+    assert.equal((await ok(a.get('/api/contas/' + ids[0]))).catId, catId || padrao);
+  }
+  assert.equal((await ok(a.get(url))).categoriaPadraoId, padrao);
+  await ok(enviar(nota.replace(chave, '7'.repeat(44)).replace(doc, '12345678000195')));
+  assert.equal((await listar()).length, 2);
+  await ok(
+    enviar(
+      nfse.replace('12345678000190', '52998224725').replace('<prest><CNPJ>52998224725</CNPJ>', '<prest><CPF>52998224725</CPF>'),
+    ),
+  );
+  assert.ok((await listar()).some((f) => f.documento === '52998224725'));
+  const backup = await ok(a.get('/api/backup/exportar'));
+  await ok(a.post('/api/backup/importar', backup));
+  await ok(a.post('/api/auth/login', { email: 'admin@teste.com', senha: 'SenhaForte123' }));
+  assert.equal((await ok(a.get(url))).categoriaPadraoId, padrao);
+});

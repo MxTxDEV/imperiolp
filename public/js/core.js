@@ -131,6 +131,7 @@ async function openForm(ent, id, opts) {
   let reg = {};
   if (id) { try { reg = await API.get(`/api/${ent}/${id}`); } catch (e) { return falha(e); } } else for (const [k, d] of Object.entries(E.campos)) if (d.padrao !== undefined && !d.readonly) reg[k] = d.padrao; Object.assign(reg, !id && opts.valores);
   if(ent==='obras'&&!id) opts.ocultar=[...(opts.ocultar||[]),'tipoObra','planta'];
+  if(ent==='fornecedores') opts.opcoes={categoriaPadraoId:APP.opcoesCategorias('Despesa').map(c=>({v:c.id,l:c.nome}))};
   if(ent==='categoriasFin') opts.opcoes={principalId:APP.S.categorias.filter(c=>!c.principalId && c.id!==id).map(c=>({v:c.id,l:c.nome}))};
   const campos = Object.entries(E.campos).filter(([k, d]) => !d.readonly && (id ? !d.virtual && !d.criarSo : true) && !(opts.ocultar || []).includes(k));
   const titulo = ent === 'obras' ? (id ? 'Editar obra' : 'Nova obra') : (id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase();
@@ -139,6 +140,10 @@ async function openForm(ent, id, opts) {
     `<button class="btn ghost" data-close>Cancelar</button><button class="btn" id="frmOk">Salvar</button>`, campos.length > 10);
   const fm = $('#frm'), anexos = ent==='imoveis' ? APP.editarAnexos(fm,reg) : [], fotos = ent==='imoveis' ? APP.editarFotos(fm,reg) : null, socios = ent==='imoveis' && can('socios:ver') ? APP.editarSocios(fm,reg) : null, fotoMat = ent==='materiais' && APP.editarFotoMaterial ? APP.editarFotoMaterial(fm,reg) : null, ok = async () => {
     const b = $('#frmOk'); if (b.disabled) return; const dados = lerCampos(fm, E.campos, !id); if (socios && !socios(dados)) return; b.disabled = true; if (id) dados.versao = reg.versao; fotos?.(dados);
+    if (ent==='fornecedores' && dados.categoriaPadraoId==='__nova') {
+      dados.categoriaPadraoId=null;
+      dados.novaCategoria=fm.elements.novaCategoria.value;
+    }
     if (fm.elements.novoTipo && !fm.elements.novoTipo.disabled) dados.novoTipo = fm.elements.novoTipo.value;
     try { const r = id ? await API.put(`/api/${ent}/${id}`, dados) : await API.post(`/api/${ent}`, dados); if (fotoMat) { try { await fotoMat(id || r.id); } catch (e) { toast('O material foi salvo, mas a foto não: ' + (e.message || 'tente de novo.'), 'erro'); } } closeModal(); if (anexos.length) APP.documentosImovel(id || r.id, dados.nome, anexos); await reload(); render(); toast(id ? 'Alterações salvas.' : 'Cadastro criado: ' + E.rotulo.toLowerCase() + '.'); if (opts.aoSalvar) opts.aoSalvar(r && r.id || id); if(fm.querySelector("#abrirPlanta:checked")) APP.planta(id||r.id); }
     catch (e) { b.disabled = false; if (e.status === 422 && Object.keys(e.erros).length) { mostrarErros(fm, e.erros); toast('Corrija os campos destacados.', 'erro'); } else falha(e); }
@@ -146,6 +151,16 @@ async function openForm(ent, id, opts) {
   if (ent === 'imoveis') {
     APP.valoresImovel(fm);
     if (can('imoveis:criar')) APP.tipoImovel(fm);
+  }
+  if(ent==='fornecedores'){
+    const campo=fm.elements.categoriaPadraoId;
+    if(can('financeiro:criar')){
+      campo.add(new Option('+ Nova categoria de despesa','__nova'));
+      campo.closest('label').insertAdjacentHTML('afterend','<label class="full" style="display:none">Nome da nova categoria de despesa<input name="novaCategoria" maxlength="80" placeholder="Ex. Materiais de construção"><span class="err" data-err="novaCategoria"></span></label>');
+      campo.onchange=()=>{fm.elements.novaCategoria.closest('label').style.display=campo.value==='__nova'?'':'none';};
+    }
+    for (const [k,titulo] of [['nome','Identificação'],['cep','Endereço'],['categoria','Atividade e contato']])
+      fm.elements[k].closest('label').insertAdjacentHTML('beforebegin',`<h3 class="full forn-secao">${titulo}</h3>`);
   }
   if (ent === 'categoriasFin') {
     const tipo = fm.elements.tipo;
@@ -171,6 +186,12 @@ async function openForm(ent, id, opts) {
   $('#frmOk').onclick = ok; fm.onsubmit = e => { e.preventDefault(); ok(); };
 }
 APP.openForm = openForm;
+APP.categoriaFornecedor = id => APP.S.fornecedores.find(f=>f.id===id)?.categoriaPadraoId;
+APP.despesaFornecedor = (id,padrao,rotulo) => {
+  const opcoes=[{id:padrao,nome:rotulo}, ...APP.opcoesCategorias('Despesa')];
+  const atual=APP.categoriaFornecedor(id)||padrao;
+  return `<label class="full">Categoria de despesa<select name="catId">${opcoes.map(c=>`<option value="${esc(c.id)}" ${c.id===atual?'selected':''}>${esc(c.nome)}</option>`).join('')}</select><span class="err" data-err="catId"></span></label>`;
+};
 APP.categoriasPara = natureza => (APP.S.categorias || []).filter(c => c.tipo === natureza || c.tipo === 'Receita e Despesa');
 APP.opcoesCategorias = natureza => APP.categoriasPara(natureza).map(c=>({
   ...c, nome:c.principalId ? APP.refName('categoriasFin',c.principalId)+' › '+c.nome : c.nome

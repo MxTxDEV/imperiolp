@@ -64,7 +64,10 @@ async function detalhes(id, user) {
       .reduce((s, x) => s + x.qtd, 0);
     p.disponivel = U.round3(p.qtd - devolvido);
   }
-  return { ...status(d, user), ...dados, lancamentos: contas, movs };
+  const categoriaPadraoId = can(user, 'financeiro:ver')
+    ? await require('../fornecedores').categoriaPadrao(await fornecedor(d))
+    : null;
+  return { ...status(d, user), ...dados, categoriaPadraoId, lancamentos: contas, movs };
 }
 function validar(d) {
   if (!d.ok || d.bloqueada) throw U.conflict('É necessário um XML completo e válido de produção, sem cancelamento.');
@@ -100,7 +103,7 @@ async function criar(ctx, d, b) {
       vencimento: p.vencimento,
       fornId,
       doc: d.chave,
-      catId: b.catId || (d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp'),
+      catId: b.catId || d.categoriaPadraoId || (d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp'),
       origemChave: lote + '#' + (i + 1),
     });
     await q.run('UPDATE contas SET notaEntrada=?,parcela=?,parcelas=? WHERE id=?', d.id, i + 1, parcelas.length, id);

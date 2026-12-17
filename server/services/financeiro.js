@@ -29,12 +29,14 @@ async function criarContas(ctx, d, interno) {
     if (!U.isDate(d.vencimento)) erros.vencimento = 'Informe o vencimento.';
     const competencia = d.competencia || U.hoje(); if (!U.isDate(competencia)) erros.competencia = 'Competência inválida.';
     const n = d.parcelas == null ? 1 : Number(d.parcelas); if (!Number.isInteger(n) || n < 1 || n > 60) erros.parcelas = 'Parcelas de 1 a 60.';
+    const ctr = d.contratoId ? await q.one('SELECT * FROM contratos WHERE id = ?', d.contratoId) : null;
+    if (ctr?.fornId && d.tipo==='Pagar' && !d.fornId) d = {...d,fornId:ctr.fornId};
+    if (!d.catId && d.tipo==='Pagar' && d.fornId) d = {...d,catId:await require('./fornecedores').categoriaPadrao(d.fornId)};
     const cat = await checarRef('categoriasFin', d.catId, 'catId', erros, !interno?.categoriaContratada); if (!d.catId) erros.catId = 'Escolha a categoria.';
     if (cat && cat.tipo !== 'Receita e Despesa' && (cat.tipo === 'Despesa') !== (d.tipo === 'Pagar')) erros.catId = `A categoria "${cat.nome}" é de ${cat.tipo.toLowerCase()} e não combina com este lançamento.`;
     const obra = await checarRef('obras', d.obraId, 'obraId', erros); await checarRef('empreendimentos', d.empId, 'empId', erros);
     const passo = d.passoId ? await q.one('SELECT * FROM passos WHERE id = ?', d.passoId) : null; if (d.passoId && !passo) erros.passoId = 'Passo não encontrado.'; if (passo && d.obraId && passo.obraId !== d.obraId) erros.passoId = 'O passo é de outra obra.';
     await checarRef('fornecedores', d.fornId, 'fornId', erros); await checarRef('clientes', d.clienteId, 'clienteId', erros);
-    const ctr = d.contratoId ? await q.one('SELECT * FROM contratos WHERE id = ?', d.contratoId) : null;
     if (d.contratoId && !ctr) erros.contratoId = 'Contrato não encontrado.';
     if(ctr&&!interno?.automatico&&await q.val('SELECT id FROM casas WHERE contrato=?',ctr.id))throw U.conflict('Cobranças automáticas de Casas 70%.');
     if (ctr) {
