@@ -5,6 +5,7 @@ const { audit } = require('../../audit');
 const a1 = require('./certificado');
 const dist = require('./distribuicao');
 const { nota } = require('./xml');
+const proc = require('./processar');
 const tipos = ['NFE', 'NFSE'];
 const depois = (minutos) => new Date(Date.now() + minutos * 60000).toISOString();
 
@@ -60,7 +61,13 @@ async function sincronizar(ctx, tipo, transporte) {
     await q.run('INSERT INTO fiscalFilas (cnpj,ambiente,tipo) VALUES (?,?,?) ON CONFLICT DO NOTHING', ...ch);
     const r = await q.one('SELECT * FROM fiscalFilas' + where + ' FOR UPDATE', ...ch);
     if (r.proxima && r.proxima > U.nowIso()) throw U.conflict('Aguarde o horário da próxima consulta.');
-    await q.run("UPDATE fiscalFilas SET ultima=?,proxima=?,lote=?,aviso='Consultando…'" + where, U.nowIso(), depois(3), lote, ...ch);
+    await q.run(
+      "UPDATE fiscalFilas SET ultima=?,proxima=?,lote=?,aviso='Consultando…'" + where,
+      U.nowIso(),
+      depois(3),
+      lote,
+      ...ch,
+    );
     return r.nsu;
   });
   let alteradas = 0,
@@ -73,7 +80,13 @@ async function sincronizar(ctx, tipo, transporte) {
         const atual = await a1.atual();
         if (atual?.versao !== c.versao || (await q.val('SELECT lote FROM fiscalFilas' + where + ' FOR UPDATE', ...ch)) !== lote)
           throw U.conflict('A configuração ou consulta mudou. Tente novamente.');
-        for (const d of pagina.docs) alteradas += await gravar(c, d, tipo === 'NFE' ? 'SEFAZ' : 'ADN');
+        const novas = [];
+        for (const d of pagina.docs) {
+          const mudou = await gravar(c, d, tipo === 'NFE' ? 'SEFAZ' : 'ADN');
+          alteradas += mudou;
+          if (mudou && !d.evento) novas.push(d);
+        }
+        for (const d of novas) await proc.automaticas(ctx, atual, d, 'SEFAZ');
         if (BigInt(pagina.ultimo) > BigInt(nsu)) nsu = pagina.ultimo;
         aviso = pagina.fim ? 'Consulta em dia.' : 'Há mais lotes para consultar.';
         await q.run(
@@ -119,7 +132,12 @@ async function automatico(transporte) {
     const c = await a1.atual();
     if (!c?.automatico || !c.segredo || c.validade <= U.nowIso()) return;
     for (const tipo of tipos) {
-      const proxima = await q.val('SELECT proxima FROM fiscalFilas WHERE tipo=? AND cnpj=? AND ambiente=?', tipo, c.cnpj, c.ambiente);
+      const proxima = await q.val(
+        'SELECT proxima FROM fiscalFilas WHERE tipo=? AND cnpj=? AND ambiente=?',
+        tipo,
+        c.cnpj,
+        c.ambiente,
+      );
       if (!proxima || proxima <= U.nowIso())
         await sincronizar(null, tipo, transporte).catch((e) => {
           if (!(e instanceof U.HttpError)) throw e;
@@ -137,10 +155,12 @@ async function importar(ctx) {
     const d = nota(xml, c, true);
     const alteradas = await gravar(c, d, 'XML');
     if (alteradas) await audit(ctx, 'importar', 'fiscalRecebidas', d.chave, d.tipo + ' por XML');
-    return { alteradas };
+    if (ctx.query.auto === '1' && !proc.autoriza(ctx.user)) throw U.forbidden();
+    const parcelas = alteradas ? await proc.automaticas(ctx, c, d, 'XML') : 0;
+    return { alteradas, parcelas };
   });
 }
-async function listar({ query: f }) {
+async function listar({ query: f, user }) {
   const w = ['1=1'],
     p = [];
   if (tipos.includes(f.tipo)) {
@@ -152,17 +172,43 @@ async function listar({ query: f }) {
     w.push("strpos(lower(fornecedor || ' ' || documento || ' ' || numero || ' ' || chave || ' ' || cnpj),lower(?))>0");
     p.push(f.busca.trim().slice(0, 150));
   }
-  const where = ' FROM fiscalRecebidas WHERE ' + w.join(' AND ');
+  if (f.fornecedor) {
+    w.push('strpos(lower(fornecedor),lower(?))>0');
+    p.push(f.fornecedor.trim().slice(0, 150));
+  }
+  if (f.documento) {
+    if (!U.onlyDigits(f.documento)) throw U.bad('Informe os dígitos do CPF ou CNPJ.');
+    w.push('strpos(documento,?)>0');
+    p.push(U.onlyDigits(f.documento));
+  }
+  if (f.numero) {
+    w.push('numero=?');
+    p.push(f.numero.trim());
+  }
+  if ((f.de && !U.isDate(f.de)) || (f.ate && !U.isDate(f.ate)) || (f.de && f.ate && f.de > f.ate))
+    throw U.bad('Confira o período de emissão.');
+  if (f.de) {
+    w.push('emissao>=?');
+    p.push(f.de);
+  }
+  if (f.ate) {
+    w.push('emissao<=?');
+    p.push(f.ate);
+  }
+  if (f.pendente === 'estoque') w.push("tipo='NFE' AND NOT entrada AND situacao='Recebida'");
+  if (f.pendente === 'contas') w.push("titulos=0 AND situacao='Recebida'");
+  if (f.pendente === 'sim') w.push("situacao='Recebida' AND (titulos=0 OR (tipo='NFE' AND NOT entrada))");
+  const where = ' FROM (' + proc.indicadores + ') n WHERE ' + w.join(' AND ');
   const total = Number(await q.val('SELECT COUNT(*)' + where, ...p));
   const pagina = Math.min(Math.ceil(total / 25) || 1, Math.max(1, parseInt(f.pagina) || 1));
   const itens = await q.all(
-    'SELECT id,tipo,cnpj,ambiente,numero,chave,emissao,fornecedor,documento,valorC,situacao,resumo,nsu,origem,importada' +
+    'SELECT id,tipo,cnpj,ambiente,numero,chave,emissao,fornecedor,documento,valorC,situacao,resumo,nsu,origem,importada,revisao,titulos,pago,entrada,devolvida' +
       where +
       ' ORDER BY emissao DESC,id LIMIT 25 OFFSET ?',
     ...p,
     (pagina - 1) * 25,
   );
-  return { total, pagina, itens };
+  return { total, pagina, itens: itens.map((d) => proc.status(d, user)) };
 }
 async function baixar(ctx) {
   const r = await q.one('SELECT chave,xml,resumo FROM fiscalRecebidas WHERE id=?', ctx.params.id);
@@ -182,6 +228,7 @@ function rotas(route) {
   const base = '/api/fiscal/recebidas',
     ver = { perm: 'fiscal:ver' },
     config = { perm: 'fiscal:config' };
+  proc.rotas(route, base);
   route('GET', base, ver, listar);
   route('GET', base + '/estado', ver, a1.estado);
   route('PUT', base + '/certificado', config, a1.salvar);

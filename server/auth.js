@@ -111,4 +111,4 @@ async function trocarSenha(ctx, atual, nova) {
     await audit(ctx, 'senha', 'users', u.id, 'Trocou a própria senha');
   });
 }
-module.exports = { hashSenha, confereSenha, validaSenha, autenticar, login, setup, precisaSetup, criarUsuario, trocarSenha, encerrarSessao, cookieHeader, COOKIE, sha, parseCookies };
+module.exports = { carregarUsuario, hashSenha, confereSenha, validaSenha, autenticar, login, setup, precisaSetup, criarUsuario, trocarSenha, encerrarSessao, cookieHeader, COOKIE, sha, parseCookies };

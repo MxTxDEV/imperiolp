@@ -157,7 +157,7 @@ async function importarJson(ctx, dados) {
   for (const t of Object.keys(dados.tabelas)) if (!TABELAS.includes(t)) throw U.bad('Tabela desconhecida no backup: ' + t);
   if (dados.tabelas.bancos && !dados.tabelas.formasPagamento) dados.tabelas.formasPagamento = [];
   if (dados.tabelas.fiscalConfig && !dados.tabelas.fiscalA1) dados.tabelas.fiscalA1 = [];
-  if (dados.tabelas.fiscalA1) for (const c of dados.tabelas.fiscalA1) { c.segredo=null; c.automatico=false; c.ambiente='PRODUCAO'; }
+  if (dados.tabelas.fiscalA1) for (const c of dados.tabelas.fiscalA1) { c.segredo=null; c.automatico=false; c.autorContas=null; c.ambiente='PRODUCAO'; }
   const snap = await snapshot('antes-da-importacao');
   await tx(async () => {
     await db.exec('SET CONSTRAINTS ALL DEFERRED');

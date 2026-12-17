@@ -2,13 +2,119 @@
   'use strict';
   const { esc, can, brl, dt, modal, toast, falha, ACT, $ } = APP;
   const base = '/api/fiscal/recebidas';
-  const hora = (v) => (v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Ainda não realizada');
+  const hora = (v) =>
+    v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Ainda não realizada';
   const ambiente = (a) => (a === 'PRODUCAO' ? 'Produção' : 'Homologação');
   const nome = (t) => (t === 'NFE' ? 'NF-e' : 'NFS-e');
   const cnpj = (n) => esc(n?.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'));
   const st = { tipo: '', pagina: 1, busca: '' };
   const botaoA1 = '<button class="btn" data-act="tab" data-k="fiscal" data-v="Certificado A1">Configurar A1</button>';
   const importador = (canImportar) => (canImportar ? '<button class="btn ghost" data-act="rxArquivo">Importar XML</button>' : '');
+  const filtros = {};
+  const opcoes = (lista, atual) =>
+    lista.map(([v, t]) => `<option value="${esc(v)}" ${atual === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  function pesquisa() {
+    const campo = (key, label, type = 'text', def = '') =>
+      `<label>${label}<input type="${type}" name="${key}" value="${esc(filtros[key] || def)}"></label>`;
+    return `<form class="form rx-filtros">
+      ${campo('fornecedor', 'Nome ou razão social')}${campo('documento', 'CPF ou CNPJ')}${campo('numero', 'Nº da nota')}
+      <label>Processamento<select name="pendente">${opcoes(
+        [
+          ['', 'Todos'],
+          ['sim', 'Pendentes'],
+          ['contas', 'Sem contas a pagar'],
+          ['estoque', 'Sem entrada no estoque'],
+        ],
+        filtros.pendente,
+      )}</select></label>
+      <label>Emissão<select name="periodo">${opcoes(
+        [
+          ['', 'Todas as datas'],
+          ['dia', 'Dia'],
+          ['semana', 'Semana'],
+          ['mes', 'Mês'],
+          ['ano', 'Ano'],
+          ['intervalo', 'Intervalo'],
+        ],
+        filtros.periodo,
+      )}</select></label>
+      <div class="rx-ref">${campo('referencia', 'Data de referência', 'date', APP.todayISO())}</div>
+      <div class="rx-periodo">${campo('de', 'De', 'date')}${campo('ate', 'Até', 'date')}</div>
+      <div class="acts"><button class="btn" type="submit">Pesquisar</button><button type="button" class="btn ghost" data-act="rxLimpar">Limpar</button></div>
+    </form>`;
+  }
+  function intervalo() {
+    const { periodo, referencia: r } = filtros;
+    if (periodo === 'intervalo') return { de: filtros.de, ate: filtros.ate };
+    if (!periodo) return { de: '', ate: '' };
+    const data = new Date(r + 'T12:00:00Z'),
+      ano = r.slice(0, 4),
+      mes = r.slice(0, 7);
+    if (periodo === 'ano') return { de: ano + '-01-01', ate: ano + '-12-31' };
+    if (periodo === 'mes')
+      return {
+        de: mes + '-01',
+        ate: new Date(Date.UTC(data.getUTCFullYear(), data.getUTCMonth() + 1, 0)).toISOString().slice(0, 10),
+      };
+    if (periodo === 'semana') {
+      const de = APP.addDays(r, -((data.getUTCDay() + 6) % 7));
+      return { de, ate: APP.addDays(de, 6) };
+    }
+    return { de: r, ate: r };
+  }
+  document.addEventListener('submit', (e) => {
+    if (!e.target.matches('.rx-filtros')) return;
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    if (f.periodo === 'intervalo' ? !f.de || !f.ate || f.ate < f.de : f.periodo && !f.referencia)
+      return toast('Confira as datas de emissão.', 'erro');
+    if (f.documento && !/\d/.test(f.documento)) return toast('Informe o CPF ou CNPJ.', 'erro');
+    Object.assign(filtros, f);
+    st.pagina = 1;
+    APP.render();
+  });
+  ACT.rxLimpar = () => {
+    for (const k of Object.keys(filtros)) delete filtros[k];
+    st.tipo = '';
+    st.pagina = 1;
+    APP.state.q = '';
+    $('#q').value = '';
+    APP.render();
+  };
+  function linha(d) {
+    const selo = (texto, cor = '') => `<span class="rx-selo ${cor}">${esc(texto)}</span>`;
+    const lancado = (v) => selo(v ? 'Lançado' : 'Não lançado', v ? 'ok' : '');
+    return `<article class="rx-nota">
+      <div><button class="rx-link" data-act="rxDetalhes" data-id="${esc(d.id)}">${nome(d.tipo)} ${esc(d.numero)}</button>
+      <small>${dt(d.emissao)} · ${esc(d.origem)}</small></div>
+      <div><b>${esc(d.fornecedor)}</b><small>${cnpj(d.documento)}</small></div>
+      <b>${brl(d.valorC / 100)}</b>
+      <div><small>Contas a pagar</small>${lancado(d.contas)}</div>
+      <div><small>Pagamento</small>${selo(d.pagamento, d.pagamento === 'Pago' ? 'ok' : d.pagamento === 'Parcialmente pago' ? 'parcial' : '')}</div>
+      <div><small>Estoque</small>${d.tipo === 'NFSE' ? selo(d.estoque) : lancado(d.entrada)}${d.devolvida ? '<small>Com devolução</small>' : ''}</div>
+      <div><small>Situação da nota</small>${selo(d.processamento, d.processamento === 'Completa' ? 'ok' : 'parcial')}
+      ${!d.ok ? '<small>' + esc(d.situacao !== 'Recebida' ? d.situacao : d.resumo ? 'Aguardando XML' : ambiente(d.ambiente)) + '</small>' : ''}</div>
+      <button class="btn ghost rx-mais" data-act="rxMenu" aria-label="Mais ações da nota ${esc(d.numero)}" title="Mais ações" data-id="${esc(d.id)}">•••</button>
+    </article>`;
+  }
+  ACT.rxAuto = (cnpj, b) => {
+    const ativo = b.dataset.ativo !== '1';
+    APP.confirmBox(
+      ativo
+        ? 'Gerar contas a pagar nas próximas consultas à SEFAZ para este CNPJ? Só entram NF-e completas com duplicatas que somem o valor total, na categoria Compra de materiais. Nenhum pagamento será feito.'
+        : 'Desativar a geração automática de contas para novas NF-e?',
+      async () => {
+        try {
+          await API.put(base + '/contas-auto', { ativo, cnpj });
+          await APP.feito('Preferência atualizada.');
+        } catch (e) {
+          falha(e);
+        }
+      },
+      ativo ? 'Ativar' : 'Desativar',
+      false,
+    );
+  };
   let linhas = [],
     despertar;
   APP.recebidas = async () => {
@@ -18,7 +124,13 @@
     }
     const [c, r] = await Promise.all([
       API.get(base + '/estado'),
-      API.get(base, { ...st, tipo: st.tipo === 'resumo' ? '' : st.tipo, resumo: st.tipo === 'resumo' ? 1 : 0 }),
+      API.get(base, {
+        ...st,
+        ...filtros,
+        ...intervalo(),
+        tipo: st.tipo === 'resumo' ? '' : st.tipo,
+        resumo: st.tipo === 'resumo' ? 1 : 0,
+      }),
     ]);
     linhas = r.itens;
     st.pagina = r.pagina;
@@ -58,8 +170,9 @@
             : 'Use o certificado A1 da empresa para consultar as notas destinadas ao CNPJ.'
         }</p></div>
         ${!valido && can('fiscal:config') ? botaoA1 : ''}</section>
-      <div class="rx-fontes">${fonte('NFE', 'SEFAZ', 'Notas de produtos e materiais')}${fonte('NFSE', 'ADN nacional', 'Serviços informados pelas prefeituras integradas')}</div>
-      <section class="card"><div class="rx-top"><h3>Notas recebidas · ${r.total}</h3>${importador(importar && c.cnpj)}</div>
+      <details class="rx-consultas"><summary>Consultas à SEFAZ e ao ADN</summary><div class="rx-fontes">${fonte('NFE', 'SEFAZ', 'Notas de produtos e materiais')}${fonte('NFSE', 'ADN nacional', 'Serviços informados pelas prefeituras integradas')}</div></details>
+      <section class="card"><div class="rx-top"><h3>Notas recebidas · ${r.total}</h3><div class="acts">${valido && importar && can('fiscal:config') && can('financeiro:criar') ? `<button class="btn ghost" data-act="rxAuto" data-ativo="${c.contasAuto ? 1 : 0}" data-id="${esc(c.cnpj)}">Contas automáticas · ${c.contasAuto ? 'Ativas' : 'Desativadas'}</button>` : ''}${importador(importar && c.cnpj)}</div></div>
+        ${pesquisa()}
         <div class="chips">${[
           ['', 'Todas'],
           ['NFE', 'NF-e'],
@@ -70,17 +183,8 @@
           .join('')}</div>
         ${
           linhas.length
-            ? `<div class="tw"><table><thead><tr><th>Emissão</th><th>Nota</th><th>Fornecedor</th><th>Valor</th><th>Situação</th><th>Origem</th><th></th></tr></thead>
-          <tbody>${linhas
-            .map(
-              (
-                d,
-              ) => `<tr><td>${dt(d.emissao)}</td><td><b>${nome(d.tipo)} ${esc(d.numero)}</b><br><small>${ambiente(d.ambiente)}</small></td>
-          <td>${esc(d.fornecedor)}<br><small>${cnpj(d.documento)}</small></td><td>${brl(d.valorC / 100)}</td><td>${APP.pill(d.situacao !== 'Recebida' ? d.situacao : d.resumo ? 'Aguardando XML' : 'Completa')}</td>
-          <td>${esc(d.origem)}</td><td><button class="btn ghost sm" data-act="rxDetalhes" data-id="${esc(d.id)}">Detalhes</button></td></tr>`,
-            )
-            .join('')}</tbody></table></div>`
-            : `<p class="empty">${st.tipo || st.busca ? 'Nenhuma nota encontrada com estes filtros.' : 'As notas destinadas à empresa aparecerão aqui após a primeira importação.'}</p>`
+            ? linhas.map(linha).join('')
+            : `<p class="empty">${st.tipo || st.busca || filtros.periodo !== undefined ? 'Nenhuma nota encontrada com estes filtros.' : 'As notas destinadas à empresa aparecerão aqui após a primeira importação.'}</p>`
         }
         ${pags > 1 ? `<div class="pager"><button class="btn ghost" data-act="rxPag" data-id="-1" ${r.pagina === 1 ? 'disabled' : ''}>Anterior</button>${r.pagina} de ${pags}<button class="btn ghost" data-act="rxPag" data-id="1" ${r.pagina >= pags ? 'disabled' : ''}>Próxima</button></div>` : ''}
       </section></div>`;
@@ -94,8 +198,158 @@
     st.pagina = 1;
     APP.render();
   };
-  ACT.rxDetalhes = (id) => {
-    const d = linhas.find((x) => x.id === id);
+  const quantidade = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+  function parcelas(d) {
+    const l = d.lancamentos.length ? d.lancamentos : d.parcelas;
+    return (
+      `<h3>${l.length} parcela(s) · ${brl(d.valorC / 100)}</h3>` +
+      (l.length
+        ? l
+            .map(
+              (p, i) =>
+                `<div class="rx-info"><span>Parcela ${esc(p.numero || String(i + 1))} · ${p.vencimento ? dt(p.vencimento) : 'Sem vencimento'}</span><b>${brl(p.valorC / 100)}${p.pagoC != null ? ' · Pago ' + brl(p.pagoC / 100) : ''}</b></div>`,
+            )
+            .join('')
+        : '<p class="mut">O XML não informa duplicatas.</p>')
+    );
+  }
+  const produto = (p) =>
+    `<div><b>${esc(p.codigo)} ${esc(p.nome)}</b><small>${quantidade(p.qtd)} ${esc(p.unidade)} × R$ ${quantidade(p.unitario)} · Líquido ${brl(p.totalC / 100)}</small></div>`;
+  function resumo(d) {
+    return `<div class="rx-resumo">${parcelas(d)}
+    ${d.produtos.length ? '<h3>Produtos da nota</h3>' + d.produtos.map(produto).join('') : ''}
+    ${d.movs.length ? '<h3>Movimentações de estoque</h3>' + d.movs.map((x) => `<div class="rx-info"><div>${esc(x.tipo)} · ${dt(x.data)} · ${esc(x.nome)} ${x.estornada ? '(estornada)' : ''}<small>${esc(x.loteDevolucao || x.id)} · ${esc(x.motivo)}</small></div><b>${quantidade(x.qtd)} ${esc(x.unidade)} × ${brl(x.custoUnitC / 100)}</b></div>`).join('') : ''}</div>`;
+  }
+  const rotulo = {
+    detalhes: 'Consultar detalhes da nota fiscal',
+    contas: 'Lançar contas a pagar',
+    'estornar-contas': 'Estornar contas a pagar',
+    entrada: 'Lançar entrada no estoque',
+    'estornar-entrada': 'Estornar movimentação de estoque',
+    devolver: 'Gerar devolução de mercadorias',
+    'estornar-devolucao': 'Estornar devolução',
+  };
+  const cab = (d) => nome(d.tipo) + ' ' + esc(d.numero) + ' · ' + brl(d.valorC / 100);
+  ACT.rxMenu = (id) => abrir(id, 'menu').catch(falha);
+  async function abrir(id, acao) {
+    const d = await API.get(base + '/' + id + '/detalhes');
+    if (acao === 'detalhes') return mostrar(d);
+    const itens = d.produtos.length > 0,
+      habil = d.ok && !d.bloqueada;
+    const lista = [
+      ['detalhes', true, true],
+      ['contas', can('financeiro:criar'), habil && !d.contas],
+      ['estornar-contas', can('financeiro:estornar'), d.contas],
+      ['entrada', can('estoque:criar'), habil && itens && !d.entrada],
+      ['estornar-entrada', can('estoque:estornar'), d.entrada && !d.devolvida],
+      ['devolver', can('estoque:editar'), habil && d.entrada && d.produtos.some((p) => p.disponivel > 0)],
+      ['estornar-devolucao', can('estoque:estornar') && d.devolvida, true],
+    ];
+    const aviso = !habil
+      ? 'Lançamentos indisponíveis. Confira a situação e o XML completo da nota.'
+      : d.tipo === 'NFSE'
+        ? 'Notas de serviço não movimentam estoque.'
+        : !itens
+          ? 'Não há produtos no XML.'
+          : d.devolvida
+            ? 'Para estornar a entrada, estorne as devoluções primeiro.'
+            : '';
+    modal(
+      cab(d),
+      `<p>${esc(d.fornecedor)}</p><div class="rx-menu">${lista
+        .filter((x) => x[1])
+        .map(([k, , ok]) => `<button class="btn ghost" data-rx="${k}" ${ok ? '' : 'disabled'}>${rotulo[k]}</button>`)
+        .join('')}</div><p class="mut sm">${aviso}</p>`,
+    );
+    $('.rx-menu').onclick = (e) => {
+      const k = e.target.closest('button')?.dataset.rx;
+      if (!k) return;
+      if (k === 'detalhes') return mostrar(d);
+      operar(d, k);
+    };
+  }
+  function operar(d, k) {
+    const post = async (body) => {
+      const resultado = await API.post(base + '/' + d.id + '/' + k, { ...body, revisao: d.revisao, importada: d.importada });
+      await APP.feito(k === 'devolver' ? 'Devolução registrada no estoque.' : 'Operação concluída.');
+      if (resultado.lote) await abrir(d.id, 'detalhes');
+    };
+    if (k === 'estornar-entrada' || k === 'estornar-contas')
+      return APP.pedirMotivo(
+        rotulo[k],
+        cab(d) +
+          (k === 'estornar-contas'
+            ? '. Todas as parcelas serão canceladas. Estorne antes as baixas no Financeiro.'
+            : '. Todos os itens serão retirados do estoque.'),
+        (motivo) => post({ motivo }).catch(falha),
+        'Estornar',
+      );
+    const motivo = '<label class="full">Motivo<input name="motivo" required minlength="3" maxlength="300"></label>';
+    let corpo = `<p class="full">${cab(d)} · ${esc(d.fornecedor)}</p>`;
+    if (k === 'contas') {
+      const cats = APP.S.categorias.filter((c) => c.tipo === 'Despesa');
+      corpo += `<div class="full rx-resumo">${parcelas(d)}</div>
+        <label>Categoria de despesa${APP.sel('catId', APP.opsNome(cats), d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp')}</label>
+        ${!d.parcelas.length ? '<label>Vencimento da parcela única<input type="date" name="vencimento" required></label>' : ''}`;
+    }
+    if (k === 'entrada') {
+      const opts = APP.S.materiais.map((m) => [m.id, m.nome + ' · ' + m.un]);
+      corpo +=
+        '<p class="full mut sm">Confira as unidades antes de lançar. Cada entrada usa a quantidade do XML e o valor do produto após desconto, com custo unitário arredondado em centavos.</p>';
+      for (const p of d.produtos) {
+        const match = APP.S.materiais.find(
+          (m) => m.nome.toLowerCase() === p.nome.toLowerCase() && m.un.toLowerCase() === p.unidade.toLowerCase(),
+        );
+        corpo += `<div class="full rx-item">${produto(p)}<label>Material no estoque<select name="mat" required><option value="">Vincular material…</option>${opcoes(opts, match?.id)}</select></label></div>`;
+      }
+    }
+    if (k === 'devolver') {
+      corpo += '<p class="full mut">A devolução registra a saída do estoque. Não emite NF-e nem altera as contas a pagar.</p>';
+      for (const p of d.produtos)
+        corpo += `<div class="full rx-item">${produto(p)}<label>Devolver até ${quantidade(p.disponivel)}<input name="qtd" type="number" step="0.001" min="0" max="${p.disponivel}" value="0" required></label></div>`;
+      corpo += motivo;
+    }
+    if (k === 'estornar-devolucao') {
+      const lotes = [...new Set(d.movs.filter((x) => x.loteDevolucao && !x.estornada).map((x) => x.loteDevolucao))];
+      corpo +=
+        `<label class="full">Devolução<select name="lote">${opcoes(
+          lotes.map((l) => [
+            l,
+            l +
+              ' · ' +
+              d.movs
+                .filter((m) => m.loteDevolucao === l)
+                .map((m) => m.nome + ' × ' + m.qtd)
+                .join(', '),
+          ]),
+        )}</select></label>` + motivo;
+    }
+    APP.dialogo(
+      rotulo[k],
+      corpo,
+      k === 'devolver' ? 'Confirmar saída' : 'Confirmar',
+      async (form) => {
+        if (!form.reportValidity()) return;
+        const f = new FormData(form);
+        try {
+          await post({
+            catId: f.get('catId'),
+            vencimento: f.get('vencimento'),
+            motivo: f.get('motivo'),
+            lote: f.get('lote'),
+            materiais: f.getAll('mat'),
+            quantidades: f.getAll('qtd').map(Number),
+          });
+        } catch (e) {
+          falha(e);
+        }
+      },
+      true,
+    );
+  }
+  ACT.rxDetalhes = (id) => abrir(id, 'detalhes').catch(falha);
+  function mostrar(d) {
+    const id = d.id;
     const campos = [
       ['Fornecedor', d.fornecedor],
       ['CPF ou CNPJ', d.documento],
@@ -112,12 +366,21 @@
       nome(d.tipo) + ' ' + esc(d.numero),
       `<div class="fx-kvs">${campos.map(([k, v]) => `<div class="fx-kv"><span>${k}</span>${esc(v)}</div>`).join('')}</div>
       ${d.resumo ? '<p>A SEFAZ enviou o resumo. O XML completo poderá chegar em outra consulta ou ser importado pelo arquivo do fornecedor. Nenhuma manifestação foi enviada.</p>' : ''}
+      ${resumo(d)}
       ${d.origem === 'XML' ? '<p>Arquivo fornecido manualmente. A autorização e a assinatura não foram verificadas.</p>' : ''}`,
       `<button class="btn ghost" data-close>Fechar</button><button class="btn" id="rxDownload">${d.resumo ? 'Baixar resumo' : 'Baixar XML'}</button>`,
       true,
     );
-    $('#rxDownload').onclick = () => API.baixar(base + '/' + id + '/xml', (d.resumo ? 'resumo-' : '') + d.chave + '.xml').catch(falha);
-  };
+    for (const lote of new Set(d.movs.map((x) => x.loteDevolucao).filter(Boolean))) {
+      const btn = document.createElement('button');
+      btn.className = 'btn ghost';
+      btn.textContent = 'PDF de devolução · ' + lote;
+      btn.onclick = () => API.baixar(base + '/' + id + '/devolucao/' + lote, lote + '.pdf').catch(falha);
+      $('.rx-resumo').append(btn);
+    }
+    $('#rxDownload').onclick = () =>
+      API.baixar(base + '/' + id + '/xml', (d.resumo ? 'resumo-' : '') + d.chave + '.xml').catch(falha);
+  }
   ACT.rxConsultar = async (tipo, b) => {
     b.disabled = true;
     b.textContent = 'Consultando…';
@@ -131,17 +394,31 @@
     }
   };
   ACT.rxArquivo = () => {
-    APP.dialogo(
+    const form = APP.dialogo(
       'Importar XML',
-      '<label class="full">NF-e ou NFS-e nacional<input type="file" name="xml" accept=".xml" required></label><p class="mut full sm">Use o XML completo do fornecedor, com até 5 MB. A importação manual não verifica a assinatura digital.</p>',
+      '<label class="full rx-upload"><span class="rx-pick">Selecionar XML</span><strong id="rxNome">NF-e ou NFS-e nacional</strong><input type="file" name="xml" accept=".xml" required></label><p class="mut full sm">Use o XML completo do fornecedor, com até 5 MB. A importação manual não verifica a assinatura digital.</p>' +
+        (can('financeiro:criar')
+          ? '<label class="full rx-auto"><input type="checkbox" name="auto"><span>Gerar contas a pagar<small>Usar as duplicatas da NF-e em Compra de materiais. Sem parcelas válidas, a nota fica pendente.</small></span></label>'
+          : ''),
       'Importar',
       async (f) => {
         const file = f.xml.files[0];
         if (!file || file.size > 5 * 1024 * 1024) throw Error('Selecione um XML de até 5 MB.');
-        const r = await API.upload(base + '/xml', {}, file, 'application/xml');
-        await APP.feito(r.alteradas ? 'XML importado.' : 'Esta nota já consta na lista.');
+        const r = await API.upload(base + '/xml', { auto: f.auto?.checked ? 1 : 0 }, file, 'application/xml');
+        await APP.feito(
+          r.alteradas
+            ? r.parcelas
+              ? `XML importado · ${r.parcelas} parcela(s) lançada(s).`
+              : f.auto?.checked
+                ? 'XML importado. Confira as parcelas pendentes.'
+                : 'XML importado.'
+            : 'Esta nota já consta na lista.',
+        );
       },
     );
+    form.xml.onchange = () => {
+      $('#rxNome').textContent = form.xml.files[0]?.name || 'NF-e ou NFS-e nacional';
+    };
   };
   APP.certificadoFiscal = async () => {
     const c = await API.get(base + '/estado');
@@ -201,8 +478,10 @@
         },
       );
       const area = form.querySelector('.rx-upload');
-      const titulo = area.querySelector('strong'), acao = area.querySelector('.rx-pick');
-      const inicial = titulo.textContent, rotulo = acao.textContent;
+      const titulo = area.querySelector('strong'),
+        acao = area.querySelector('.rx-pick');
+      const inicial = titulo.textContent,
+        rotulo = acao.textContent;
       form.arquivo.onchange = () => {
         const file = form.arquivo.files[0];
         titulo.textContent = file?.name || inicial;

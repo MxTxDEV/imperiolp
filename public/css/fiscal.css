@@ -76,3 +76,40 @@
   .rx-upload strong,.rx-auto strong { font-size:.82rem }
   .mbox:has(.rx-upload) :is(.mh,.mf,.mb) { padding:14px }
 }
+
+.rx .rx-filtros {display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:18px 0}
+.rx-filtros>label,.rx-filtros .rx-ref {flex:1 1 138px; min-width:0}
+.rx-filtros>label:first-child {flex-grow:1.6}
+.rx-filtros .rx-periodo {display:none;flex:2 1 280px;gap:10px}
+.rx-periodo label {flex:1;min-width:0}
+.rx-filtros:has([value="intervalo"]:checked) .rx-periodo {display:flex}
+.rx-filtros:has([name=periodo] :is([value="intervalo"],[value=""]):checked) .rx-ref {display:none}
+.rx-filtros .acts {margin:0;display:flex;gap:6px}
+.rx-nota {display:grid;grid-template-columns:1fr 1.6fr 1fr 1fr 1.25fr 1fr 1.4fr auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:16px 0;font-size:.86rem}
+.rx-nota:hover {background:var(--panel2)}
+.rx-nota small,.rx-item small,.rx-resumo small {display:block;color:var(--mut);margin:4px 0;font-size:.76rem}
+.rx-selo {display:inline-block;padding:4px 8px;border-radius:6px;font-size:.76rem;line-height:1.3;color:var(--mut);background:var(--panel2)}
+.rx-selo.ok {color:#5ee1b5;background:#13352f}
+.rx-selo.parcial {color:#ffd37d;background:#382f21}
+.rx-link {color:var(--gold);font:inherit;font-weight:600;padding:0;cursor:pointer;border:none;background:none;text-align:left;overflow-wrap:anywhere}
+.rx-link:hover {text-decoration:underline}
+.rx-menu,.rx-resumo {display:grid;gap:10px;margin:14px 0;overflow-wrap:anywhere}
+.rx-menu .btn {justify-content:flex-start;text-align:left;white-space:normal}
+.rx-item {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:10px;overflow-wrap:anywhere}
+.rx-item label,.rx-resumo,.rx-item select {min-width:0}
+.rx-resumo .rx-info {padding:8px 0;flex-wrap:wrap}
+@media(max-width:1160px){
+.rx-nota {grid-template-columns:repeat(4,minmax(0,1fr))}
+.rx-nota .rx-mais {grid-area:1/4;justify-self:end}
+}
+@media(max-width:700px){
+.rx-nota {grid-template-columns:repeat(2,minmax(0,1fr));position:relative}
+.rx-nota>div:first-child {grid-column:1/-1;padding-right:58px}
+.rx-nota .rx-mais {grid-area:auto;position:absolute;right:0;top:14px}
+.rx-nota>b {justify-self:end}
+.rx-item {grid-template-columns:minmax(0,1fr)}
+}
+.rx-consultas summary {cursor:pointer;font-size:.88rem;color:var(--gold);padding:4px}
+.rx-consultas[open] summary {margin-bottom:10px}
+.rx .rx-top>.acts {display:flex;gap:6px;flex-wrap:wrap}
+.rx-resumo .btn {white-space:normal;overflow-wrap:anywhere}

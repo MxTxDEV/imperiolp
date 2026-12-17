@@ -99,10 +99,11 @@ async function estornarLiquidacao(ctx, id, motivo) {
     await audit(ctx, 'estornar', 'contas', l.contaId, `Estorno de baixa em "${l.descricao}": ${motivo}`, { liquidacaoId: id, valor: money(l.valorC) });
   });
 }
-async function cancelarConta(ctx, id, motivo, silencioso) {
+async function cancelarConta(ctx, id, motivo, silencioso, viaFiscal = false) {
   return tx(async () => {
     if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas 70%.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
+    if (c.notaEntrada && !viaFiscal) throw U.conflict('Estorne as parcelas juntas em Fiscal → Recebidas.');
     if (c.status === 'Cancelada') { if (silencioso) return; throw U.conflict('A conta já está cancelada.'); }
     if (await q.val('SELECT COUNT(*) FROM liquidacoes WHERE contaId = ? AND estornadaEm IS NULL', id)) throw U.conflict('Há baixas vigentes nesta conta. Estorne as baixas antes de cancelar.');
     motivo = String(motivo || '').trim(); if (motivo.length < 3 && !silencioso) throw U.invalid({ motivo: 'Informe o motivo do cancelamento.' });
@@ -117,6 +118,7 @@ async function atualizarConta(ctx, id, d) {
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
     if (+d.versao !== c.versao) throw U.conflict('Esta conta foi alterada por outra pessoa. Recarregue.', { versaoAtual: c.versao });
     if (c.status === 'Cancelada') throw U.conflict('Conta cancelada não pode ser alterada.');
+    if (c.notaEntrada && d.valor != null && U.toC(d.valor) !== c.valorC) throw U.conflict('O valor desta parcela vem da nota recebida.');
     const temBaixa = await q.val('SELECT COUNT(*) FROM liquidacoes WHERE contaId = ? AND estornadaEm IS NULL', id) > 0, erros = {}, set = {};
     for (const k of EDITAVEIS_SEMPRE) if (k in d) set[k] = d[k] === '' ? null : d[k];
     if ('descricao' in set && String(set.descricao || '').trim().length < 2) erros.descricao = 'Descreva o lançamento.';

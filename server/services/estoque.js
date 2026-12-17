@@ -77,6 +77,7 @@ async function ajusteInicial(ctx, matId, qtd, custo) {
 async function estornar(ctx, movId, motivo, opts) {
   return tx(async () => {
     const o = await q.one('SELECT * FROM movimentacoes WHERE id = ?', movId); if (!o) throw U.notFound('Movimentação não encontrada.');
+    if (o.notaEntrada && !opts?.fiscal) throw U.conflict('Estorne pelo menu da nota em Fiscal → Recebidas.');
     if (o.tipo === 'Estorno') throw U.conflict('Um estorno não pode ser estornado.'); if (o.estornada) throw U.conflict('Esta movimentação já foi estornada.');
     motivo = String(motivo || '').trim(); if (motivo.length < 3) throw U.invalid({ motivo: 'Informe o motivo do estorno.' });
     if (o.recId && o.pedidoId && !(opts && opts.recebimento)) throw U.conflict('Esta entrada veio de um recebimento de pedido. Estorne o recebimento inteiro pelo pedido de compra.');
@@ -91,7 +92,7 @@ async function estornar(ctx, movId, motivo, opts) {
 }
 async function listarMovs(query) {
   const w = [], p = {}; const add = (sql, k, v) => { w.push(sql); p[k] = v; };
-  if (query.matId) add('m.matId = @matId', 'matId', query.matId); if (query.obraId) add('m.obraId = @obraId', 'obraId', query.obraId); if (['Entrada', 'Saída', 'Ajuste', 'Estorno', 'Venda'].includes(query.tipo)) add('m.tipo = @tipo', 'tipo', query.tipo);
+  if (query.matId) add('m.matId = @matId', 'matId', query.matId); if (query.obraId) add('m.obraId = @obraId', 'obraId', query.obraId); if (['Entrada', 'Saída', 'Ajuste', 'Estorno', 'Venda', 'Devolução'].includes(query.tipo)) add('m.tipo = @tipo', 'tipo', query.tipo);
   if (U.isDate(query.de)) add('m.data >= @de', 'de', query.de); if (U.isDate(query.ate)) add('m.data <= @ate', 'ate', query.ate);
   if (query.busca) { w.push("(mt.nome LIKE @b ESCAPE '\\' OR m.doc LIKE @b ESCAPE '\\' OR m.motivo LIKE @b ESCAPE '\\')"); p.b = '%' + String(query.busca).replace(/[%_\\]/g, x => '\\' + x) + '%'; }
   const ws = w.length ? 'WHERE ' + w.join(' AND ') : '', tam = Math.min(200, Math.max(1, parseInt(query.tamanho) || 50)), pag = Math.max(1, parseInt(query.pagina) || 1);

@@ -57,7 +57,7 @@ async function salvar(ctx) {
       `INSERT INTO fiscalA1 (id,cnpj,uf,ambiente,titular,validade,segredo,automatico,versao)
       VALUES ('principal',?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET cnpj=excluded.cnpj,uf=excluded.uf,
       ambiente=excluded.ambiente,titular=excluded.titular,validade=excluded.validade,segredo=excluded.segredo,
-      automatico=excluded.automatico,versao=excluded.versao`,
+      autorContas=CASE WHEN fiscalA1.cnpj=excluded.cnpj THEN fiscalA1.autorContas END,automatico=excluded.automatico,versao=excluded.versao`,
       cnpj,
       d.uf,
       ambiente,
@@ -73,7 +73,7 @@ async function salvar(ctx) {
 }
 async function remover(ctx) {
   return tx(async () => {
-    await q.run('UPDATE fiscalA1 SET segredo=NULL,automatico=false,versao=?', U.newId('a1'));
+    await q.run('UPDATE fiscalA1 SET segredo=NULL,autorContas=NULL,automatico=false,versao=?', U.newId('a1'));
     await audit(ctx, 'excluir', 'fiscalA1', null, 'Certificado de consulta removido');
     return { ok: true };
   });
@@ -92,6 +92,7 @@ async function estado() {
     titular: c?.segredo ? c.titular : null,
     validade: c?.segredo ? c.validade : null,
     automatico: !!c?.automatico,
+    contasAuto: !!c?.autorContas,
     ufs: Object.keys(uf).sort(),
     filas,
   };

@@ -122,4 +122,40 @@ function nota(xml, cfg, manual = false) {
     xml,
   };
 }
-module.exports = { ler, buscar, val, atributo, nota };
+// A ordem do det no XML identifica a linha mesmo quando cProd se repete.
+function extrair(d) {
+  const vazio = { produtos: [], parcelas: [] };
+  if (d.tipo !== 'NFE' || d.resumo) return vazio;
+  const raiz = ler(d.xml),
+    inf = buscar(raiz, 'infNFe');
+  const filhos = (n, k) => n?.filhos.filter((x) => x.nome === k) || [];
+  const centavos = (s) => (/^\d{1,13}(?:\.\d{1,2})?$/.test(s) ? U.toC(s) : null);
+  const parcelas = filhos(filho(inf, 'cobr'), 'dup').map((x, i) => ({
+    numero: val(x, 'nDup') || String(i + 1),
+    vencimento: val(x, 'dVenc'),
+    valorC: centavos(val(x, 'vDup')),
+  }));
+  const produtos = filhos(inf, 'det').map((x, i) => {
+    const p = filho(x, 'prod'),
+      bruto = centavos(val(p, 'vProd')),
+      desconto = centavos(val(p, 'vDesc') || '0');
+    return {
+      item: i + 1,
+      codigo: val(p, 'cProd'),
+      nome: val(p, 'xProd'),
+      unidade: val(p, 'uCom'),
+      qtd: Number(val(p, 'qCom')),
+      unitario: Number(val(p, 'vUnCom')),
+      totalC: bruto == null || desconto == null ? null : bruto - desconto,
+    };
+  });
+  const protocolo = val(buscar(raiz, 'infProt'), 'cStat');
+  return {
+    produtos,
+    parcelas,
+    bloqueada: !!protocolo && !['100', '150'].includes(protocolo),
+    finalidade: val(filho(inf, 'ide'), 'finNFe'),
+    operacao: val(filho(inf, 'ide'), 'tpNF'),
+  };
+}
+module.exports = { ler, buscar, val, atributo, nota, extrair };

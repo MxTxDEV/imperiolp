@@ -1,0 +1,11 @@
+ALTER TABLE fiscalRecebidas ADD COLUMN revisao INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE fiscalA1 ADD COLUMN autorContas TEXT;
+ALTER TABLE contas ADD COLUMN notaEntrada TEXT REFERENCES fiscalRecebidas(id) DEFERRABLE INITIALLY DEFERRED;
+CREATE UNIQUE INDEX fiscal_parcela ON contas(notaEntrada,parcela) WHERE notaEntrada IS NOT NULL AND status='Aberta';
+ALTER TABLE movimentacoes ADD COLUMN notaEntrada TEXT REFERENCES fiscalRecebidas(id) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE movimentacoes ADD COLUMN itemNota INTEGER;
+ALTER TABLE movimentacoes ADD COLUMN loteDevolucao TEXT;
+ALTER TABLE movimentacoes DROP CONSTRAINT movimentacoes_tipo_check;
+ALTER TABLE movimentacoes ADD CONSTRAINT movimentacoes_tipo_check CHECK(tipo IN ('Entrada','Saída','Ajuste','Estorno','Venda','Devolução'));
+CREATE INDEX fiscal_movs ON movimentacoes(notaEntrada);
+CREATE UNIQUE INDEX fiscal_entrada ON movimentacoes(notaEntrada,itemNota) WHERE estornada=0 AND tipo='Entrada' AND notaEntrada IS NOT NULL;
