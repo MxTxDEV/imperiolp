@@ -81,12 +81,16 @@
     $('#q').value = '';
     APP.render();
   };
+  const temPdf = (d) => d.tipo === 'NFE' && !d.resumo;
+  const baixarPdf = (id, chave) => API.baixar(base + '/' + id + '/pdf', 'DANFE-' + chave + '.pdf').catch(falha);
+  ACT.rxPdf = (id, btn) => baixarPdf(id, btn.dataset.chave);
   function linha(d) {
     const selo = (texto, cor = '') => `<span class="rx-selo ${cor}">${esc(texto)}</span>`;
     const lancado = (v) => selo(v ? 'Lançado' : 'Não lançado', v ? 'ok' : '');
     return `<article class="rx-nota">
       <div><button class="rx-link" data-act="rxDetalhes" data-id="${esc(d.id)}">${nome(d.tipo)} ${esc(d.numero)}</button>
-      <small>${dt(d.emissao)} · ${esc(d.origem)}</small></div>
+      <small>${dt(d.emissao)} · ${esc(d.origem)}</small>
+      ${temPdf(d) ? `<button class="rx-link" data-act="rxPdf" data-id="${esc(d.id)}" data-chave="${esc(d.chave)}" aria-label="Baixar PDF da NF-e ${esc(d.numero)}">Baixar PDF</button>` : ''}</div>
       <div><b>${esc(d.fornecedor)}</b><small>${cnpj(d.documento)}</small></div>
       <b>${brl(d.valorC / 100)}</b>
       <div><small>Contas a pagar</small>${lancado(d.contas)}</div>
@@ -221,6 +225,7 @@
     ${d.movs.length ? '<h3>Movimentações de estoque</h3>' + d.movs.map((x) => `<div class="rx-info"><div>${esc(x.tipo)} · ${dt(x.data)} · ${esc(x.nome)} ${x.estornada ? '(estornada)' : ''}<small>${esc(x.loteDevolucao || x.id)} · ${esc(x.motivo)}</small></div><b>${quantidade(x.qtd)} ${esc(x.unidade)} × ${brl(x.custoUnitC / 100)}</b></div>`).join('') : ''}</div>`;
   }
   const rotulo = {
+    pdf: 'Baixar PDF (DANFE)',
     detalhes: 'Consultar detalhes da nota fiscal',
     contas: 'Lançar contas a pagar',
     'estornar-contas': 'Estornar contas a pagar',
@@ -238,6 +243,7 @@
       habil = d.ok && !d.bloqueada;
     const lista = [
       ['detalhes', true, true],
+      ['pdf', d.tipo === 'NFE', temPdf(d)],
       ['contas', can('financeiro:criar'), habil && !d.contas],
       ['estornar-contas', can('financeiro:estornar'), d.contas],
       ['entrada', can('estoque:criar'), habil && itens && !d.entrada],
@@ -264,6 +270,7 @@
     $('.rx-menu').onclick = (e) => {
       const k = e.target.closest('button')?.dataset.rx;
       if (!k) return;
+      if (k === 'pdf') return baixarPdf(id, d.chave);
       if (k === 'detalhes') return mostrar(d);
       operar(d, k);
     };
@@ -368,7 +375,7 @@
       ${d.resumo ? '<p>A SEFAZ enviou o resumo. O XML completo poderá chegar em outra consulta ou ser importado pelo arquivo do fornecedor. Nenhuma manifestação foi enviada.</p>' : ''}
       ${resumo(d)}
       ${d.origem === 'XML' ? '<p>Arquivo fornecido manualmente. A autorização e a assinatura não foram verificadas.</p>' : ''}`,
-      `<button class="btn ghost" data-close>Fechar</button><button class="btn" id="rxDownload">${d.resumo ? 'Baixar resumo' : 'Baixar XML'}</button>`,
+      `<button class="btn ghost" data-close>Fechar</button><button class="btn" id="rxDownload">${d.resumo ? 'Baixar resumo' : 'Baixar XML'}</button>${temPdf(d) ? '<button class="btn" id="rxPdf">Baixar PDF (DANFE)</button>' : ''}`,
       true,
     );
     for (const lote of new Set(d.movs.map((x) => x.loteDevolucao).filter(Boolean))) {
@@ -378,6 +385,7 @@
       btn.onclick = () => API.baixar(base + '/' + id + '/devolucao/' + lote, lote + '.pdf').catch(falha);
       $('.rx-resumo').append(btn);
     }
+    if (temPdf(d)) $('#rxPdf').onclick = () => baixarPdf(id, d.chave);
     $('#rxDownload').onclick = () =>
       API.baixar(base + '/' + id + '/xml', (d.resumo ? 'resumo-' : '') + d.chave + '.xml').catch(falha);
   }

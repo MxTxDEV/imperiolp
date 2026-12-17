@@ -235,6 +235,11 @@ function rotas(route) {
   route('DELETE', base + '/certificado', config, a1.remover);
   route('POST', base + '/consultar/:tipo', { perm: 'fiscal:importar' }, (ctx) => sincronizar(ctx, ctx.params.tipo));
   route('POST', base + '/xml', { perm: 'fiscal:importar', raw: true, maxRaw: 5 * 1024 * 1024 }, importar);
+  route('GET', base + '/:id/pdf', ver, async (ctx) => {
+    const nota = await q.one('SELECT chave,xml,tipo,situacao,resumo FROM fiscalRecebidas WHERE id=?', ctx.params.id);
+    if (!nota) throw U.notFound();
+    return require('../danfe').pdfNota(nota);
+  });
   route('GET', base + '/:id/xml', ver, baixar);
 }
 module.exports = { rotas, sincronizar, automatico };

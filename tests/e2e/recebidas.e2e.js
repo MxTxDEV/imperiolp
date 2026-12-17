@@ -59,6 +59,10 @@ const assert = require('node:assert/strict');
     await p.click('#frmOk');
     await p.waitForSelector('[data-act=rxDetalhes]');
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/recebidas.png' });
+    const [download] = await Promise.all([p.waitForEvent('download'), p.click('[data-act=rxPdf]')]);
+    assert.match(download.suggestedFilename(), /^DANFE-\d{44}\.pdf$/);
+    assert.equal(await download.failure(), null);
+    if (process.env.SHOTS) await download.saveAs(process.env.SHOTS + '/danfe.pdf');
     const acao = async (k) => {
       await p.click('.rx-mais');
       await p.click('[data-rx="' + k + '"]');
@@ -87,6 +91,7 @@ const assert = require('node:assert/strict');
     await p.click('#modal .mf [data-close]');
     await p.click('[data-act=rxDetalhes]');
     await p.waitForSelector('#rxDownload');
+    await p.waitForSelector('#rxPdf');
     await p.click('#modal .mf [data-close]');
     await p.click('[data-v=Emitidas]');
     await p.waitForSelector('.fx-amb');

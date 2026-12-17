@@ -109,6 +109,7 @@ test('notas fiscais: configuração, operações e emissão pelo ID Fiscal', asy
     let n = await ok(admin.post(`/api/fiscal/notas/${id}/emitir`)); assert.equal(n.status, 'AGUARDANDO_RETORNO'); assert.equal(n.autorizadaEm, null);
     n = await ok(admin.post(`/api/fiscal/notas/${id}/atualizar`)); assert.equal(n.status, 'AUTORIZADA'); assert.ok(n.numero);
     assert.equal((await admin.get(`/api/fiscal/notas/${id}/xml`)).status, 200);
+    assert.equal((await ok(admin.get(`/api/fiscal/notas/${id}/pdf`))).subarray(0,4).toString(), '%PDF');
     F.modo = 'autorizada-sem-flag';
     const id2 = (await ok(admin.post('/api/fiscal/notas', NFSE(opNfse)))).id;
     assert.equal((await ok(admin.post(`/api/fiscal/notas/${id2}/emitir`))).status, 'AGUARDANDO_RETORNO');

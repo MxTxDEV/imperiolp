@@ -43,7 +43,7 @@ function criar(chave = 'chave-de-teste-123456') {
         if (S.modoCancel === 'assincrono') { e.cancelando = true; e.version++; return json(res, 202, snap(e)); }
         e.status = 'CANCELADA'; e.cancelledAt = new Date().toISOString(); e.version++; return json(res, 200, snap(e));
       }
-      if ((m = p.match(/^\/v1\/emissoes\/([^/]+)\/xml$/)) && req.method === 'GET') { const e = S.emissoes.find(x => x.id === m[1]); res.writeHead(200, { 'content-type': 'application/xml' }); return res.end(`<?xml version="1.0"?><nota id="${e.id}"/>`); }
+      if ((m = p.match(/^\/v1\/emissoes\/([^/]+)\/xml$/)) && req.method === 'GET') { const e = S.emissoes.find(x => x.id === m[1]); res.writeHead(200, { 'content-type': 'application/xml' }); return res.end(e.docType === 'NFE' ? require('./recebidas').xml : `<?xml version="1.0"?><nota id="${e.id}"/>`); }
       return erro(res, 404, 'not_found', 'Rota desconhecida.');
     });
   });

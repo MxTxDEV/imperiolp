@@ -155,6 +155,7 @@ route('DELETE', '/api/fiscal/notas/:id', { perm: 'fiscal:excluir' }, async ctx =
 route('POST', '/api/fiscal/notas/:id/emitir', { perm: 'fiscal:emitir' }, async ctx => await fiscal.emitir(ctx, ctx.params.id, ctx.body));
 route('POST', '/api/fiscal/notas/:id/atualizar', { perm: 'fiscal:ver' }, async ctx => await fiscal.atualizarSituacao(ctx, ctx.params.id));
 route('POST', '/api/fiscal/notas/:id/cancelar', { perm: 'fiscal:cancelar' }, async ctx => await fiscal.cancelar(ctx, ctx.params.id, ctx.body && ctx.body.motivo));
+route('GET', '/api/fiscal/notas/:id/pdf', { perm: 'fiscal:ver' }, ctx => fiscal.xmlDaNota(ctx.params.id, true));
 route('GET', '/api/fiscal/notas/:id/xml', { perm: 'fiscal:ver' }, async ctx => { const x = await fiscal.xmlDaNota(ctx.params.id); return { __raw: true, status: 200, body: Buffer.from(x.corpo, 'utf8'), headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Disposition': `attachment; filename="${x.nome.replace(/[^A-Za-z0-9._-]/g, '_')}"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } }; });
 
 /* ---------- orçamentos de materiais (cotação entre fornecedores) ---------- */

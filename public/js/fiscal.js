@@ -63,6 +63,7 @@ async function abrirNota(id) {
     n.status === 'RASCUNHO' && pode('excluir') ? `<button class="btn ghost red" data-x="excluir">Excluir rascunho</button>` : '',
     (editavel || n.status === 'ENVIANDO') && pode('emitir') ? `<button class="btn" data-x="emitir" ${m.pronto ? '' : 'disabled title="Conclua a configuração fiscal"'}>${n.status === 'REJEITADA' ? 'Corrigir e reenviar' : n.status === 'ENVIANDO' ? 'Reenviar (mesma chave)' : 'Enviar ao ID Fiscal'}</button>` : '',
     (emVoo || n.status === 'AUTORIZADA') ? `<button class="btn ghost" data-x="atualizar">Atualizar situação</button>` : '',
+    n.tipo === 'NFE' && ['AUTORIZADA', 'CANCELADA'].includes(n.status) ? '<button class="btn" data-x="pdf">Baixar PDF (DANFE)</button>' : '',
     ['AUTORIZADA', 'CANCELADA'].includes(n.status) ? `<button class="btn ghost" data-x="xml">Baixar XML</button>` : '',
     n.status === 'AUTORIZADA' && pode('cancelar') ? `<button class="btn ghost red" data-x="cancelar">Cancelar nota</button>` : '',
   ].join('');
@@ -85,6 +86,7 @@ async function abrirNota(id) {
     else if (x === 'excluir') confirmBox('Excluir este rascunho? Ele nunca foi enviado, então não deixa rastro fiscal.', async () => { try { await API.del('/api/fiscal/notas/' + id); closeModal(); await depois('Rascunho excluído.'); } catch (e) { falha(e); } }, 'Excluir');
     else if (x === 'emitir') confirmarEnvio(m, n, async conf => rodar(() => API.post(`/api/fiscal/notas/${id}/emitir`, conf ? { confirmarProducao: true } : {}), r => (r && r.aviso) || 'Envio feito. Veja a situação da nota.'));
     else if (x === 'atualizar') rodar(() => API.post(`/api/fiscal/notas/${id}/atualizar`), 'Situação atualizada.');
+    else if (x === 'pdf') API.baixar(`/api/fiscal/notas/${id}/pdf`, `DANFE-${n.chaveAcesso || n.numero || id}.pdf`).catch(falha);
     else if (x === 'xml') API.baixar(`/api/fiscal/notas/${id}/xml`, `${TIPO[n.tipo]}-${n.numero || id}.xml`).catch(falha);
     else if (x === 'cancelar') pedirCancelamento(n, rodar);
   }; });

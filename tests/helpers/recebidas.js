@@ -16,7 +16,7 @@ function certificado() {
   const pfx = forge.pkcs12.toPkcs12Asn1(privateKey, [c], 'teste-local', { algorithm: '3des' });
   return forge.util.encode64(forge.asn1.toDer(pfx).getBytes());
 }
-const xml = `<nfeProc><NFe><infNFe Id="NFe${chave}"><ide><nNF>123</nNF><tpAmb>1</tpAmb><dhEmi>2026-03-01</dhEmi></ide>
+const xml = `<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><NFe><infNFe Id="NFe${chave}"><ide><nNF>123</nNF><tpAmb>1</tpAmb><dhEmi>2026-03-01</dhEmi></ide>
 <emit><CNPJ>12345678000190</CNPJ><xNome>Loja &amp; Cia</xNome></emit><dest><CNPJ>${cnpj}</CNPJ></dest>
 <total><ICMSTot><vNF>123.45</vNF></ICMSTot></total></infNFe></NFe></nfeProc>`;
 const nfse = `<NFSe><infNFSe Id="NFS${servico}"><nNFSe>987</nNFSe><emit><xNome>Prestador</xNome></emit>

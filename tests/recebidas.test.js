@@ -49,6 +49,7 @@ test('Recebidas por CNPJ, A1 e distribuição por NSU', async (t) => {
   const lista = async () => ok(a.get(base));
   const pendente = (await lista()).itens[0];
   assert.ok(pendente.resumo);
+  assert.equal((await a.get(base + '/' + pendente.id + '/pdf')).status, 409);
   const upload = (x) => a.f('POST', base + '/xml', Buffer.from(x), { headers: { 'content-type': 'application/xml' } });
   assert.equal((await upload(xml.replace(cnpj, '04252011000110'))).status, 400);
   assert.equal((await upload('<!DOCTYPE foo>' + xml)).status, 400);
@@ -58,6 +59,8 @@ test('Recebidas por CNPJ, A1 e distribuição por NSU', async (t) => {
   assert.equal(completa.id, pendente.id);
   assert.equal(completa.valorC, 12345);
   assert.equal(completa.resumo, false);
+  const pdf = await ok(a.get(base + '/' + completa.id + '/pdf'));
+  assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
   assert.equal((await ok(a.get(base + '/' + completa.id + '/xml'))).toString(), xml);
   await sincronizar(ctx, 'NFSE', async (p) => {
     if (p.url.includes('/DFe/10?')) return { status: 404, body: JSON.stringify({ Erros: [{ Codigo: 'E2215' }] }) };
@@ -81,6 +84,7 @@ test('Recebidas por CNPJ, A1 e distribuição por NSU', async (t) => {
     return sefaz(2, `<resEvento><tpEvento>110111</tpEvento><chNFe>${chave}</chNFe></resEvento>`);
   });
   assert.equal((await lista()).itens[1].situacao, 'Cancelada');
+  assert.notDeepEqual(await ok(a.get(base + '/' + completa.id + '/pdf')), pdf);
   await q.run("UPDATE fiscalFilas SET proxima=NULL WHERE tipo='NFE'");
   await assert.rejects(
     sincronizar(ctx, 'NFE', async () => ({ status: 200, body: '<retDistDFeInt><cStat>656</cStat></retDistDFeInt>' })),

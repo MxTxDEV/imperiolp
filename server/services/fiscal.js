@@ -441,11 +441,16 @@ async function cancelar(ctx, id, motivo) {
   return obterNota(id);
 }
 
-async function xmlDaNota(id) {
+async function xmlDaNota(id, pdf = false) {
   const n = await q.one('SELECT * FROM notasFiscais WHERE id = ?', id); if (!n) throw U.notFound('Nota não encontrada.');
   if (!n.remoteId || !['AUTORIZADA', 'CANCELADA'].includes(n.status)) throw U.conflict('O XML só existe para nota autorizada.');
   const cli = clienteDe(await cfgRow()); if (!cli) throw U.conflict('Conexão com o ID Fiscal não configurada.');
-  try { return { nome: `${n.tipo === 'NFE' ? 'nfe' : 'nfse'}-${n.chaveAcesso || n.numero || n.id}.xml`, corpo: await cli.xml(n.remoteId) }; } catch (e) { throw traduzir(e); }
+  if (pdf && n.tipo !== 'NFE') throw U.conflict('O DANFE está disponível apenas para NF-e.');
+  const chave = n.chaveAcesso || n.numero || n.id;
+  let corpo;
+  try { corpo = await cli.xml(n.remoteId); } catch (e) { throw traduzir(e); }
+  if (pdf) return require('./danfe').pdfNota({ xml: corpo, tipo: n.tipo, chave, situacao: n.status === 'CANCELADA' ? 'Cancelada' : 'Autorizada' });
+  return { nome: `${n.tipo === 'NFE' ? 'nfe' : 'nfse'}-${chave}.xml`, corpo };
 }
 
 /** Tarefa de fundo: relê no ID Fiscal as notas em andamento (resultado incerto, processando, cancelamento pendente). Nunca lança. */
