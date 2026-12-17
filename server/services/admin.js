@@ -129,7 +129,7 @@ async function salvarConfig(ctx, d) {
     for (const k of Object.keys(CONFIG_CHAVES)) if (k in d) await q.run('INSERT INTO meta (chave, valor) VALUES (?,?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor', k, String(d[k]).trim()); await audit(ctx, 'editar', 'config', null, 'Configurações alteradas', null, d); });
 }
 /* ---------- backup ---------- */
-const TABELAS = ['roles', 'users', 'meta', 'tipos_imoveis', 'imoveis', 'fotos_imoveis', 'socios', 'imoveis_socios', 'empreendimentos', 'clientes', 'unidades', 'fornecedores', 'materiais', 'materialFotos', 'obras', 'funcionarios', 'passos', 'passoMateriais', 'pedidos', 'pedidoItens', 'vendasMat', 'vendaMatItens', 'movimentacoes', 'categoriasFin', 'bancos', 'formasPagamento', 'contratos', 'vendas', 'medicoes', 'folhas', 'folhaItens', 'contas', 'liquidacoes', 'tarefas', 'diario', 'documentos', 'alocacoes', 'operacoesFiscais', 'fiscalConfig', 'fiscalA1', 'fiscalFilas', 'fiscalRecebidas', 'notasFiscais', 'notasFiscaisHist', 'orcamentos', 'orcamentoItens', 'orcamentoForns', 'orcamentoPrecos', 'basesplanta', 'plantas', 'execucoes', 'modelos', 'casas', 'parcelasCasa', 'auditLog'];
+const TABELAS = ['roles', 'users', 'meta', 'tipos_imoveis', 'situacoes_imoveis', 'imoveis', 'fotos_imoveis', 'socios', 'imoveis_socios', 'empreendimentos', 'clientes', 'unidades', 'fornecedores', 'materiais', 'materialFotos', 'obras', 'funcionarios', 'passos', 'passoMateriais', 'pedidos', 'pedidoItens', 'vendasMat', 'vendaMatItens', 'movimentacoes', 'categoriasFin', 'bancos', 'formasPagamento', 'contratos', 'vendas', 'medicoes', 'folhas', 'folhaItens', 'contas', 'liquidacoes', 'tarefas', 'diario', 'documentos', 'alocacoes', 'operacoesFiscais', 'fiscalConfig', 'fiscalA1', 'fiscalFilas', 'fiscalRecebidas', 'notasFiscais', 'notasFiscaisHist', 'orcamentos', 'orcamentoItens', 'orcamentoForns', 'orcamentoPrecos', 'basesplanta', 'plantas', 'execucoes', 'modelos', 'casas', 'parcelasCasa', 'auditLog'];
 const bdir = () => { const d = path.join(cfg.dataDir, 'backups'); fs.mkdirSync(d, { recursive: true }); return d; };
 /** Lê todas as tabelas de uma vez só (visão consistente, sem gravações no meio). */
 async function lerTudo(comAuditoria) { return tx(async () => { const t = {}; for (const n of TABELAS) { if (n === 'auditLog' && !comAuditoria) continue; t[n] = await q.all(`SELECT * FROM ${n}`);
@@ -156,6 +156,10 @@ async function importarJson(ctx, dados) {
   if (!dados || dados.formato !== 'imperio-backup' || !dados.tabelas) throw U.bad('Arquivo de backup inválido.');
   for (const t of Object.keys(dados.tabelas)) if (!TABELAS.includes(t)) throw U.bad('Tabela desconhecida no backup: ' + t);
   if (dados.tabelas.bancos && !dados.tabelas.formasPagamento) dados.tabelas.formasPagamento = [];
+  if (dados.tabelas.imoveis && !dados.tabelas.situacoes_imoveis)
+    dados.tabelas.situacoes_imoveis = require('./situacoes-imoveis').iniciais.map((nome,i) => ({nome,padrao:i===0}));
+  if (dados.tabelas.situacoes_imoveis && dados.tabelas.situacoes_imoveis.filter(s => s.padrao === true).length !== 1)
+    throw U.bad('O backup precisa de uma situação padrão para imóveis.');
   if (dados.tabelas.fiscalConfig && !dados.tabelas.fiscalA1) dados.tabelas.fiscalA1 = [];
   if (dados.tabelas.fiscalA1) for (const c of dados.tabelas.fiscalA1) { c.segredo=null; c.automatico=false; c.autorContas=null; c.ambiente='PRODUCAO'; }
   const snap = await snapshot('antes-da-importacao');

@@ -33,6 +33,7 @@ const { subir } = require('../helpers'),
       usuarios: '[data-act=uNovo]',
       perfis: '[data-act=pfNovo]',
       'operacoes-fiscais': '[data-act=fxOpNova]',
+      'situacoes-imoveis': '[data-act=novaSituacao]',
       'tipos-imoveis': '[data-act=novoTipoImovel]',
     })) {
       await grupo.locator('a[href="#/' + rota + '"]').click();
@@ -54,6 +55,23 @@ const { subir } = require('../helpers'),
     await linha('Lote especial').getByText('Excluir').click();
     await p.click('#cfYes');
     await linha('Lote especial').waitFor({ state: 'detached' });
+    await p.click('#modulesLink');
+    await grupo.locator('a[href="#/situacoes-imoveis"]').click();
+    await p.click('[data-act=novaSituacao]');
+    await p.fill('#frm [name=nome]', 'Em vistoria');
+    await p.click('#frmOk');
+    await linha('Em vistoria').getByText('Renomear').click();
+    await p.fill('#frm [name=nome]', 'Vistoriado');
+    await p.click('#frmOk');
+    await linha('Vistoriado').waitFor();
+    await linha('Disponível').getByText('Excluir').click();
+    await p.selectOption('[name=substituta]', 'Vistoriado');
+    await p.click('#frmOk');
+    await linha('Disponível').waitFor({ state: 'detached' });
+    await p.click('#view a[href="#/imoveis"]');
+    await p.waitForSelector('[data-lsf="imoveis:status"] option[value="Vistoriado"]', { state:'attached' });
+    await p.click('[data-ls="novo:imoveis"]');
+    assert.equal(await p.inputValue('#frm [name=status]'), 'Vistoriado');
     assert.deepEqual(errors, []);
     console.log('Cadastros OK');
   } finally {

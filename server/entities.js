@@ -32,7 +32,7 @@ const ENTIDADES = {
       cno: T('CNO da obra', { max: 30 }), cib: T('CIB', { max: 30 }),
       tipo: { t: 'enum', label: 'Tipo', catalogo: require('./services/tipos-imoveis').listar, obrig: 1, padrao: 'Terreno' },
       referencia: T('Referência', { max: 100 }),
-      status: { t: 'enum', label: 'Situação', opcoes: ['Disponível', 'Em uso', 'Alugado', 'Em obras', 'À venda', 'Vendido'], padrao: 'Disponível' },
+      status: { t: 'enum', label: 'Situação', catalogo: require('./services/situacoes-imoveis').listar, obrig: 1 },
       participacaoEmpresa: { t: 'num', label: 'Participação da empresa (%)', readonly: 1, perm: 'socios:ver' },
       proprietario: T('Titular / proprietário', { max: 140 }), inscricao: T('Inscrição imobiliária / IPTU', { max: 100 }),
       cep: { t: 'cep', label: 'CEP' }, endereco: T('Endereço', { max: 200, full: 1 }), bairro: T('Bairro', { max: 80 }), cidade: T('Cidade', { max: 80 }), uf: { t: 'uf', label: 'UF' },

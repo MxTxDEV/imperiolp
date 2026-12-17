@@ -278,6 +278,48 @@ ACT.excluirTipo = nome => confirmBox(`Excluir o tipo <b>${esc(nome)}</b>?`, () =
   const st=APP.listState('imoveis');
   if(st.filtros.tipo===nome) delete st.filtros.tipo;
 },'Tipo excluído.'),'Excluir');
+const situacoesUrl = '/api/situacoes-imoveis';
+PAGES['situacoes-imoveis'] = async () => {
+  const lista = await API.get(situacoesUrl);
+  const itens = lista.filter(s => s.nome.toLowerCase().includes(state.q.trim().toLowerCase()));
+  const novo = can('imoveis:criar') ? '<button class="btn" data-act="novaSituacao">+ Nova situação</button>' : '';
+  return header('Situações de imóveis próprios', 'A contagem inclui imóveis arquivados. A situação padrão é selecionada ao criar um imóvel.',
+    '<a href="#/imoveis" class="btn ghost">Imóveis próprios</a>' + novo) +
+    (itens.length ? `<div class="tw"><table><thead><tr><th>Situação</th><th>Imóveis vinculados</th><th>Ações</th></tr></thead>
+    <tbody>${itens.map(({nome,total,padrao}) => `<tr><td><b>${esc(nome)}</b>${padrao ? ' <span class="sm mut">Padrão</span>' : ''}</td>
+    <td><span class="tipo-quantidade">${num(total)}</span> ${Number(total)===1?'imóvel':'imóveis'}</td><td><div class="acts">
+      ${can('imoveis:editar') ? `<button class="btn ghost sm" data-act="renomearSituacao" data-id="${esc(nome)}">Renomear</button>` : ''}
+      ${can('imoveis:excluir') && (can('imoveis:editar') || (!padrao && !Number(total))) ? `<button class="btn red sm" data-act="excluirSituacao" data-id="${esc(nome)}" data-total="${Number(total)}" data-padrao="${padrao}" ${lista.length===1?'disabled title="Cadastre outra situação primeiro"':''}>Excluir</button>` : ''}
+    </div></td></tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Nenhuma situação encontrada.</div>');
+};
+function editarSituacao(nome) {
+  dialogo(nome ? 'Renomear situação' : 'Nova situação de imóvel',
+    lbl('Nome da situação','nome',`<input name="nome" maxlength="80" required placeholder="Ex. Em negociação" value="${esc(nome)}">`,1) +
+    (nome ? '<p class="full sm mut">O novo nome aparecerá em todos os imóveis vinculados.</p>' : ''),
+    nome ? 'Salvar' : 'Cadastrar', async fm => {
+      const dados = {nome:fm.elements.nome.value};
+      if (nome) await API.put(situacoesUrl + API.qs({nome}),dados);
+      else await API.post(situacoesUrl,dados);
+      await feito(nome ? 'Situação atualizada.' : 'Situação cadastrada.');
+    });
+}
+ACT.novaSituacao = () => editarSituacao('');
+ACT.renomearSituacao = editarSituacao;
+ACT.excluirSituacao = (nome,btn) => {
+  const total = Number(btn.dataset.total), padrao = btn.dataset.padrao === 'true';
+  const excluir = substituta => API.del(situacoesUrl + API.qs({nome,substituta}));
+  if (!total && !padrao) return confirmBox(`Excluir a situação <b>${esc(nome)}</b>?`, () => agir(() => excluir(), 'Situação excluída.'), 'Excluir');
+  const opcoes = S.situacoesImoveis.filter(s => s !== nome).map(s => ({v:s,l:s}));
+  dialogo('Excluir situação', `<p class="full">Você vai excluir <b>${esc(nome)}</b>.
+    ${total ? `A nova situação será aplicada a ${num(total)} ${total===1?'imóvel vinculado':'imóveis vinculados'}.` : ''}
+    ${padrao ? 'A substituta será o padrão para novos imóveis.' : ''}</p>` +
+    lbl('Situação substituta','substituta',sel('substituta',[{v:'',l:'Escolha uma situação'},...opcoes],'','required'),1),
+    'Substituir e excluir', async fm => {
+      if (!fm.reportValidity()) return;
+      await excluir(fm.elements.substituta.value);
+      await feito('Situação substituída e excluída.');
+    });
+};
 PAGES.imoveis = () => APP.listPage({
   ent: 'imoveis', titulo: 'Imóveis próprios', sub: 'Busque por referência, nome, tipo, matrícula, CNO, CIB ou localização.',
   cols: [APP.colunaFotos, ...(can('documentos:ver') ? [APP.colunaDocumentos] : []),
@@ -286,7 +328,7 @@ PAGES.imoveis = () => APP.listPage({
     ...vinculados('socios', 'Sócios'),
     ...(can('socios:ver') ? [{ h: 'Participação da empresa', o: 'participacaoEmpresa',
       f: r => r.participacaoEmpresa != null ? num(r.participacaoEmpresa) + '%' : r.socios?.length ? 'Não informada' : '—' }] : [])],
-  acoesTopo: '<a class="btn ghost" href="#/tipos-imoveis">Gerenciar tipos</a>' +
+  acoesTopo: '<a class="btn ghost" href="#/situacoes-imoveis">Gerenciar situações</a><a class="btn ghost" href="#/tipos-imoveis">Gerenciar tipos</a>' +
     (can('imoveis:criar') ? '<button class="btn ghost" data-act="novoTipoImovel">+ Novo tipo</button>' : ''),
   filtros: ['tipo', 'status'].map(k => ({ k, ...APP.META.entidades.imoveis.campos[k] })),
 });

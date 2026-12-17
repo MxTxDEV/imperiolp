@@ -30,6 +30,7 @@ require('./services/fotos-imoveis').rotas(route);
 require('./services/fotos-materiais').rotas(route);
 require('./services/socios').rotas(route);
 require('./services/tipos-imoveis').rotas(route);
+require('./services/situacoes-imoveis').rotas(route);
 
 const eu = u => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, permissoes: u.permissoes, senhaTemp: u.senhaTemp });
 const novoCookie = (token, usuario) => ({ __cookie: auth.cookieHeader(token, require('./config').sessionHours * 3600), data: { usuario: eu(usuario) } });
@@ -46,6 +47,11 @@ route('POST', '/api/auth/senha', { semTroca: true }, async ctx => { await auth.t
 route('GET', '/api/meta', async ctx => {
   const entidades = {}; for (const [k, e] of Object.entries(ENTIDADES)) { if (!perms.can(ctx.user, e.modulo + ':ver')) continue; entidades[k] = { nome: k, rotulo: e.rotulo, plural: e.plural, modulo: e.modulo, titulo: e.titulo, arquivavel: !!e.arquivavel, lista: e.lista.cols, campos: Object.fromEntries(Object.entries(e.campos).map(([c, d]) => [c, { t: d.t, label: d.label, obrig: !!d.obrig, opcoes: d.opcoes, ref: d.ref, max: d.max, min: d.min, full: !!d.full, readonly: !!d.readonly, virtual: !!d.virtual, criarSo: !!d.criarSo, padrao: d.padrao, perm: d.perm }])) }; }
   if (entidades.imoveis) entidades.imoveis.campos.tipo.opcoes = await ENTIDADES.imoveis.campos.tipo.catalogo();
+  if (entidades.imoveis) {
+    const status = entidades.imoveis.campos.status;
+    status.opcoes = await ENTIDADES.imoveis.campos.status.catalogo();
+    status.padrao = status.opcoes[0];
+  }
   return { entidades, catalogo: perms.CATALOGO, usuario: eu(ctx.user), documentoTipos: documentos.TIPOS, fases: obras.FASES };
 });
 route('GET', '/api/versao', ctx => ({ versao: db.dataVersion(), build: require('./versao') }));

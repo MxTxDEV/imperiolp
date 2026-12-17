@@ -38,6 +38,11 @@ APP.refOpts = ref => { const m = REF[ref]; return m && APP.S ? APP.S[m[0]].map(r
 async function reload(silencioso) {
   const [S, al] = await Promise.all([API.get('/api/dataset'), API.get('/api/alertas')]);
   if (S.tiposImoveis && APP.META?.entidades.imoveis) APP.META.entidades.imoveis.campos.tipo.opcoes = S.tiposImoveis;
+  if (S.situacoesImoveis && APP.META?.entidades.imoveis) {
+    Object.assign(APP.META.entidades.imoveis.campos.status, {opcoes:S.situacoesImoveis, padrao:S.situacoesImoveis[0]});
+    const filtros = lst('imoveis').filtros;
+    if (!S.situacoesImoveis.includes(filtros.status)) delete filtros.status;
+  }
   APP.S = S; APP.alertas = al; return S;
 }
 APP.reload = reload;
@@ -199,7 +204,7 @@ Object.assign(APP, { listState: lst });
 const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', 'Painel geral', 'painel'], ['casas', '🏠', 'Casas 70%', 'obras'], ['obras', '🏗️', 'Obras', 'obras'], ['empreendimentos', '🏢', 'Condomínios', 'empreendimentos'], ['imoveis', '🏠', 'Imóveis próprios', 'imoveis'], ['socios', '👥', 'Sócios', 'socios'], ['vendas', '🤝', 'Vendas e clientes', 'vendas'], ['vendas-material', '🧱', 'Vendas de material', 'vendasmat'], ['estoque', '📦', 'Estoque e insumos', 'estoque'], ['compras', '🛒', 'Compras', 'compras'], ['orcamentos', '🧮', 'Orçamentos', 'orcamentos'],
   ['contratos', '📑', 'Contratos', 'contratos'], ['contas', '🧾', 'Contas a pagar/receber', 'financeiro'], ['financeiro', '💰', 'Financeiro', 'financeiro'], ['fiscal', '📃', 'Fiscal', 'fiscal'], ['folha', '👷', 'Folha', 'folha'], ['funcionarios', '🪪', 'Funcionários', 'funcionarios'], ['fornecedores', '🚚', 'Fornecedores', 'fornecedores'], ['tarefas', '✅', 'Tarefas', 'tarefas'], ['diario', '📓', 'Diário de obra', 'diario'], ['documentos', '📎', 'Documentos', 'documentos'], ['admin', '⚙️', 'Administração', 'admin'],
   ['clientes', '👥', 'Clientes', 'clientes'], ['unidades', '🏢', 'Unidades', 'empreendimentos'],
-  ['tipos-imoveis', '🏘️', 'Tipos de imóveis próprios', 'imoveis'], ['materiais', '📦', 'Materiais', 'estoque'],
+  ['situacoes-imoveis', '🏷️', 'Situações de imóveis próprios', 'imoveis'], ['tipos-imoveis', '🏘️', 'Tipos de imóveis próprios', 'imoveis'], ['materiais', '📦', 'Materiais', 'estoque'],
   ['categoriasFin', '🧾', 'Categorias financeiras', 'financeiro'], ['bancos', '🏦', 'Caixas e bancos', 'financeiro'], ['formas', '💳', 'Formas de pagamento', 'financeiro'],
   ['operacoes-fiscais', '📃', 'Operações fiscais', 'fiscal:config'],
   ['usuarios', '👤', 'Usuários', 'admin:usuarios'], ['perfis', '🔑', 'Perfis de acesso', 'admin:perfis']];

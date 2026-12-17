@@ -16,6 +16,7 @@ async function calcular(user) {
   const S = { versao: require('../db').dataVersion(), hoje: U.hoje(), empreendimentos: [], obras: [], materiais: [], movs: [], funcionarios: [], fornecedores: [], tarefas: [], contratos: [], lancamentos: [], clientes: [], categorias: [], bancos: [], usuarios: ver('tarefas') || can(user,'admin:usuarios') ? await q.all('SELECT id, nome FROM users WHERE ativo = 1 ORDER BY nome') : [] };
   if (ver('imoveis') && ver('documentos')) S.imoveis = await q.all('SELECT id,nome,referencia,ativo FROM imoveis ORDER BY nome');
   if (ver('imoveis')) S.tiposImoveis = await ENTIDADES.imoveis.campos.tipo.catalogo();
+  if (ver('imoveis')) S.situacoesImoveis = await ENTIDADES.imoveis.campos.status.catalogo();
   S.casas = ver('obras') ? await require('./casas').listar(user) : [];
   const lista = async ent => (await crud.listar(ENTIDADES[ent], { arquivados: '0', tamanho: 200 }, user, true)).itens;
   if (ver('empreendimentos') || ver('obras')) S.empreendimentos = (await lista('empreendimentos')).map(e => ({ id: e.id, nome: e.nome, tipo: e.tipo, status: e.status, cidade: e.cidade, bairro: e.bairro, unidades: Math.max(e.unidadesPrevistas, e.unidadesCadastradas), unidadesPrevistas: e.unidadesPrevistas, vendidas: e.vendidas, reservadas: e.reservadas, disponiveis: e.disponiveis, vgv: e.vgv, vgvVendido: e.vgvVendido, recebido: e.recebido, entrega: e.entrega, versao: e.versao }));
