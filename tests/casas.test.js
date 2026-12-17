@@ -11,6 +11,7 @@ test('Casas 70% da planta ao laudo', async () => {
     const dia = '2026-01-01',
       { id } = await post('casas', { nome: 'Casa teste' }),
       path = 'casas/' + id;
+    assert.equal((await get()).modalidade, 'Casa 70%');
     await ok(a.put('/api/plantas/' + id, { rev: 0, seq: 0, p: demo() }));
     await post(path, {
       fase: 'Orçamento',
@@ -104,4 +105,30 @@ test('Medidas externas, internas e vãos usam as faces e eixos corretos', () => 
   assert.equal(t[2][1].length, p.walls.length);
   assert.equal(t[3][1].length, p.gaps.length * 2);
   assert.match(t[3][1][1][1], /A 1,00 m/);
+});
+
+test('Modalidade e adicionais acompanham a revisão da proposta', async (t) => {
+  const api = await subir(), { admin: a, ok } = api;
+  t.after(() => api.fechar());
+  const criar = modalidade => a.post('/api/casas', { nome: 'Casa teste', modalidade });
+  assert.equal((await criar('Outra')).status, 400);
+  const { id } = await ok(criar('Casa 100%'));
+  const get = async () => (await ok(a.get('/api/dataset'))).casas.find(c => c.id === id);
+  assert.equal((await get()).modalidade, 'Casa 100%');
+  await ok(a.put('/api/plantas/' + id, { rev: 0, seq: 0, p: demo() }));
+  const url = '/api/casas/' + id;
+  const orcar = modalidade => ok(a.post(url, {
+    fase: 'Orçamento', rev: 1, cliente: 'Teste', escopo: 'Pilares',
+    modalidade, adicionais: 'Piso especial', valor: 100,
+  }));
+  await orcar('Casa 70% com adicionais');
+  assert.equal((await get()).adicionais, 'Piso especial');
+  const file = await ok(a.get(url + '/proposta.pdf?baixar=1'));
+  assert.equal(file.subarray(0, 4).toString(), '%PDF');
+  if (process.env.SHOTS) require('fs').writeFileSync(process.env.SHOTS + '/extra.pdf', file);
+  await ok(a.post(url, { fase: 'Contrato', revisar: true }));
+  await orcar('Casa 100%');
+  const casa = await get();
+  assert.equal(casa.modalidade, 'Casa 100%');
+  assert.equal(casa.adicionais, undefined);
 });

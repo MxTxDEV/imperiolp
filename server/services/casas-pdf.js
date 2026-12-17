@@ -142,7 +142,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
     pg.rect(0, 73, 595.28, 3, { fill: '#d4a84b' });
     pg.imagem(logo, 34, 15, 60, 42);
     txt(empresa, 102, 35, 13, true, white, 260);
-    txt('CASAS 70%    /    OBRAS DE PLACAS', 102, 51, 8, true, '#f1cf84');
+    txt(d.modalidade.toUpperCase() + '    /    OBRAS DE PLACAS', 102, 51, 8, true, '#f1cf84');
     txt(title.toUpperCase(), 559, 34, 10, true, white, 185, 'right');
     txt(ref, 559, 50, 9, false, white, 180, 'right');
     y = 110;
@@ -174,6 +174,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
     campo('Obra', r.nome);
     campo('Cliente', d.cliente);
     campo('Contrato', d.contrato);
+    campo('Adicionais contratados', d.adicionais);
     campo('Posição financeira', money(d.total) + ' contratados');
     for (const [i, c] of interno.contas.entries())
       linha(
@@ -234,6 +235,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
     campo('Cliente', d.cliente);
     campo('Local da obra', d.local);
     campo('Serviços incluídos', d.escopo);
+    campo('Adicionais incluídos na proposta', d.adicionais);
     if (d.itens?.length) {
       espaco(52);
       txt('COMPOSIÇÃO DO PREÇO', 36, y, 9, true, gold);
@@ -338,7 +340,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
   }
   pdf.paginas.forEach((page, i) => {
     page.line(36, 793, 559, 793, { cor: line });
-    page.text(interno ? 'USO INTERNO   /   ' + ref : 'CASAS 70%   /   ' + ref, 36, 814, { size: 8, cor: mut });
+    page.text(interno ? 'USO INTERNO   /   ' + ref : d.modalidade.toUpperCase() + '   /   ' + ref, 36, 814, { size: 8, cor: mut });
     page.text(i + 1 + ' / ' + pdf.paginas.length, 559, 814, { align: 'right', size: 9, cor: mut });
   });
   return pdf.buffer();

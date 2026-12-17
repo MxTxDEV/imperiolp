@@ -52,7 +52,7 @@ async function passosDeObras(ids) {
   }
   return out;
 }
-async function livre(id){if(await q.val('SELECT id FROM casas WHERE obra=?',id))throw U.conflict('Use as etapas de Casas 70%.')}
+async function livre(id){if(await q.val('SELECT id FROM casas WHERE obra=?',id))throw U.conflict('Use as etapas de Casas.')}
 const obraAtiva = async id => { await livre(id); const o = await q.one('SELECT * FROM obras WHERE id = ?', id); if (!o) throw U.notFound('Obra não encontrada.'); return o; };
 
 async function modeloPadrao(ctx, obraId, silencioso) {

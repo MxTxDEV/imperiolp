@@ -32,8 +32,16 @@ const { chromium } = require('playwright'),
       await page.locator('.page-h a[href="#/casas"]').click();
       await page.waitForSelector('.lane-' + coluna + ' .c70-ticket');
       assert.equal(await page.locator('.c70-ticket').count(),1);
+      if (coluna === 1) {
+        await page.selectOption('.c70-tipo', 'Casa 100%');
+        await page.waitForSelector('.c70-ticket', { state: 'detached' });
+        await page.selectOption('.c70-tipo', 'Casa 70% com adicionais');
+        await page.waitForSelector('.c70-ticket');
+        if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/tipos-casas.png'});
+      }
       await page.click('.lane-' + coluna + ' .c70-ticket a');
     };
+    await page.selectOption('.c70-start [name=modalidade]', 'Casa 70% com adicionais');
     await fill('projeto', 'Casa modelo');
     await submit();
     await page.click('[data-c=room]');
@@ -57,6 +65,7 @@ const { chromium } = require('playwright'),
     await page.waitForSelector('[data-previa] svg');
     assert.match(await page.locator('[data-previa]').innerText(), /2 pavimentos/);
     await voltar(1);
+    await fill('adicionais', 'Piso especial');
     await fill('cliente', 'Cliente');
     await fill('escopo', 'Casa');
     await page.click('[data-incluir]');

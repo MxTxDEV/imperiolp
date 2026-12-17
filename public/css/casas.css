@@ -82,10 +82,10 @@
   align-items: end;
   flex-wrap: wrap;
   flex: 1 1 320px;
-  max-width: 530px;
+  max-width: 680px;
 }
 .c70-start label {
-  flex: 1 1 180px;
+  flex: 1 1 235px;
 }
 .c70 .form > * {
   min-width: 0;
@@ -325,7 +325,7 @@
 
 /* As colunas refletem as etapas confirmadas pelo servidor. */
 .c70-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 16px }
-.c70-jump { background:var(--panel); color:var(--txt); border:1px solid var(--line); padding:9px 12px; border-radius:var(--r) }
+.c70-tipo, .c70-jump { max-width:100%; background:var(--panel); color:var(--txt); border:1px solid var(--line); padding:9px 12px; border-radius:var(--r) }
 .c70-board {
   display:grid; grid-auto-flow:column; grid-auto-columns:minmax(230px,1fr);
   gap:14px; overflow-x:auto; padding-bottom:14px; scroll-snap-type:x proximity;
@@ -368,7 +368,11 @@
   .c70-board { grid-auto-columns:88%; scroll-snap-type:x mandatory; gap:10px }
   .c70-lane:only-child { min-width:100% }
   .c70-board:has(> :only-child) { grid-auto-columns:100% }
-  .c70-jump { width:100% }
+  .c70-tipo, .c70-jump { width:100% }
   .c70-tabs { flex-wrap:nowrap; overflow:auto; white-space:nowrap; padding-bottom:6px; max-width:100%; scrollbar-width:thin }
   .c70-remove { width:42px; height:42px; top:2px }
 }
+
+.c70 [data-adicionais][hidden] { display:none }
+.c70-adicionais { white-space:pre-wrap; overflow-wrap:anywhere }
+.c70-modalidade { display:inline-block; margin-top:6px; color:var(--gold); font-size:.85rem; font-weight:600 }

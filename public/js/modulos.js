@@ -23,7 +23,7 @@ const ARROW = '<svg class="mod-go" viewBox="0 0 24 24" width="16" height="16" fi
 /* Descrição de cada tela (uma linha) e o agrupamento — só apresentação. Tela que não estiver aqui cai em "Outros": nunca some. */
 const DESC = {
   dashboard: 'Indicadores de obras, vendas, estoque e finanças, com filtros, comparação de períodos e insights.',
-  casas: 'Projetos de placas, plantas, recebimentos e etapas de execução.',
+  casas: 'Casa 70%, Casa 70% com adicionais e Casa 100% · Da planta à entrega.',
   obras: 'Obras em tabela, orçamento e custo e, dentro de cada obra, o andamento: passos, avanço, materiais e equipe.',
   clientes: 'Dados e contatos de pessoas e empresas.',
   unidades: 'Unidades por empreendimento, áreas, valores e disponibilidade.',

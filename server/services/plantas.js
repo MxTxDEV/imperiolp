@@ -100,7 +100,7 @@ const salvar = (ctx) =>
       await audit(ctx,'editar','casas',obra,'Planta v'+rev);
       return {rev,events:[]};
     }
-    if(await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Planta contratada. Consulte Casas 70%.');
+    if(await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Planta contratada. Consulte Casas.');
     if (!!state.p?.settings.manual !== !!b.p.settings.manual && !can(ctx.user, 'andamento:editar')) throw U.forbidden();
     if (state.seq && !b.confirmar) {
       const active = new Map(),
@@ -137,7 +137,7 @@ const registrar = (ctx) =>
       b = ctx.body,
       state = await atual(obra, b.rev);
     conferir(state, b);
-    if(state.fase||await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Registre a execução em Casas 70%.');
+    if(state.fase||await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Registre a execução em Casas.');
     if (!state.p?.settings.manual) throw U.bad('Ative o acompanhamento manual.');
     const hashes = assinaturas(state.p);
     if (

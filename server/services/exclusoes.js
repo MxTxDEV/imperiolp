@@ -14,7 +14,7 @@ const tipos = {
   modelos: ['Modelos de planta', 'nome'],
   unidades: [null, null, { empId: 'empreendimentos' }],
   obras: [null, null, { empId: 'empreendimentos' }],
-  casas: ['Casas 70%', 'nome', { obra: 'obras' }],
+  casas: ['Casas', 'nome', { obra: 'obras' }],
   passos: ['Passos', 'nome', { obraId: 'obras' }],
   tarefas: [null, null, { obraId: 'obras', passoId: 'passos' }],
   diario: [null, null, { obraId: 'obras' }],
@@ -57,9 +57,9 @@ async function planejar(t, id, operador) {
   if (t === 'categoriasFin' && await q.val('SELECT 1 FROM categoriasFin WHERE principalId=?',id))
     throw U.conflict('Mova ou exclua as subcategorias primeiro.');
   if (t === 'passos' && await q.val('SELECT 1 FROM casas WHERE obra=?',raiz.obraId))
-    throw U.conflict('Passo obrigatório de Casas 70%. Exclua a casa pelo painel do projeto.');
+    throw U.conflict('Passo obrigatório de Casas. Exclua a casa pelo painel do projeto.');
   if (t === 'funcionarios' && await q.val("SELECT 1 FROM casas WHERE dados::jsonb->>'jonathan'=? OR dados::jsonb->>'carlos'=? OR dados::jsonb->>'montador'=?",id,id,id))
-    throw U.conflict('Este funcionário é responsável por uma casa. Confira o projeto em Casas 70% antes de remover o cadastro.');
+    throw U.conflict('Este funcionário é responsável por uma casa. Confira o projeto em Casas antes de remover o cadastro.');
   if (t === 'funcionarios' && await q.val("SELECT 1 FROM folhaItens i JOIN folhas f ON i.folhaId=f.id WHERE i.funcId=? AND f.status='Fechada'",id))
     throw U.conflict('Reabra a folha antes de excluir o funcionário para recalcular as contas compartilhadas.');
   if (t === 'movimentacoes' && (raiz.pedidoId || raiz.vendaMatId || raiz.estornoDe))
@@ -107,7 +107,7 @@ async function planejar(t, id, operador) {
   // Nunca promover a exclusão de um filho à exclusão silenciosa da casa inteira.
   for (const [tab,col,origem] of [['contas','conta','parcelasCasa'],['contratos','contrato','casas'],['documentos','laudo','casas']]) {
     if (ids[tab] && await q.val(`SELECT 1 FROM ${origem} WHERE ${col}=ANY(?::text[]) AND NOT (${origem==='casas'?'id':'casa'}=ANY(?::text[])) LIMIT 1`,ids[tab],ids.casas || []))
-      throw U.conflict('Este registro faz parte de uma casa. Exclua o projeto em Casas 70% para remover o conjunto.');
+      throw U.conflict('Este registro faz parte de uma casa. Exclua o projeto em Casas para remover o conjunto.');
   }
   async function vinculo(tab,campo,pai,nome,acao='DELETE FROM '+tab) {
     if (!ids[pai]) return;
