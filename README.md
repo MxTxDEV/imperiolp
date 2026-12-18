@@ -106,7 +106,7 @@ Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas 
 ## Testes
 
 ```bash
-npm test            # 177 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 178 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

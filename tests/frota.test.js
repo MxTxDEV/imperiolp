@@ -70,4 +70,16 @@ test('frota: cadastro de veículos, documentos privados e vencimentos', async t 
     assert.equal((await admin.del('/api/obras/' + M.obra)).status, 409);
     const b = await ok(admin.get('/api/backup/exportar')); assert.equal(b.tabelas.veiculos.length, 2);
   });
+
+  await t.test('exclusão definitiva (admin): obra apagada só desvincula o veículo; veículo leva os documentos', async () => {
+    const pre = await ok(admin.get('/api/exclusoes/obras/' + M.obra));
+    assert.ok(pre.resumo.some(([n]) => /Veículos a desvincular/.test(n)));
+    await ok(admin.post('/api/exclusoes/obras/' + M.obra, { confirmacao: 'EXCLUIR', chave: pre.chave }));
+    const v = await ok(admin.get('/api/veiculos/' + vid)); assert.equal(v.obraId, null); assert.equal(v.motoristaId, fun);
+    const pv = await ok(admin.get('/api/exclusoes/veiculos/' + vid));
+    assert.ok(pv.resumo.some(([n, q]) => n === 'Documentos' && q === 2));
+    await ok(admin.post('/api/exclusoes/veiculos/' + vid, { confirmacao: 'EXCLUIR', chave: pv.chave }));
+    assert.equal((await admin.get('/api/veiculos/' + vid)).status, 404);
+    assert.equal((await ok(admin.get('/api/documentos?entidade=veiculos'))).total, 0);
+  });
 });
