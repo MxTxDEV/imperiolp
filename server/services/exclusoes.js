@@ -27,7 +27,8 @@ const tipos = {
   folhas: ['Folhas de pagamento', 'competencia'],
   folhaItens: ['Itens de folha', null, { obraId: 'obras', funcId: 'funcionarios', folhaId: 'folhas' }],
   movimentacoes: ['Movimentos de estoque', 'data', { obraId: 'obras', passoId: 'passos', pedidoId: 'pedidos', vendaMatId: 'vendasMat', matId: 'materiais', fornId: 'fornecedores' }],
-  contas: ['Contas a pagar e receber', 'descricao', { obraId: 'obras', passoId: 'passos', contratoId: 'contratos', medicaoId: 'medicoes',
+  despesas: ['Lançamentos de despesas', 'id'],
+  contas: ['Contas a pagar e receber', 'descricao', { despesaId:'despesas', obraId: 'obras', passoId: 'passos', contratoId: 'contratos', medicaoId: 'medicoes',
     pedidoId: 'pedidos', vendaId: 'vendas', folhaId: 'folhas', empId: 'empreendimentos', clienteId: 'clientes', fornId: 'fornecedores', catId: 'categoriasFin' }],
   liquidacoes: ['Baixas financeiras', 'data', { contaId: 'contas', bancoId: 'bancos' }],
   documentos: ['Documentos', 'nome'],
@@ -40,7 +41,7 @@ function validar(t) {
 async function listar({ query }) {
   const t = query.tipo || 'casas';
   validar(t);
-  const campo = titulo(t);
+  const campo = t==='despesas' ? "COALESCE(NULLIF(dados::jsonb->>'descricao',''),id)" : titulo(t);
   const itens = await q.all(`SELECT id, ${campo} AS nome FROM ${t}
     WHERE strpos(lower(${campo}::text || ' ' || id),lower(?))>0 ORDER BY ${campo},id LIMIT 100`, String(query.q || '').slice(0,150));
   return { tipos: Object.keys(tipos).filter(titulo).map(k => [k,rotulo(k)]), itens };
@@ -64,6 +65,7 @@ async function planejar(t, id, operador) {
     throw U.conflict('Reabra a folha antes de excluir o funcionário para recalcular as contas compartilhadas.');
   if (t === 'movimentacoes' && (raiz.pedidoId || raiz.vendaMatId || raiz.estornoDe))
     throw U.conflict('Exclua o pedido, a venda ou o movimento original para remover o conjunto.');
+  if(t==='contas' && raiz.despesaId) throw U.conflict('Exclua o lançamento de despesas para remover todas as parcelas juntas.');
   const ids = {}, resumo = [], operacoes = [];
   const hash = createHash('sha256').update(JSON.stringify([t,id,raiz]));
   let arquivos = [], financeiro = { pagar: 0, receber: 0, baixas: 0 };
@@ -85,6 +87,10 @@ async function planejar(t, id, operador) {
     if (tab === 'movimentacoes' && cond.length) {
       const originais = await q.all('SELECT id FROM movimentacoes WHERE '+cond.join(' OR '),...args);
       incluir('estornoDe=ANY(?::text[])',originais.map(r=>r.id));
+    }
+    if (tab === 'despesas') {
+      for (const [k,pai] of [['obraId','obras'],['fornId','fornecedores'],['catId','categoriasFin']])
+        if(ids[pai]) incluir(`(dados::jsonb->>'${k}')=ANY(?::text[])`,ids[pai]);
     }
     if (tab === 'contas') {
       if (ids.casas) incluir('id IN (SELECT conta FROM parcelasCasa WHERE casa=ANY(?::text[]))',ids.casas);
@@ -135,7 +141,7 @@ async function planejar(t, id, operador) {
   await vinculo('fotos_imoveis','imovel','imoveis','Fotos do imóvel');
   await vinculo('imoveis_socios','socio','socios','Participações societárias');
   const chave = hash.update(JSON.stringify(resumo)).digest('hex');
-  return { ids, operacoes, arquivos, previa: { nome: raiz[titulo(t)], resumo, financeiro, chave } };
+  return { ids, operacoes, arquivos, previa: { nome: t==='despesas' ? JSON.parse(raiz.dados).descricao || id : raiz[titulo(t)], resumo, financeiro, chave } };
 }
 
 async function ajustarEstoque(ids) {

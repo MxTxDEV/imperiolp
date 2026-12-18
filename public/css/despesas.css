@@ -1,0 +1,119 @@
+.dp-tools,
+.dp-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.dp-tools {
+  margin: 10px 0;
+}
+.dp-pair {
+  align-items: end;
+  justify-content: space-between;
+}
+.dp-pair label {
+  flex: 1 1 270px;
+}
+.dp-tools b {
+  margin-left: auto;
+}
+td.dp-text,
+.dp-text {
+  min-width: 170px;
+  max-width: 310px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mbox:has(#dp) {
+  width: min(1060px, 96vw);
+  max-width: 96vw;
+}
+#dp {
+  display: block;
+}
+#dp fieldset {
+  padding: 0;
+  border: none;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#dp .dp-grid,
+#dp .dp-row {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#dp h3 {
+  font-size: 1rem;
+  color: var(--gold);
+  margin: 10px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+#dp h3:first-child {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+#dp small {
+  color: var(--mut);
+  font-weight: 400;
+  margin-left: 10px;
+}
+#dp label,
+#dp input,
+#dp select {
+  min-width: 0;
+  width: 100%;
+}
+#dp .dp-item {
+  grid-template-columns: 3fr 0.7fr 1fr 1fr 100px 42px;
+}
+#dp .dp-parc {
+  grid-template-columns: 22px 155px 1fr 1.6fr 2.2fr 42px;
+}
+#dp .dp-row {
+  padding: 12px;
+  background: var(--panel2);
+  border-radius: 9px;
+  margin-bottom: 6px;
+}
+#dp .dp-row b,
+#dp output {
+  align-self: center;
+  font-size: 0.88rem;
+}
+#dp fieldset:disabled button {
+  display: none;
+}
+#dp fieldset:disabled :is(input, select, textarea) {
+  opacity: 1;
+  color: var(--txt);
+}
+@media (max-width: 820px) {
+  #dp .dp-row,
+  #dp .dp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #dp .dp-item label:first-child,
+  #dp .dp-parc b {
+    grid-column: 1/-1;
+  }
+  #dp .dp-row button {
+    justify-self: end;
+  }
+  .mbox:has(#dp) .mf {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 515px) {
+  #dp .dp-row,
+  #dp .dp-grid {
+    grid-template-columns: 1fr;
+  }
+}

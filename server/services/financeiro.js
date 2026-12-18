@@ -103,6 +103,7 @@ async function estornarLiquidacao(ctx, id, motivo) {
 }
 async function cancelarConta(ctx, id, motivo, silencioso, viaFiscal = false) {
   return tx(async () => {
+    if(await q.val('SELECT despesaId FROM contas WHERE id=?',id)) throw U.conflict('Parcela vinculada a um lançamento de despesas.');
     if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
     if (c.notaEntrada && !viaFiscal) throw U.conflict('Estorne as parcelas juntas em Fiscal → Recebidas.');
@@ -116,6 +117,7 @@ async function cancelarConta(ctx, id, motivo, silencioso, viaFiscal = false) {
 const EDITAVEIS_SEMPRE = ['descricao', 'doc', 'obs', 'vencimento', 'competencia', 'catId', 'obraId', 'empId', 'passoId'];
 async function atualizarConta(ctx, id, d) {
   return tx(async () => {
+    if(await q.val('SELECT despesaId FROM contas WHERE id=?',id)) throw U.conflict('Parcela vinculada a um lançamento de despesas.');
     if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
     if (+d.versao !== c.versao) throw U.conflict('Esta conta foi alterada por outra pessoa. Recarregue.', { versaoAtual: c.versao });
@@ -142,24 +144,24 @@ function paraApi(r) {
   const pago = r.pagoC || 0;
   return { id: r.id, tipo: r.tipo, descricao: r.descricao, valor: money(r.valorC), pago: money(pago), saldo: r.status === 'Cancelada' ? 0 : money(r.valorC - pago), vencimento: r.vencimento, competencia: r.competencia,
     catId: r.catId, catNome: r.catNome, obraId: r.obraId, obraNome: r.obraNome, empId: r.empId, passoId: r.passoId, contratoId: r.contratoId, medicaoId: r.medicaoId, fornId: r.fornId, fornNome: r.fornNome,
-    clienteId: r.clienteId, clienteNome: r.clienteNome, vendaId: r.vendaId, pedidoId: r.pedidoId, folhaId: r.folhaId, parcela: r.parcela, parcelas: r.parcelas, doc: r.doc, obs: r.obs, status: r.status, situacao: r.situacao, versao: r.versao, motivoCancelamento: r.motivoCancelamento };
+    despesaId:r.despesaId, historico:r.historico, formaPrevista:r.formaPrevista, clienteId: r.clienteId, clienteNome: r.clienteNome, vendaId: r.vendaId, pedidoId: r.pedidoId, folhaId: r.folhaId, parcela: r.parcela, parcelas: r.parcelas, doc: r.doc, obs: r.obs, status: r.status, situacao: r.situacao, versao: r.versao, motivoCancelamento: r.motivoCancelamento };
 }
 const BASE_SELECT = `SELECT c.*, ${PAGO_SQL} AS pagoC, ${SITUACAO_SQL} AS situacao, concat_ws(' › ',pai.nome,cat.nome) AS catNome, o.nome AS obraNome, f.nome AS fornNome, cl.nome AS clienteNome
   FROM contas c JOIN categoriasFin cat ON cat.id = c.catId LEFT JOIN categoriasFin pai ON pai.id=cat.principalId LEFT JOIN obras o ON o.id = c.obraId LEFT JOIN fornecedores f ON f.id = c.fornId LEFT JOIN clientes cl ON cl.id = c.clienteId`;
-async function listarContas(query) {
+async function listarContas(query, todas = false) {
   const where = [], p = { hoje: U.hoje() }; let i = 0; const add = (sql, v) => { const k = 'p' + i++; where.push(sql.replace('?', '@' + k)); p[k] = v; };
   if (['Pagar', 'Receber'].includes(query.tipo)) add('c.tipo = ?', query.tipo);
   for (const k of ['obraId', 'empId', 'catId', 'fornId', 'clienteId', 'contratoId', 'vendaId', 'pedidoId', 'folhaId']) if (query[k]) add(`c.${k} = ?`, query[k]);
   if (U.isDate(query.venc_de)) add('c.vencimento >= ?', query.venc_de); if (U.isDate(query.venc_ate)) add('c.vencimento <= ?', query.venc_ate);
   if (/^\d{4}-\d{2}$/.test(query.competencia || '')) add('substr(c.competencia,1,7) = ?', query.competencia);
-  if (query.busca) { const like = '%' + String(query.busca).replace(/[%_\\]/g, m => '\\' + m) + '%'; const k1 = 'p' + i++; p[k1] = like; where.push(`(sem_acento(c.descricao) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(c.doc) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(f.nome) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(cl.nome) LIKE sem_acento(@${k1}) ESCAPE '\\')`); }
+  if (query.busca) { const like = '%' + String(query.busca).replace(/[%_\\]/g, m => '\\' + m) + '%'; const k1 = 'p' + i++; p[k1] = like; where.push(`(sem_acento(concat_ws(' ',c.descricao,c.historico,c.obs,c.formaPrevista)) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(c.doc) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(f.nome) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(cl.nome) LIKE sem_acento(@${k1}) ESCAPE '\\')`); }
   const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
   const sit = query.situacao; const outer = sit && ['Aberta', 'Parcial', 'Vencida', 'Paga', 'Cancelada'].includes(sit) ? ' WHERE x.situacao = @sit' : (sit === 'EmAberto' ? " WHERE x.situacao IN ('Aberta','Parcial','Vencida')" : ''); if (outer.includes('@sit')) p.sit = sit;
   const tam = Math.min(200, Math.max(1, parseInt(query.tamanho) || 50)), pag = Math.max(1, parseInt(query.pagina) || 1);
   const ordem = ['vencimento', 'valorC', 'descricao', 'competencia', 'criadoEm'].includes(query.ordem) ? query.ordem : 'vencimento', dir = String(query.dir).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
   const sub = `SELECT * FROM (${BASE_SELECT}${w}) x${outer}`;
   const tot = await q.one(`SELECT COUNT(*) n, COALESCE(SUM(valorC),0) v, COALESCE(SUM(pagoC),0) pg FROM (${sub}) tt`, p);
-  const rows = await q.all(`${sub} ORDER BY x.${ordem} ${dir}, x.id LIMIT @lim OFFSET @off`, Object.assign({}, p, { lim: tam, off: (pag - 1) * tam }));
+  const rows = todas ? await q.all(`${sub} ORDER BY x.vencimento,x.id`,p) : await q.all(`${sub} ORDER BY x.${ordem} ${dir}, x.id LIMIT @lim OFFSET @off`, Object.assign({}, p, { lim: tam, off: (pag - 1) * tam }));
   return { itens: rows.map(paraApi), total: tot.n, pagina: pag, tamanho: tam, somaValor: money(tot.v), somaPago: money(tot.pg), somaSaldo: money(tot.v - tot.pg) };
 }
 async function obterConta(id) {

@@ -6,6 +6,7 @@
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 2H5v20h14V7zM14 2v6h5M9 12h6M9 16h6"/></svg>';
   // Cadastros com anexos próprios (qualquer formato, visíveis só a quem vê o cadastro).
   const CAD = {
+    despesas: { rotulo:'lançamento', antes:'historico', nome:r=>r.descricao },
     imoveis: { rotulo: 'imóvel', act: 'docsImovel', antes: 'cartorio', nome: (r) => r.nome },
     veiculos: { rotulo: 'veículo', act: 'docsVeiculo', antes: 'obs', nome: (r) => r.placa || r.codigo || 'veículo' },
   };
@@ -206,8 +207,7 @@
       APP.falha(e);
     }
   };
-  APP.editarAnexos = (fm, r, ent = 'imoveis') => {
-    const fila = [];
+  APP.editarAnexos = (fm, r, ent = 'imoveis', fila = []) => {
     if (!can('documentos:ver') || (!r.id && !can('documentos:criar'))) return fila;
     fm.elements[CAD[ent].antes].closest('label').after(document.createRange().createContextualFragment(bloco(ent)));
     const box = fm.querySelector('.idoc');
