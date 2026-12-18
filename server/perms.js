@@ -4,7 +4,7 @@
 const MODULOS = [
   ['painel', 'Painel geral'], ['obras', 'Obras'], ['imoveis', 'Imóveis próprios'], ['socios', 'Sócios'], ['andamento', 'Andamento e passos'], ['empreendimentos', 'Empreendimentos e unidades'],
   ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['vendasmat', 'Vendas de material'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'],
-  ['financeiro', 'Financeiro'], ['folha', 'Folha'], ['funcionarios', 'Funcionários'], ['fornecedores', 'Fornecedores'],
+  ['financeiro', 'Financeiro'], ['folha', 'Folha'], ['funcionarios', 'Funcionários'], ['fornecedores', 'Fornecedores'], ['frota', 'Frota'],
   ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'], ['fiscal', 'Notas fiscais'], ['orcamentos', 'Orçamentos de materiais'],
 ];
 const BASE = [['ver', 'Ver'], ['criar', 'Criar'], ['editar', 'Editar / arquivar'], ['excluir', 'Excluir']];

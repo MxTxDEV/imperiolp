@@ -49,6 +49,7 @@ const DESC = {
   folha: 'Folha mensal por obra: gerar, ajustar, fechar e lançar no financeiro.',
   funcionarios: 'Equipe, cargos, salários, vínculo com obra e histórico de alocação.',
   fornecedores: 'Cadastro de fornecedores, prazos e histórico de compras.',
+  frota: 'Veículos e máquinas: placa, RENAVAM, chassi, motorista, obra, vencimentos e documentos (CRLV, seguro, IPVA).',
   tarefas: 'Pendências por obra, prioridade e prazo.',
   diario: 'Registro diário da obra: clima, equipe, serviços e ocorrências.',
   documentos: 'Anexos e controle de vencimentos.',
@@ -58,7 +59,7 @@ const GRUPOS = [
   ['Obras e operação', ['casas', 'obras', 'estoque', 'orcamentos', 'compras', 'contratos', 'diario', 'tarefas']],
   ['Comercial', ['empreendimentos', 'imoveis', 'vendas', 'vendas-material']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
-  ['Cadastros', ['socios', 'tipos-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios',
+  ['Cadastros', ['socios', 'tipos-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios', 'frota',
     'categoriasFin', 'bancos', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],
   ['Gestão', ['dashboard', 'admin']],
 ];

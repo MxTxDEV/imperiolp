@@ -15,6 +15,8 @@ async function calcular(user) {
   const ver = m => can(user, m + ':ver'), desde = U.addMonths(U.hoje(), -36);
   const S = { versao: require('../db').dataVersion(), hoje: U.hoje(), empreendimentos: [], obras: [], materiais: [], movs: [], funcionarios: [], fornecedores: [], tarefas: [], contratos: [], lancamentos: [], clientes: [], categorias: [], bancos: [], usuarios: ver('tarefas') || can(user,'admin:usuarios') ? await q.all('SELECT id, nome FROM users WHERE ativo = 1 ORDER BY nome') : [] };
   if (ver('imoveis') && ver('documentos')) S.imoveis = await q.all('SELECT id,nome,referencia,ativo FROM imoveis ORDER BY nome');
+  if (ver('frota')) S.veiculos = (await q.all('SELECT id, placa, codigo, tipo, marca, modelo, situacao, licenciamentoVence, ipvaVence, seguroVence FROM veiculos WHERE ativo = 1 ORDER BY placa, codigo'))
+    .map(v => ({ ...v, nome: (v.placa || v.codigo) + ' · ' + [v.marca, v.modelo].filter(Boolean).join(' ') }));
   if (ver('imoveis')) S.tiposImoveis = await ENTIDADES.imoveis.campos.tipo.catalogo();
   S.casas = ver('obras') ? await require('./casas').listar(user) : [];
   const lista = async ent => (await crud.listar(ENTIDADES[ent], { arquivados: '0', tamanho: 200 }, user, true)).itens;

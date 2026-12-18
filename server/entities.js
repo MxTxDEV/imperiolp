@@ -23,7 +23,7 @@ const ENTIDADES = {
   imoveis: {
     async decorar(rows, user) {
       await require('./services/fotos-imoveis').decorar(rows);
-      await require('./services/documentos').contarImoveis(rows, user);
+      await require('./services/documentos').contar(rows, user, 'imoveis');
       return require('./services/socios').vinculos(rows, user);
     },
     prefixo: 'imv', tabela: 'imoveis', modulo: 'imoveis', rotulo: 'Imóvel próprio', plural: 'Imóveis próprios', titulo: 'nome', arquivavel: true,
@@ -97,6 +97,33 @@ const ENTIDADES = {
     lista: { cols: ['nome', 'documento', 'categoria', 'prazo', 'telefone', 'email'], busca: ['nome', 'documento', 'categoria', 'email'], ordem: 'nome' },
     vinculos: [vf('materiais', 'fornId', 'Materiais'), vf('pedidos', 'fornId', 'Pedidos de compra'), vf('contas', 'fornId', 'Contas a pagar'), vf('contratos', 'fornId', 'Contratos'), vf('movimentacoes', 'fornId', 'Movimentações de estoque')],
   },
+  veiculos: {
+    prefixo: 'vei', tabela: 'veiculos', modulo: 'frota', rotulo: 'Veículo', plural: 'Frota', titulo: 'placa', arquivavel: true,
+    campos: {
+      placa: T('Placa', { max: 8 }), codigo: T('Nº da frota / identificação', { max: 30 }),
+      tipo: { t: 'enum', label: 'Tipo', opcoes: require('./services/frota').TIPOS, padrao: 'Caminhonete' },
+      situacao: { t: 'enum', label: 'Situação', opcoes: ['Disponível', 'Em uso', 'Em manutenção', 'Parado'], padrao: 'Disponível' },
+      marca: T('Marca', { obrig: 1, max: 60 }), modelo: T('Modelo / versão', { obrig: 1, max: 80 }),
+      anoFabricacao: { t: 'int', label: 'Ano de fabricação', min: 0, max: 2100, padrao: 0 }, anoModelo: { t: 'int', label: 'Ano do modelo', min: 0, max: 2100, padrao: 0 },
+      cor: T('Cor', { max: 30 }), combustivel: { t: 'enum', label: 'Combustível', opcoes: ['Diesel', 'Flex', 'Gasolina', 'Etanol', 'GNV', 'Elétrico', 'Híbrido'], padrao: 'Diesel' },
+      renavam: T('RENAVAM', { max: 11 }), chassi: T('Chassi', { max: 30 }),
+      categoriaCnh: { t: 'enum', label: 'CNH exigida', opcoes: ['A', 'B', 'C', 'D', 'E', 'Não se aplica'], padrao: 'B' },
+      capacidadeKg: { t: 'num', label: 'Capacidade de carga (kg)', min: 0, max: 1e6, padrao: 0 }, lugares: { t: 'int', label: 'Lugares (com o motorista)', min: 0, max: 100, padrao: 0 },
+      hodometro: { t: 'num', label: 'Hodômetro (km)', min: 0, max: 1e8, padrao: 0 }, horimetro: { t: 'num', label: 'Horímetro (horas)', min: 0, max: 1e7, padrao: 0 },
+      propriedade: { t: 'enum', label: 'Propriedade', opcoes: ['Próprio', 'Financiado', 'Alugado', 'Terceiro'], padrao: 'Próprio' },
+      proprietario: T('Proprietário no documento', { max: 140 }),
+      motoristaId: { t: 'ref', ref: 'funcionarios', label: 'Motorista / responsável' }, obraId: { t: 'ref', ref: 'obras', label: 'Alocado na obra' },
+      aquisicao: { t: 'date', label: 'Data de aquisição' }, valorAquisicao: { t: 'money', label: 'Valor de compra (R$)', padrao: 0 }, valorFipe: { t: 'money', label: 'Valor de mercado / FIPE (R$)', padrao: 0 },
+      licenciamentoVence: { t: 'date', label: 'Licenciamento (CRLV) vence em' }, ipvaVence: { t: 'date', label: 'IPVA vence em' },
+      seguradora: T('Seguradora', { max: 80 }), apolice: T('Nº da apólice', { max: 40 }), seguroVence: { t: 'date', label: 'Seguro vence em' },
+      rastreador: T('Rastreador (empresa / ID)', { max: 80 }),
+      obs: { t: 'textarea', label: 'Observações', max: 2000, full: 1 },
+    },
+    lista: { cols: ['placa', 'codigo', 'tipo', 'marca', 'modelo', 'anoModelo', 'situacao', 'motoristaId', 'obraId', 'hodometro', 'licenciamentoVence', 'ipvaVence', 'seguroVence'],
+      busca: ['placa', 'codigo', 'marca', 'modelo', 'renavam', 'chassi', 'cor', 'proprietario', 'seguradora', 'apolice'], ordem: 'placa' },
+    validar: (d, atual) => require('./services/frota').validar(d, atual),
+    decorar: (rows, user) => require('./services/documentos').contar(rows, user, 'veiculos'),
+  },
   materiais: {
     prefixo: 'mat', tabela: 'materiais', modulo: 'estoque', rotulo: 'Material', plural: 'Materiais', titulo: 'nome', arquivavel: true,
     campos: {
@@ -125,7 +152,7 @@ const ENTIDADES = {
       admissao: { t: 'date', label: 'Admissão' }, desligamento: { t: 'date', label: 'Desligamento' }, telefone: { t: 'phone', label: 'Telefone' }, email: { t: 'email', label: 'E-mail' }, ctps: T('CTPS', { max: 30 }),
     },
     lista: { cols: ['nome', 'cpf', 'cargo', 'vinculo', 'status', 'obraId', 'salario', 'admissao', 'telefone'], busca: ['nome', 'cpf', 'cargo'], ordem: 'nome' },
-    vinculos: [vf('folhaItens', 'funcId', 'Itens de folha')],
+    vinculos: [vf('folhaItens', 'funcId', 'Itens de folha'), vf('veiculos', 'motoristaId', 'Veículos (motorista)')],
     validar(d, atual) {
       const e = {}; const st = d.status || (atual && atual.status);
       if (d.desligamento && d.admissao && d.desligamento < d.admissao) e.desligamento = 'Desligamento antes da admissão.';
@@ -151,7 +178,7 @@ const ENTIDADES = {
       usarModelo: { t: 'bool', label: 'Criar os passos padrão', virtual: 1, criarSo: 1 },
     },
     lista: { cols: ['nome', 'matricula', 'empId', 'tipoObra', 'orcamento', 'inicio', 'previsao', 'resp'], busca: ['nome', 'matricula', 'cno', 'cib', 'resp', 'endereco'], ordem: 'nome' },
-    vinculos: [vf('passos', 'obraId', 'Passos'), vf('contratos', 'obraId', 'Contratos'), vf('contas', 'obraId', 'Contas financeiras'), vf('movimentacoes', 'obraId', 'Movimentações de estoque'), vf('funcionarios', 'obraId', 'Funcionários alocados'), vf('tarefas', 'obraId', 'Tarefas'), vf('diario', 'obraId', 'Diário de obra'), vf('pedidos', 'obraId', 'Pedidos de compra'), vf('folhaItens', 'obraId', 'Itens de folha'), vf('alocacoes', 'obraId', 'Histórico de alocações')],
+    vinculos: [vf('passos', 'obraId', 'Passos'), vf('contratos', 'obraId', 'Contratos'), vf('contas', 'obraId', 'Contas financeiras'), vf('movimentacoes', 'obraId', 'Movimentações de estoque'), vf('funcionarios', 'obraId', 'Funcionários alocados'), vf('tarefas', 'obraId', 'Tarefas'), vf('diario', 'obraId', 'Diário de obra'), vf('pedidos', 'obraId', 'Pedidos de compra'), vf('folhaItens', 'obraId', 'Itens de folha'), vf('alocacoes', 'obraId', 'Histórico de alocações'), vf('veiculos', 'obraId', 'Veículos alocados')],
     async validar(d,atual,ctx) { const e = {};
       if(d.tipoObra==='Placas' && atual?.tipoObra!=='Placas' && !ctx.casa && !ctx.exemplo) throw U.bad('Inicie a planta em Obras → Casas 70%.');
       if(atual && await q.val('SELECT id FROM casas WHERE obra=?',atual.id) && ((d.tipoObra && d.tipoObra!=='Placas') || (d.orcamentoC!=null && d.orcamentoC!==atual.orcamentoC)))throw U.bad('Tipo e orçamento vinculados a Casas 70%.');

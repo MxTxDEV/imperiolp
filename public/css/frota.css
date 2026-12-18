@@ -1,0 +1,14 @@
+/* Frota: placa no estilo Mercosul e chips de vencimento (vencido / perto / em dia). */
+.fr-veic { display: flex; align-items: center; gap: 10px; min-width: 220px; }
+.fr-veic small { display: block; }
+.fr-placa { flex: none; font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; padding: 6px 8px 5px;
+  border: 1.5px solid var(--text, #1f2937); border-top: 4px solid #1d4ed8; border-radius: 4px; background: var(--card, #fff); color: var(--text, #1f2937); }
+.fr-placa.sem { border-top-color: var(--muted, #9ca3af); color: var(--muted, #6b7280); font-weight: 600; }
+.fr-venc { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; white-space: nowrap; border: 1px solid transparent; }
+.fr-s-ok { background: rgba(16, 185, 129, .12); color: #34d399; }
+.fr-s-perto { background: rgba(245, 158, 11, .16); color: #fbbf24; border-color: rgba(245, 158, 11, .4); }
+.fr-s-venc { background: rgba(239, 68, 68, .16); color: #f87171; border-color: rgba(239, 68, 68, .45); font-weight: 600; }
+[data-theme=light] .fr-s-ok { color: #047857; }
+[data-theme=light] .fr-s-perto { color: #b45309; }
+[data-theme=light] .fr-s-venc { color: #b91c1c; }
+.fr-uso { white-space: nowrap; }

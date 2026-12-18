@@ -4,20 +4,28 @@
   const tam = (n) => (n >= 1048576 ? APP.num(Math.round(n / 104857.6) / 10) + ' MB' : Math.ceil(n / 1024) + ' KB');
   const icone =
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 2H5v20h14V7zM14 2v6h5M9 12h6M9 16h6"/></svg>';
-  APP.colunaDocumentos = {
+  // Cadastros com anexos próprios (qualquer formato, visíveis só a quem vê o cadastro).
+  const CAD = {
+    imoveis: { rotulo: 'imóvel', act: 'docsImovel', antes: 'cartorio', nome: (r) => r.nome },
+    veiculos: { rotulo: 'veículo', act: 'docsVeiculo', antes: 'obs', nome: (r) => r.placa || r.codigo || 'veículo' },
+  };
+  const coluna = (ent) => ({
     h: 'Documentos',
     f: (r) =>
-      `<button class="btn ghost sm idoc-link" data-act="docsImovel" data-id="${esc(r.id)}" aria-label="Documentos de ${esc(r.nome)}">${icone} ${r.totalDocumentos || (can('documentos:criar') ? 'Anexar' : 'Ver')}</button>`,
-  };
-  const bloco = () => `<section class="full idoc">
+      `<button class="btn ghost sm idoc-link" data-act="${CAD[ent].act}" data-id="${esc(r.id)}" aria-label="Documentos de ${esc(CAD[ent].nome(r))}">${icone} ${r.totalDocumentos || (can('documentos:criar') ? 'Anexar' : 'Ver')}</button>`,
+  });
+  APP.colunaDocumentos = coluna('imoveis');
+  APP.colunaDocumentosVeiculo = coluna('veiculos');
+  const bloco = (ent) => `<section class="full idoc">
  ${
    can('documentos:criar')
-     ? `<input hidden type="file" multiple aria-label="Arquivos do imóvel">
+     ? `<input hidden type="file" multiple aria-label="Arquivos do ${CAD[ent].rotulo}">
  <button class="im-soltar" type="button">${icone}<b>Adicionar documentos</b><span>Escolha ou arraste arquivos de qualquer formato · até 15 MB cada</span></button>`
      : ''
  }
  <div data-fila></div><p role="status" class="sm mut"></p><div data-salvos></div></section>`;
-  function iniciar(box, id, fila, gerir) {
+  function iniciar(box, ent, id, fila, gerir) {
+    const rot = CAD[ent].rotulo;
     const el = (s) => box.querySelector(s),
       lista = el('[data-salvos]'),
       pendentes = el('[data-fila]'),
@@ -69,7 +77,7 @@
       }
       render();
       status.textContent =
-        erros.join(' · ') || (!gerir && fila.length ? 'Os arquivos serão enviados ao salvar o imóvel.' : '');
+        erros.join(' · ') || (!gerir && fila.length ? 'Os arquivos serão enviados ao salvar o ' + rot + '.' : '');
     }
     if (area) {
       area.onclick = () => input.click();
@@ -91,7 +99,7 @@
     async function carregar(pagina = 1) {
       if (!id) return;
       try {
-        const r = await API.get(url, { entidade: 'imoveis', entidadeId: id, pagina, tamanho: 8 });
+        const r = await API.get(url, { entidade: ent, entidadeId: id, pagina, tamanho: 8 });
         if (!r.itens.length && pagina > 1) return carregar(pagina - 1);
         const paginas = Math.ceil(r.total / r.tamanho);
         lista.innerHTML =
@@ -114,7 +122,7 @@
           if (pag) return carregar(+pag);
           if (
             excluir &&
-            confirm('Excluir o arquivo “' + r.itens.find((d) => d.id === excluir).nome + '” deste imóvel?')
+            confirm('Excluir o arquivo “' + r.itens.find((d) => d.id === excluir).nome + '” deste ' + rot + '?')
           ) {
             try {
               await API.del(url + '/' + excluir);
@@ -141,7 +149,7 @@
         try {
           await API.upload(
             url,
-            { entidade: 'imoveis', entidadeId: id, nome: d.file.name, tipo: d.tipo, validade: d.validade },
+            { entidade: ent, entidadeId: id, nome: d.file.name, tipo: d.tipo, validade: d.validade },
             d.file,
             'application/octet-stream',
           );
@@ -164,23 +172,24 @@
         APP.falha(e);
       }
       if (!box.isConnected && fila.length)
-        APP.toast('Alguns documentos não foram enviados. Confira os anexos do imóvel.', 'erro');
+        APP.toast('Alguns documentos não foram enviados. Confira os anexos do ' + rot + '.', 'erro');
     }
     render();
     if (enviar) enviar.onclick = enviarFila;
     if (gerir && fila.length) enviarFila();
     else carregar();
   }
-  APP.documentosImovel = (id, nome, fila = []) => {
+  APP.documentosRegistro = (ent, id, nome, fila = []) => {
     APP.modal(
-      'Documentos do imóvel',
-      `<p class="idoc-titulo">${esc(nome)}</p>` + bloco(),
+      'Documentos do ' + CAD[ent].rotulo,
+      `<p class="idoc-titulo">${esc(nome)}</p>` + bloco(ent),
       '<button class="btn ghost" data-close>Fechar</button>' +
         (can('documentos:criar') ? '<button class="btn" id="idocEnviar">Enviar arquivos</button>' : ''),
       true,
     );
-    iniciar(document.querySelector('#modal .idoc'), id, fila, true);
+    iniciar(document.querySelector('#modal .idoc'), ent, id, fila, true);
   };
+  APP.documentosImovel = (id, nome, fila) => APP.documentosRegistro('imoveis', id, nome, fila);
   APP.ACT.docsImovel = async (id) => {
     try {
       const r = await API.get('/api/imoveis/' + id);
@@ -189,12 +198,20 @@
       APP.falha(e);
     }
   };
-  APP.editarAnexos = (fm, r) => {
+  APP.ACT.docsVeiculo = async (id) => {
+    try {
+      const r = await API.get('/api/veiculos/' + id);
+      APP.documentosRegistro('veiculos', id, CAD.veiculos.nome(r) + ' · ' + [r.marca, r.modelo].filter(Boolean).join(' '));
+    } catch (e) {
+      APP.falha(e);
+    }
+  };
+  APP.editarAnexos = (fm, r, ent = 'imoveis') => {
     const fila = [];
     if (!can('documentos:ver') || (!r.id && !can('documentos:criar'))) return fila;
-    fm.elements.cartorio.closest('label').after(document.createRange().createContextualFragment(bloco()));
+    fm.elements[CAD[ent].antes].closest('label').after(document.createRange().createContextualFragment(bloco(ent)));
     const box = fm.querySelector('.idoc');
-    iniciar(box, r.id, fila, false);
+    iniciar(box, ent, r.id, fila, false);
     return fila;
   };
 })();

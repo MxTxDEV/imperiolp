@@ -80,10 +80,21 @@ Menu **Vendas de material** (grupo Comercial): a empresa vende material do próp
 - **PDF da venda (A4 cheio)**: cabeçalho com os dados da empresa (vêm do emitente da configuração fiscal, se preenchido), faixa com data, validade, vendedor e situação, cliente (CPF/CNPJ, contato, endereço) ao lado da **entrega** (endereço completo, referência, quem recebe, previsão, combinado — ou retirada), materiais **com foto** e categoria, pagamento (condição ou parcelas), **valor por extenso**, totais, condições, observações e assinaturas no pé da folha. Campo vazio não aparece; nada é inventado.
 - **Foto do material**: no formulário do material (Estoque › editar), uma por material; o navegador reduz e o servidor confere o JPEG e guarda foto + miniatura (`materialFotos`, entra no backup). Trocar/remover exige `estoque:editar`; ver exige `estoque:ver` ou `vendasmat:ver`.
 
+## Frota
+
+Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas da empresa.
+
+- **Dados do veículo**: placa (antiga ou Mercosul, gravada sem hífen), nº da frota, tipo, situação (Disponível, Em uso, Em manutenção, Parado), marca, modelo, anos de fabricação/modelo, cor, combustível, **RENAVAM** (11 dígitos com dígito verificador; os antigos de 9 ganham zeros à esquerda), **chassi** (17 caracteres, sem I/O/Q), CNH exigida, capacidade de carga, lugares, hodômetro, horímetro, propriedade (próprio, financiado, alugado, terceiro), proprietário no documento, motorista/responsável (funcionário), obra onde está, aquisição, valor de compra e valor FIPE, vencimentos de licenciamento (CRLV), IPVA e seguro (seguradora, apólice), rastreador e observações.
+- Placa, RENAVAM, chassi e nº da frota não repetem. **Máquina / equipamento** pode ficar sem placa (aí o nº da frota é obrigatório) e com nº de série no lugar do chassi. Situação *Em uso* pede motorista ou obra.
+- **Documentos**: na coluna *Documentos* ou no próprio formulário (mesmo bloco dos imóveis): CRLV, apólice de seguro, IPVA, manutenção, multa, contrato, nota fiscal, laudo ou qualquer outro arquivo, em qualquer formato, até 15 MB, com validade opcional. Só quem tem `frota:ver` vê esses anexos (também na tela Documentos). Documento vencido entra nos alertas.
+- **Vencimentos**: a lista pinta licenciamento, IPVA e seguro (vencido em vermelho, até 30 dias em laranja). Os alertas do sino saem do cadastro na hora (nada gravado) e só aparecem para quem vê a frota.
+- Funcionário ou obra ligados a um veículo não podem ser excluídos (arquive). Veículo com documentos também não: arquive.
+- Permissões: `frota:ver/criar/editar/excluir`. A tabela `veiculos` entra no backup.
+
 ## Testes
 
 ```bash
-npm test            # 160 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 166 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```
@@ -149,7 +160,7 @@ Em **Imóveis próprios**, use a coluna **Documentos** ou **Adicionar documentos
 
 ### Telas de cadastro
 
-Em **Módulos → Cadastros**, cada cartão abre uma página própria. A seção reúne Sócios, Tipos de imóveis próprios, Clientes, Unidades, Materiais, Fornecedores, Funcionários, Categorias financeiras, Caixas e bancos, Operações fiscais, Documentos, Usuários e Perfis de acesso. Cada página respeita as permissões do módulo correspondente. Os atalhos das telas operacionais continuam disponíveis.
+Em **Módulos → Cadastros**, cada cartão abre uma página própria. A seção reúne Sócios, Tipos de imóveis próprios, Clientes, Unidades, Materiais, Fornecedores, Funcionários, Frota, Categorias financeiras, Caixas e bancos, Operações fiscais, Documentos, Usuários e Perfis de acesso. Cada página respeita as permissões do módulo correspondente. Os atalhos das telas operacionais continuam disponíveis.
 
 Em **Tipos de imóveis próprios**, renomear um tipo mantém os vínculos, inclusive de imóveis arquivados. A exclusão só é permitida quando o tipo está sem uso. Terreno é o padrão e fica protegido.
 

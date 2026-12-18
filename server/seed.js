@@ -26,7 +26,7 @@ function cnpj(n) {
 }
 const NOMES = ['Ana Souza', 'Bruno Lima', 'Carla Mendes', 'Diego Rocha', 'Elisa Prado', 'Fábio Nunes', 'Gabriela Dias', 'Henrique Alves', 'Isabela Torres', 'João Batista', 'Karina Melo', 'Leonardo Costa', 'Marina Ribeiro', 'Nelson Pires', 'Olívia Fontes', 'Paulo Duarte', 'Quésia Barros', 'Rafael Moura', 'Sabrina Lopes', 'Tiago Araújo', 'Úrsula Reis', 'Vitor Gomes', 'Wanda Cruz', 'Xavier Pinto', 'Yara Teixeira', 'Zeca Martins', 'Aline Barbosa', 'Caio Freitas', 'Débora Cunha', 'Eduardo Veiga'];
 
-async function vazio() { for (const t of ['obras', 'fornecedores', 'materiais', 'empreendimentos', 'clientes', 'funcionarios']) if (await q.val(`SELECT COUNT(*) FROM ${t}`) > 0) return false; return true; }
+async function vazio() { for (const t of ['obras', 'fornecedores', 'materiais', 'empreendimentos', 'clientes', 'funcionarios', 'veiculos']) if (await q.val(`SELECT COUNT(*) FROM ${t}`) > 0) return false; return true; }
 
 async function carregarExemplo(ctx) {
   if (!await vazio()) throw U.conflict('O sistema já tem dados. Os dados de exemplo só podem ser carregados em um sistema vazio.');
@@ -174,6 +174,22 @@ async function carregarExemplo(ctx) {
       ['fornecedores', fornIds[0], 'Certidão negativa de débitos - Cimentos Brasil', 'Certidão', 12], ['fornecedores', fornIds[1], 'Certidão negativa de débitos - Aços Paulista', 'Certidão', -4],
       ['contratos', ctIds[0], 'Contrato assinado - Empreitada de estrutura Torre A', 'Contrato', null], ['empreendimentos', EMP.e1.id, 'Memorial descritivo - Residencial Império Park', 'Projeto', null], ['empreendimentos', EMP.e3.id, 'Registro de incorporação - Torre Business', 'Certidão', 160]];
     for (const [entidade, entidadeId, nome, tipo, val] of DOCS) await documentos.enviar(ctx, { entidade, entidadeId, nome: nome + '.pdf', tipo, validade: val == null ? '' : d(val) }, pdf(nome + ' (documento de exemplo)'), 'application/pdf');
+
+    /* frota: veículos com documentos e vencimentos (os próximos de vencer viram alerta) */
+    const renavam = base => { const b = String(base).padStart(10, '0'), soma = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2].reduce((t, p, i) => t + p * +b[i], 0), dv = (soma * 10) % 11; return b + (dv === 10 ? 0 : dv); };
+    const func = async nome => (await q.one('SELECT id FROM funcionarios WHERE nome = ?', nome)).id;
+    const FROTA = [
+      { placa: 'RTA2B45', codigo: 'F-01', tipo: 'Caminhão', marca: 'Mercedes-Benz', modelo: 'Atego 2426 basculante', anoFabricacao: 2021, anoModelo: 2022, cor: 'Branco', combustivel: 'Diesel', categoriaCnh: 'C', capacidadeKg: 14000, lugares: 3, hodometro: 86420, situacao: 'Em uso', motoristaId: await func('Marcos Oliveira'), obraId: OBRAS[0].id, propriedade: 'Financiado', proprietario: 'Império Negócios Imobiliários', aquisicao: d(-900), valorAquisicao: 480000, valorFipe: 412000, licenciamentoVence: d(18), ipvaVence: d(75), seguradora: 'Porto Seguro', apolice: '0531.22.118974', seguroVence: d(140), rastreador: 'Sascar · 778120' },
+      { placa: 'QWE9C12', codigo: 'F-02', tipo: 'Caminhonete', marca: 'Toyota', modelo: 'Hilux SRV 2.8 4x4', anoFabricacao: 2022, anoModelo: 2023, cor: 'Prata', combustivel: 'Diesel', categoriaCnh: 'B', capacidadeKg: 1000, lugares: 5, hodometro: 54310, situacao: 'Em uso', motoristaId: await func('Carlos Mendes'), propriedade: 'Próprio', proprietario: 'Império Negócios Imobiliários', aquisicao: d(-700), valorAquisicao: 289900, valorFipe: 251000, licenciamentoVence: d(-6), ipvaVence: d(75), seguradora: 'Allianz', apolice: 'AZ-77.410.233', seguroVence: d(210) },
+      { placa: 'FXL3J87', codigo: 'F-03', tipo: 'Van / utilitário', marca: 'Fiat', modelo: 'Ducato Cargo 2.2', anoFabricacao: 2020, anoModelo: 2020, cor: 'Branco', combustivel: 'Diesel', categoriaCnh: 'B', capacidadeKg: 1500, lugares: 3, hodometro: 121870, situacao: 'Em manutenção', propriedade: 'Próprio', proprietario: 'Império Negócios Imobiliários', aquisicao: d(-1500), valorAquisicao: 178000, valorFipe: 139500, licenciamentoVence: d(120), ipvaVence: d(75), seguradora: 'Porto Seguro', apolice: '0531.21.004417', seguroVence: d(25), obs: 'Troca de embreagem na oficina conveniada; previsão de retorno em 5 dias.' },
+      { placa: '', codigo: 'M-01', tipo: 'Máquina / equipamento', marca: 'JCB', modelo: 'Retroescavadeira 3CX', anoFabricacao: 2019, anoModelo: 2019, cor: 'Amarelo', combustivel: 'Diesel', categoriaCnh: 'Não se aplica', horimetro: 6420, situacao: 'Em uso', obraId: OBRAS[1].id, propriedade: 'Alugado', proprietario: 'Locadora Terraplena', chassi: 'JCB3CX4TV02918577' },
+      { placa: 'GHB1E09', codigo: 'F-04', tipo: 'Carro', marca: 'Volkswagen', modelo: 'Polo Track 1.0', anoFabricacao: 2024, anoModelo: 2025, cor: 'Cinza', combustivel: 'Flex', categoriaCnh: 'B', lugares: 5, hodometro: 18950, situacao: 'Disponível', propriedade: 'Próprio', proprietario: 'Império Negócios Imobiliários', aquisicao: d(-200), valorAquisicao: 92990, valorFipe: 88100, licenciamentoVence: d(260), ipvaVence: d(75), seguradora: 'Allianz', apolice: 'AZ-77.512.004', seguroVence: d(165) },
+    ];
+    const VEI = [];
+    for (const [i, v] of FROTA.entries()) VEI.push(await mk('veiculos', { ...v, renavam: v.placa ? renavam(1283400000 + i * 7919) : '' }));
+    const DOCS_FROTA = [[0, 'CRLV-e 2026 - RTA2B45', 'CRLV', 18], [0, 'Apólice de seguro - caminhão F-01', 'Apólice de seguro', 140], [1, 'CRLV-e 2025 - QWE9C12', 'CRLV', -6], [1, 'Nota fiscal de compra - Hilux', 'Nota fiscal', null],
+      [2, 'Ordem de serviço - troca de embreagem', 'Manutenção', null], [3, 'Contrato de locação - retroescavadeira', 'Contrato', 60]];
+    for (const [i, nome, tipo, val] of DOCS_FROTA) await documentos.enviar(ctx, { entidade: 'veiculos', entidadeId: VEI[i], nome: nome + '.pdf', tipo, validade: val == null ? '' : d(val) }, pdf(nome + ' (documento de exemplo)'), 'application/pdf');
 
     /* diário de obra das obras em andamento (dias úteis) */
     const SERV = { 0: ['Concretagem da laje do 15º pavimento', 'Armação de pilares do 16º pavimento', 'Alvenaria do 9º e 10º pavimentos', 'Instalações elétricas do 6º pavimento', 'Desforma e escoramento'], 1: ['Armação das vigas do 8º pavimento', 'Concretagem de pilares', 'Montagem de fôrmas da laje', 'Impermeabilização do subsolo'],

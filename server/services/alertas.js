@@ -8,9 +8,9 @@ const BRL = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' 
 const dt = s => s ? s.split('-').reverse().join('/') : '—';
 
 /** Alertas e pendências, filtrados pelo que o usuário pode ver. Uma única fonte para o sino e para o painel. */
-async function listar(user) { return (await require('../db').memo('alertas:' + U.hoje(), calcular)).filter(a => can(user, a.mod + ':ver') && (!a.imovel || can(user, 'imoveis:ver'))); }
+async function listar(user) { return (await require('../db').memo('alertas:' + U.hoje(), calcular)).filter(a => can(user, a.mod + ':ver') && (!a.perm || can(user, a.perm))); }
 async function calcular() {
-  const out = [], hoje = U.hoje(), user = { permissoes: ['*'] }, add = (mod, c, ic, t, s, h, imovel) => { out.push({ c, ic, t, s, h, mod, imovel }); };
+  const out = [], hoje = U.hoje(), user = { permissoes: ['*'] }, add = (mod, c, ic, t, s, h, perm) => { out.push({ c, ic, t, s, h, mod, perm }); };
   for (const m of await q.all('SELECT * FROM materiais WHERE ativo = 1 AND estoque < minimo ORDER BY nome')) add('estoque', 'red', '📦', 'Estoque baixo: ' + m.nome, `${m.estoque} ${m.unidade} em estoque (mínimo ${m.minimo})`, '#/estoque');
   const ob = await q.all('SELECT * FROM obras WHERE ativo = 1'), met = await obras.metricas(ob.map(o => o.id));
   for (const o of ob) {
@@ -25,7 +25,8 @@ async function calcular() {
   if (r.pagar.qtdVencidas) add('financeiro', 'red', '💳', `${r.pagar.qtdVencidas} conta(s) a pagar vencida(s)`, 'Total vencido ' + BRL(r.pagar.vencido), '#/contas');
   if (r.receber.qtdVencidas) add('financeiro', 'orange', '💵', `${r.receber.qtdVencidas} conta(s) a receber vencida(s)`, 'Total vencido ' + BRL(r.receber.vencido), '#/contas');
   if (r.pagar.prox7 > 0) add('financeiro', 'purple', '🗓️', 'A pagar nos próximos 7 dias', BRL(r.pagar.prox7), '#/contas');
-  for (const d of await q.all('SELECT * FROM documentos WHERE validade IS NOT NULL AND validade <= ? ORDER BY validade', U.addDays(hoje, 30))) add('documentos', d.validade < hoje ? 'red' : 'orange', '📎', (d.validade < hoje ? 'Documento vencido: ' : 'Documento vence em breve: ') + d.nome, `${d.tipo} · validade ${dt(d.validade)}`, '#/documentos', d.entidade === 'imoveis');
+  for (const d of await q.all('SELECT * FROM documentos WHERE validade IS NOT NULL AND validade <= ? ORDER BY validade', U.addDays(hoje, 30))) add('documentos', d.validade < hoje ? 'red' : 'orange', '📎', (d.validade < hoje ? 'Documento vencido: ' : 'Documento vence em breve: ') + d.nome, `${d.tipo} · validade ${dt(d.validade)}`, '#/documentos', require('./documentos').PRIVADAS[d.entidade]);
+  for (const v of await require('./frota').vencimentos(hoje)) add('frota', v.vencido ? 'red' : 'orange', '🚚', `${v.item} ${v.vencido ? 'vencido' : 'vence em breve'}: ${v.veiculo}`, `${v.descricao ? v.descricao + ' · ' : ''}${v.vencido ? 'venceu' : 'vence'} em ${dt(v.data)}`, '#/frota');
   for (const u of await q.all("SELECT u.codigo, e.nome emp, u.reservaAte FROM unidades u JOIN empreendimentos e ON e.id = u.empId WHERE u.status = 'Reservada' AND u.reservaAte IS NOT NULL AND u.reservaAte < ?", hoje)) add('vendas', 'orange', '🔖', `Reserva vencida: unidade ${u.codigo}`, `${u.emp} · limite ${dt(u.reservaAte)}`, '#/vendas');
   for (const m of await q.all("SELECT m.numero, c.nome FROM medicoes m JOIN contratos c ON c.id = m.contratoId WHERE m.status = 'Rascunho'")) add('contratos', 'purple', '📐', `Medição nº ${m.numero} aguardando aprovação`, m.nome, '#/contratos');
   return out;
