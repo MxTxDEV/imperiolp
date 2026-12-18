@@ -273,7 +273,7 @@ async function listar(query, user) {
   const b = String(query.busca || '').trim();
   if (b) {
     p.b = '%' + b.replace(/[%_\\]/g, x => '\\' + x) + '%';
-    w.push(`(v.clienteNome LIKE @b ESCAPE '\\' OR EXISTS (SELECT 1 FROM vendaMatItens i WHERE i.vendaId = v.id AND i.nome LIKE @b ESCAPE '\\')${/^\d+$/.test(b) ? ' OR v.numero = @n' : ''})`); if (/^\d+$/.test(b)) p.n = Number(b);
+    w.push(`(sem_acento(v.clienteNome) LIKE sem_acento(@b) ESCAPE '\\' OR EXISTS (SELECT 1 FROM vendaMatItens i WHERE i.vendaId = v.id AND sem_acento(i.nome) LIKE sem_acento(@b) ESCAPE '\\')${/^\d+$/.test(b) ? ' OR v.numero = @n' : ''})`); if (/^\d+$/.test(b)) p.n = Number(b);
   }
   const ws = w.length ? 'WHERE ' + w.join(' AND ') : '', tam = Math.min(100, Math.max(1, parseInt(query.tamanho) || 25)), pag = Math.max(1, parseInt(query.pagina) || 1);
   const total = await q.val(`SELECT COUNT(*) FROM vendasMat v ${ws}`, ...(ws ? [p] : []));

@@ -45,7 +45,7 @@ route('POST', '/api/auth/senha', { semTroca: true }, async ctx => { await auth.t
 
 /* ---------- metadados e dados em cache ---------- */
 route('GET', '/api/meta', async ctx => {
-  const entidades = {}; for (const [k, e] of Object.entries(ENTIDADES)) { if (!perms.can(ctx.user, e.modulo + ':ver')) continue; entidades[k] = { nome: k, rotulo: e.rotulo, plural: e.plural, modulo: e.modulo, titulo: e.titulo, arquivavel: !!e.arquivavel, lista: e.lista.cols, campos: Object.fromEntries(Object.entries(e.campos).map(([c, d]) => [c, { t: d.t, label: d.label, obrig: !!d.obrig, opcoes: d.opcoes, ref: d.ref, max: d.max, min: d.min, full: !!d.full, readonly: !!d.readonly, virtual: !!d.virtual, criarSo: !!d.criarSo, padrao: d.padrao, perm: d.perm }])) }; }
+  const entidades = {}; for (const [k, e] of Object.entries(ENTIDADES)) { if (!perms.can(ctx.user, e.modulo + ':ver')) continue; entidades[k] = { nome: k, rotulo: e.rotulo, plural: e.plural, modulo: e.modulo, titulo: e.titulo, arquivavel: !!e.arquivavel, lista: e.lista.cols, busca: e.lista.busca.map(c => e.campos[c]?.label || c), campos: Object.fromEntries(Object.entries(e.campos).map(([c, d]) => [c, { t: d.t, label: d.label, obrig: !!d.obrig, opcoes: d.opcoes, ref: d.ref, max: d.max, min: d.min, full: !!d.full, readonly: !!d.readonly, virtual: !!d.virtual, criarSo: !!d.criarSo, padrao: d.padrao, perm: d.perm }])) }; }
   if (entidades.imoveis) entidades.imoveis.campos.tipo.opcoes = await ENTIDADES.imoveis.campos.tipo.catalogo();
   if (entidades.imoveis) {
     const status = entidades.imoveis.campos.status;
@@ -201,6 +201,7 @@ const ent = ctx => ENTIDADES[ctx.params.ent] || null;
 const ERRO_ENT = () => { throw U.notFound('Cadastro não encontrado.'); };
 const permEnt = acao => ctx => { const e = ent(ctx); return e ? e.modulo + ':' + acao : []; };
 route('GET', '/api/:ent/exportar.csv', { perm: permEnt('ver') }, async ctx => { const e = ent(ctx) || ERRO_ENT(); return { __raw: true, status: 200, body: Buffer.from(await crud.csv(e, ctx.query, ctx.user)), headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${e.nome || ctx.params.ent}-${U.hoje()}.csv"`, 'Cache-Control': 'no-store' } }; });
+route('GET', '/api/:ent/valores', { perm: permEnt('ver') }, async ctx => await crud.valores(ent(ctx) || ERRO_ENT(), String(ctx.query.campo || ''), ctx.query.q, ctx.user));
 route('GET', '/api/:ent', { perm: permEnt('ver') }, async ctx => await crud.listar(ent(ctx) || ERRO_ENT(), ctx.query, ctx.user));
 route('POST', '/api/:ent', { perm: permEnt('criar') }, async ctx => { const e = ent(ctx) || ERRO_ENT(); const id = await crud.criar(e, ctx.body, ctx); return { id }; });
 route('GET', '/api/:ent/:id', { perm: permEnt('ver') }, async ctx => { const e = ent(ctx) || ERRO_ENT(); const r = await crud.lerRegra(e, ctx.params.id); if (!r) throw U.notFound(); let o = crud.paraApi(e, r, ctx.user); if (e.decorar) o = (await e.decorar([o], ctx.user))[0]; return o; });

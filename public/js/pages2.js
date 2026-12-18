@@ -391,13 +391,13 @@ ACT.renomearTipo = nome => dialogo('Renomear tipo de imóvel',
     const novo = fm.elements.nome.value.trim();
     await API.put(tipoUrl(nome), {nome:novo});
     const st=APP.listState('imoveis');
-    if(st.filtros.tipo===nome) delete st.filtros.tipo;
+    if(st.filtros.tipo){ const v=String(st.filtros.tipo).split('|').filter(x=>x!==nome); if(v.length) st.filtros.tipo=v.join('|'); else delete st.filtros.tipo; }
     await feito('Tipo atualizado.');
   });
 ACT.excluirTipo = nome => confirmBox(`Excluir o tipo <b>${esc(nome)}</b>?`, () => agir(async () => {
   await API.del(tipoUrl(nome));
   const st=APP.listState('imoveis');
-  if(st.filtros.tipo===nome) delete st.filtros.tipo;
+  if(st.filtros.tipo){ const v=String(st.filtros.tipo).split('|').filter(x=>x!==nome); if(v.length) st.filtros.tipo=v.join('|'); else delete st.filtros.tipo; }
 },'Tipo excluído.'),'Excluir');
 const situacoesUrl = '/api/situacoes-imoveis';
 PAGES['situacoes-imoveis'] = async () => {
@@ -442,7 +442,7 @@ ACT.excluirSituacao = (nome,btn) => {
     });
 };
 PAGES.imoveis = () => APP.listPage({
-  ent: 'imoveis', titulo: 'Imóveis próprios', sub: 'Busque por referência, nome, tipo, matrícula, CNO, CIB ou localização.',
+  ent: 'imoveis', titulo: 'Imóveis próprios', sub: 'Digite na busca (sem se preocupar com acento) e combine filtros: tipo, situação, cidade, valor e o que mais precisar em “+ Filtro”.',
   cols: [APP.colunaFotos, ...(can('documentos:ver') ? [APP.colunaDocumentos] : []),
     ...APP.META.entidades.imoveis.lista.filter(k => k !== 'participacaoEmpresa').map(k =>
       k === 'valorTotal' ? { h: 'Valor total (R$)', o: k, f: r => `<strong class="im-soma">${brl(r.valorTotal)}</strong>` } : k),
@@ -451,7 +451,7 @@ PAGES.imoveis = () => APP.listPage({
       f: r => r.participacaoEmpresa != null ? num(r.participacaoEmpresa) + '%' : r.socios?.length ? 'Não informada' : '—' }] : [])],
   acoesTopo: '<a class="btn ghost" href="#/situacoes-imoveis">Gerenciar situações</a><a class="btn ghost" href="#/tipos-imoveis">Gerenciar tipos</a>' +
     (can('imoveis:criar') ? '<button class="btn ghost" data-act="novoTipoImovel">+ Novo tipo</button>' : ''),
-  filtros: ['tipo', 'status'].map(k => ({ k, ...APP.META.entidades.imoveis.campos[k] })),
+  filtros: [...['tipo', 'status'].map(k => ({ k, ...APP.META.entidades.imoveis.campos[k] })), 'cidade', 'valorTotal'],
 });
 PAGES.fornecedores = () => APP.listPage({ ent: 'fornecedores', titulo: 'Fornecedores', sub: 'Parceiros de materiais e serviços: prazos e contatos.', cols: [{ k: 'nome', h: 'Fornecedor', o: 'nome', f: r => `<span class="avatar">${APP.initials(r.nome)}</span><b>${esc(r.nome)}</b>${r.fantasia?`<br><small class="mut">${esc(r.fantasia)}</small>`:''}` }, 'documento', {h:'Categoria padrão', f:r=>esc(APP.opcoesCategorias('Despesa').find(c=>c.id===r.categoriaPadraoId)?.nome || '—')},'categoria', { h: 'Prazo', o: 'prazo', f: r => r.prazo + ' dias' }, 'telefone', 'email', { h: 'Materiais', f: r => S.materiais.filter(m => m.forn === r.id).length }] });
 PAGES.diario = () => APP.listPage({ ent: 'diario', titulo: 'Diário de obra', sub: 'Registro diário de clima, equipe, serviços e ocorrências. Um registro por obra e por dia.', filtros: [{ k: 'obraId', label: 'Obra', ref: 'obras' }, { k: 'clima', label: 'Clima', opcoes: ['Bom', 'Nublado', 'Chuva leve', 'Chuva forte'] }], cols: [{ h: 'Data', o: 'data', f: r => dt(r.data) }, 'obraId', 'clima', 'equipe', { h: 'Serviços', f: r => esc(r.servicos || '—') }, { h: 'Ocorrências', f: r => r.ocorrencias ? `<span class="warn">${esc(r.ocorrencias)}</span>` : '—' }], formNovo: { valores: { data: todayISO() } }, onde: {} });

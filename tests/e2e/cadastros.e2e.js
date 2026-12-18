@@ -69,7 +69,9 @@ const { subir } = require('../helpers'),
     await p.click('#frmOk');
     await linha('Disponível').waitFor({ state: 'detached' });
     await p.click('#view a[href="#/imoveis"]');
-    await p.waitForSelector('[data-lsf="imoveis:status"] option[value="Vistoriado"]', { state:'attached' });
+    await p.click('[data-fb="abrir:status"]');
+    await p.locator('.fb-pop .fb-op', { hasText: 'Vistoriado' }).waitFor();
+    await p.keyboard.press('Escape');
     await p.click('[data-ls="novo:imoveis"]');
     assert.equal(await p.inputValue('#frm [name=status]'), 'Vistoriado');
     assert.deepEqual(errors, []);

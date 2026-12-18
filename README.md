@@ -103,10 +103,20 @@ Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas 
 - Funcionário ou obra ligados a um veículo não podem ser excluídos (arquive). Veículo com documentos também não: arquive.
 - Permissões: `frota:ver/criar/editar/excluir`. A tabela `veiculos` entra no backup.
 
+## Busca e filtros das listas
+
+Toda lista de cadastro (Imóveis próprios, Clientes, Fornecedores, Funcionários, Frota, Materiais, Unidades, Contratos, Diário…) tem a mesma barra:
+
+- **Busca digitada na própria lista**: ignora acento e maiúscula ("sao jose" acha "São José"), junta palavras (todas precisam aparecer), acha CPF/CNPJ, telefone e CEP com ou sem máscara e procura também no nome do vínculo (obra, motorista, empreendimento…). O foco fica na busca enquanto a lista se atualiza.
+- **Filtros em botões**: escolha (situação, tipo, obra…) aceita **várias opções de uma vez**, com caixa para procurar a opção e "(sem …)" para os vazios; texto (cidade, bairro, marca…) sugere os valores já cadastrados com a contagem e aceita "contém"; números e dinheiro têm mínimo e máximo; datas têm de/até e atalhos (vencidos, próximos 30 dias, este mês…).
+- **+ Filtro** libera qualquer outro campo do cadastro; **Limpar filtros** zera tudo. No celular a janelinha vira gaveta de baixo.
+- O servidor (`server/crud.js`) é quem filtra: `campo=a|b` (várias escolhas, `__vazio` = em branco), `campo_txt` (contém), `campo_min/_max` (em reais) e `campo_de/_ate`; `GET /api/:ent/valores?campo=&q=` devolve as sugestões. Campo com permissão própria (ex.: salário) não filtra nem sugere para quem não pode vê-lo.
+- A busca sem acento usa a função `sem_acento()` do banco (migração 027), também nas buscas de contas, notas, orçamentos, vendas de material, estoque, documentos e auditoria.
+
 ## Testes
 
 ```bash
-npm test            # 178 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 186 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

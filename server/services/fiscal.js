@@ -282,7 +282,7 @@ async function listarNotas(query) {
   if (query.status === 'EM_ABERTO') w.push("status IN ('RASCUNHO','ENVIANDO','AGUARDANDO_RETORNO','REJEITADA')");
   else if (query.status) { w.push('status = @status'); p.status = String(query.status); }
   const b = String(query.busca || '').trim();
-  if (b) { const like = '%' + b.replace(/[%_\\]/g, x => '\\' + x) + '%'; p.b = like; const d = dig(b); w.push(`(destNome LIKE @b ESCAPE '\\' OR resumo LIKE @b ESCAPE '\\' OR chaveAcesso LIKE @b ESCAPE '\\'${d ? ' OR destDocumento LIKE @bd' : ''}${/^\d+$/.test(b) ? ' OR numero = @bn' : ''})`); if (d) p.bd = '%' + d + '%'; if (/^\d+$/.test(b)) p.bn = Number(b); }
+  if (b) { const like = '%' + b.replace(/[%_\\]/g, x => '\\' + x) + '%'; p.b = like; const d = dig(b); w.push(`(sem_acento(destNome) LIKE sem_acento(@b) ESCAPE '\\' OR sem_acento(resumo) LIKE sem_acento(@b) ESCAPE '\\' OR sem_acento(chaveAcesso) LIKE sem_acento(@b) ESCAPE '\\'${d ? ' OR destDocumento LIKE @bd' : ''}${/^\d+$/.test(b) ? ' OR numero = @bn' : ''})`); if (d) p.bd = '%' + d + '%'; if (/^\d+$/.test(b)) p.bn = Number(b); }
   const ws = w.length ? 'WHERE ' + w.join(' AND ') : '', tam = Math.min(100, Math.max(1, parseInt(query.tamanho) || 30)), pag = Math.max(1, parseInt(query.pagina) || 1);
   const total = await q.val(`SELECT COUNT(*) FROM notasFiscais ${ws}`, ...(ws ? [p] : []));
   const rows = await q.all(`SELECT * FROM notasFiscais ${ws} ORDER BY criadoEm DESC, id DESC LIMIT @lim OFFSET @off`, Object.assign({}, p, { lim: tam, off: (pag - 1) * tam }));

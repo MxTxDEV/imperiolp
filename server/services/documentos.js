@@ -69,7 +69,7 @@ const api = r => ({ id: r.id, entidade: r.entidade, entidadeId: r.entidadeId, no
 async function listar(query, user) {
   verificarImovel(user, query.entidade);
   const w = [], p = {}; if (query.entidade) { w.push('d.entidade = @e'); p.e = query.entidade; } if (query.entidadeId) { w.push('d.entidadeId = @i'); p.i = query.entidadeId; } if (query.tipo) { w.push('d.tipo = @t'); p.t = query.tipo; }
-  if (query.busca) { w.push("d.nome LIKE @b ESCAPE '\\'"); p.b = '%' + String(query.busca).replace(/[%_\\]/g, x => '\\' + x) + '%'; } if (query.vencendo === '1') { w.push('d.validade IS NOT NULL AND d.validade <= @v'); p.v = U.addDays(U.hoje(), 30); }
+  if (query.busca) { w.push("sem_acento(d.nome) LIKE sem_acento(@b) ESCAPE '\\'"); p.b = '%' + String(query.busca).replace(/[%_\\]/g, x => '\\' + x) + '%'; } if (query.vencendo === '1') { w.push('d.validade IS NOT NULL AND d.validade <= @v'); p.v = U.addDays(U.hoje(), 30); }
   for (const [e, perm] of Object.entries(PRIVADAS)) if (!can(user, perm)) { w.push(`d.entidade <> @p_${e}`); p['p_' + e] = e; }
   const ws = w.length ? 'WHERE ' + w.join(' AND ') : '', tam = Math.min(200, Math.max(1, parseInt(query.tamanho) || 50)), pag = Math.max(1, parseInt(query.pagina) || 1);
   const total = await q.val(`SELECT COUNT(*) FROM documentos d ${ws}`, ...(ws ? [p] : []));

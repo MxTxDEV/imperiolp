@@ -152,7 +152,7 @@ async function listarContas(query) {
   for (const k of ['obraId', 'empId', 'catId', 'fornId', 'clienteId', 'contratoId', 'vendaId', 'pedidoId', 'folhaId']) if (query[k]) add(`c.${k} = ?`, query[k]);
   if (U.isDate(query.venc_de)) add('c.vencimento >= ?', query.venc_de); if (U.isDate(query.venc_ate)) add('c.vencimento <= ?', query.venc_ate);
   if (/^\d{4}-\d{2}$/.test(query.competencia || '')) add('substr(c.competencia,1,7) = ?', query.competencia);
-  if (query.busca) { const like = '%' + String(query.busca).replace(/[%_\\]/g, m => '\\' + m) + '%'; const k1 = 'p' + i++; p[k1] = like; where.push(`(c.descricao LIKE @${k1} ESCAPE '\\' OR c.doc LIKE @${k1} ESCAPE '\\' OR f.nome LIKE @${k1} ESCAPE '\\' OR cl.nome LIKE @${k1} ESCAPE '\\')`); }
+  if (query.busca) { const like = '%' + String(query.busca).replace(/[%_\\]/g, m => '\\' + m) + '%'; const k1 = 'p' + i++; p[k1] = like; where.push(`(sem_acento(c.descricao) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(c.doc) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(f.nome) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(cl.nome) LIKE sem_acento(@${k1}) ESCAPE '\\')`); }
   const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
   const sit = query.situacao; const outer = sit && ['Aberta', 'Parcial', 'Vencida', 'Paga', 'Cancelada'].includes(sit) ? ' WHERE x.situacao = @sit' : (sit === 'EmAberto' ? " WHERE x.situacao IN ('Aberta','Parcial','Vencida')" : ''); if (outer.includes('@sit')) p.sit = sit;
   const tam = Math.min(200, Math.max(1, parseInt(query.tamanho) || 50)), pag = Math.max(1, parseInt(query.pagina) || 1);

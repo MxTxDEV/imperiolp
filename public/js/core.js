@@ -32,7 +32,7 @@ const fmtMoneyIn = v => (v == null || v === '' ? '' : String(v).replace('.', ','
 Object.assign(APP, { $, esc, brl, brlS, num, dt, todayISO, addDays, daysTo, pct, by, nm, initials, can, prog, isLate, low, COLOR, pill, bar, header, kpi, debounce, parseMoney, localISO });
 
 /* ---------- dados em cache ---------- */
-const REF = { categoriasFin:['categorias','nome'], empreendimentos: ['empreendimentos', 'nome'], obras: ['obras', 'nome'], fornecedores: ['fornecedores', 'nome'], clientes: ['clientes', 'nome'], materiais: ['materiais', 'nome'], users: ['usuarios', 'nome'], funcionarios: ['funcionarios', 'nome'], contratos: ['contratos', 'nome'] };
+const REF = { veiculos: ['veiculos', 'nome'], categoriasFin:['categorias','nome'], empreendimentos: ['empreendimentos', 'nome'], obras: ['obras', 'nome'], fornecedores: ['fornecedores', 'nome'], clientes: ['clientes', 'nome'], materiais: ['materiais', 'nome'], users: ['usuarios', 'nome'], funcionarios: ['funcionarios', 'nome'], contratos: ['contratos', 'nome'] };
 APP.refName = (ref, id) => { if (!id) return '—'; const m = REF[ref]; const r = m && APP.S ? by(APP.S[m[0]], id) : null; return r ? r[m[1]] : '—'; };
 APP.refOpts = ref => { const m = REF[ref]; return m && APP.S ? APP.S[m[0]].map(r => ({ v: r.id, l: r[m[1]] })) : []; };
 async function reload(silencioso) {
@@ -41,7 +41,7 @@ async function reload(silencioso) {
   if (S.situacoesImoveis && APP.META?.entidades.imoveis) {
     Object.assign(APP.META.entidades.imoveis.campos.status, {opcoes:S.situacoesImoveis, padrao:S.situacoesImoveis[0]});
     const filtros = lst('imoveis').filtros;
-    if (!S.situacoesImoveis.includes(filtros.status)) delete filtros.status;
+    if (filtros.status) { const v = String(filtros.status).split('|').filter(x => x === '__vazio' || S.situacoesImoveis.includes(x)); if (v.length) filtros.status = v.join('|'); else delete filtros.status; }
   }
   APP.S = S; APP.alertas = al; return S;
 }
@@ -227,12 +227,11 @@ async function listPage(cfg) {
   let r; try { r = await API.get('/api/' + ent, query); } catch (e) { return `<div class="card empty">${esc(e.message)}</div>`; }
   const cols = (cfg.cols || E.lista).map(c => typeof c === 'string' ? { k: c, h: E.campos[c].label, f: row => celula(ent, c, row), o: c } : c);
   const pode = a => can(E.modulo + ':' + a), paginas = Math.max(1, Math.ceil(r.total / r.tamanho));
-  const filtros = (cfg.filtros || []).map(f => `<select data-lsf="${ent}:${f.k}" aria-label="${esc(f.label)}"><option value="">${esc(f.label)}: todos</option>${(f.opcoes ? f.opcoes.map(o => ({ v: o, l: o })) : APP.refOpts(f.ref)).map(o => `<option value="${esc(o.v)}" ${String(st.filtros[f.k]) === String(o.v) ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select>`).join('');
   const sub = `${r.total} ${r.total === 1 ? 'registro' : 'registros'}${APP.state.q ? ' para a busca' : ''}`;
   return header(cfg.titulo || E.plural, cfg.sub || sub, (cfg.acoesTopo || '') + `<button class="btn ghost" data-ls="csv:${ent}">⬇ CSV</button>` + (pode('criar') && !cfg.semNovo ? `<button class="btn" data-ls="novo:${ent}">+ Novo(a)</button>` : '')) +
-    (cfg.antes || '') + `<div class="filters">${filtros}${E.arquivavel ? `<button class="chip ${st.arq === '1' ? 'on' : ''}" data-ls="arq:${ent}" aria-pressed="${st.arq === '1'}">🗄 Arquivados</button>` : ''}<span class="mut sm" style="margin-left:auto">${sub}</span></div>` +
+    (cfg.antes || '') + APP.barraFiltros(ent, cfg, st, sub) +
     (r.itens.length ? `<div class="tw"><table><thead><tr>${cols.map(c => `<th${c.o ? ` class="ord" data-ls="ord:${ent}:${c.o}" aria-sort="${st.ordem === c.o ? (st.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"` : ''}>${c.h}${st.ordem === c.o ? (st.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead><tbody>${r.itens.map(row => `<tr${row.ativo === false ? ' class="arq"' : ''}>${cols.map(c => `<td>${c.f(row)}</td>`).join('')}<td><div class="acts">${cfg.extra ? cfg.extra(row) : ''}${pode('editar') ? `<button class="btn ghost sm" data-ls="edit:${ent}:${row.id}" aria-label="Editar ${esc(row[E.titulo])}">✏️ Editar</button>` : ''}${pode('editar') && E.arquivavel ? (row.ativo === false ? `<button class="btn ghost sm" data-ls="rest:${ent}:${row.id}">Restaurar</button>` : `<button class="btn ghost sm" data-ls="arqv:${ent}:${row.id}" title="Tira das listas e preserva o histórico">🗄 Arquivar</button>`) : ''}${pode('excluir') ? `<button class="btn red sm" data-ls="del:${ent}:${row.id}" aria-label="Excluir ${esc(row[E.titulo])}" title="Excluir">🗑</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>
-    <div class="pager"><button class="btn ghost sm" data-ls="pag:${ent}:${st.pagina - 1}" ${st.pagina <= 1 ? 'disabled' : ''}>◀ Anterior</button><span class="sm mut">Página ${st.pagina} de ${paginas}</span><button class="btn ghost sm" data-ls="pag:${ent}:${st.pagina + 1}" ${st.pagina >= paginas ? 'disabled' : ''}>Próxima ▶</button></div>` : `<div class="card empty">${APP.state.q || Object.values(st.filtros).some(Boolean) ? 'Nada encontrado com esses filtros.' : (st.arq === '1' ? 'Nenhum registro arquivado.' : 'Nada cadastrado ainda.' + (pode('criar') && !cfg.semNovo ? '<br><br><button class="btn sm" data-ls="novo:' + ent + '">+ Cadastrar o primeiro</button>' : ''))}</div>`);
+    <div class="pager"><button class="btn ghost sm" data-ls="pag:${ent}:${st.pagina - 1}" ${st.pagina <= 1 ? 'disabled' : ''}>◀ Anterior</button><span class="sm mut">Página ${st.pagina} de ${paginas}</span><button class="btn ghost sm" data-ls="pag:${ent}:${st.pagina + 1}" ${st.pagina >= paginas ? 'disabled' : ''}>Próxima ▶</button></div>` : `<div class="card empty">${APP.state.q || Object.values(st.filtros).some(Boolean) ? 'Nada encontrado com essa busca e esses filtros. <br><br><button class="btn ghost sm" data-fb="limpar">Limpar filtros</button>' : (st.arq === '1' ? 'Nenhum registro arquivado.' : 'Nada cadastrado ainda.' + (pode('criar') && !cfg.semNovo ? '<br><br><button class="btn sm" data-ls="novo:' + ent + '">+ Cadastrar o primeiro</button>' : ''))}</div>`);
 }
 APP.listPage = listPage;
 document.addEventListener('click', async e => {

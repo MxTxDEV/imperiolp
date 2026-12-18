@@ -136,7 +136,7 @@ async function listar(query) {
   const w = [], p = {};
   if (['Em cotação', 'Fechado'].includes(query.status)) { w.push('o.status = @st'); p.st = query.status; }
   const b = String(query.busca || '').trim();
-  if (b) { p.b = '%' + b.replace(/[%_\\]/g, x => '\\' + x) + '%'; w.push(`(o.titulo LIKE @b ESCAPE '\\' OR ob.nome LIKE @b ESCAPE '\\'${/^\d+$/.test(b) ? ' OR o.numero = @n' : ''})`); if (/^\d+$/.test(b)) p.n = Number(b); }
+  if (b) { p.b = '%' + b.replace(/[%_\\]/g, x => '\\' + x) + '%'; w.push(`(sem_acento(o.titulo) LIKE sem_acento(@b) ESCAPE '\\' OR sem_acento(ob.nome) LIKE sem_acento(@b) ESCAPE '\\'${/^\d+$/.test(b) ? ' OR o.numero = @n' : ''})`); if (/^\d+$/.test(b)) p.n = Number(b); }
   const ws = w.length ? 'WHERE ' + w.join(' AND ') : '', tam = Math.min(100, Math.max(1, parseInt(query.tamanho) || 30)), pag = Math.max(1, parseInt(query.pagina) || 1);
   const total = await q.val(`SELECT COUNT(*) FROM orcamentos o LEFT JOIN obras ob ON ob.id = o.obraId ${ws}`, ...(ws ? [p] : []));
   const rows = await q.all(`SELECT o.*, ob.nome AS obraNome FROM orcamentos o LEFT JOIN obras ob ON ob.id = o.obraId ${ws} ORDER BY o.numero DESC LIMIT @lim OFFSET @off`, Object.assign({}, p, { lim: tam, off: (pag - 1) * tam }));

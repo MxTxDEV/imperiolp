@@ -46,9 +46,11 @@ const { subir, U } = require('../helpers'),
     assert.equal(await linha.locator('.fr-s-perto').count(), 1, 'seguro perto de vencer');
     assert.match(await linha.locator('.idoc-link').innerText(), /1/);
     // filtro por situação e alerta no sino
-    await p.selectOption('[data-lsf="veiculos:situacao"]', 'Em manutenção');
-    await p.getByText('Nada encontrado com esses filtros.').waitFor();
-    await p.selectOption('[data-lsf="veiculos:situacao"]', '');
+    await p.click('[data-fb="abrir:situacao"]');
+    await p.locator('.fb-pop .fb-op', { hasText: 'Em manutenção' }).click();
+    await p.click('.fb-pop [data-fbp=aplicar]');
+    await p.getByText('Nada encontrado com essa busca e esses filtros.').waitFor();
+    await p.click('[data-fb=limpar]');
     await linha.waitFor();
     const al = await api.admin.get('/api/alertas');
     assert.ok(al.dados.some((a) => /Licenciamento \(CRLV\) vencido: ABC1234/.test(a.t)));

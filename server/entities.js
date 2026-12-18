@@ -44,7 +44,7 @@ const ENTIDADES = {
       valorTotal: { t: 'money', label: 'Valor total (R$)', readonly: 1 },
       obs: { t: 'textarea', label: 'Observações', max: 2000, full: 1 },
     },
-    lista: { cols: ['nome', 'matricula', 'tipo', 'referencia', 'status', 'cno', 'cib', 'valorAquisicao', 'valorGasto', 'valorTotal', 'cidade', 'areaTerreno', 'valorEstimado', 'participacaoEmpresa'], busca: ['nome', 'matricula', 'referencia', 'tipo', 'cno', 'cib', 'cartorio', 'endereco', 'cidade', 'proprietario', 'inscricao'], ordem: 'nome' },
+    lista: { cols: ['nome', 'matricula', 'tipo', 'referencia', 'status', 'cno', 'cib', 'valorAquisicao', 'valorGasto', 'valorTotal', 'cidade', 'areaTerreno', 'valorEstimado', 'participacaoEmpresa'], busca: ['nome', 'matricula', 'referencia', 'tipo', 'cno', 'cib', 'cartorio', 'endereco', 'bairro', 'cidade', 'proprietario', 'inscricao'], ordem: 'nome' },
   },
   empreendimentos: {
     prefixo: 'emp', tabela: 'empreendimentos', modulo: 'empreendimentos', rotulo: 'Empreendimento', plural: 'Empreendimentos', titulo: 'nome', arquivavel: true,

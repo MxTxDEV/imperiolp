@@ -122,21 +122,72 @@ async function excluir(def, id, ctx) {
   });
 }
 /** Listagem paginada no servidor, com busca e filtros. */
+/* ---------- busca e filtros das listas ----------
+   Busca: cada palavra precisa aparecer em algum campo de busca (ou no nome do cadastro ligado: obra, motorista…),
+   sem diferenciar maiúsculas nem acentos; CPF/CNPJ/telefone/CEP também casam só pelos dígitos.
+   Filtros: `campo=a|b` (qualquer um dos valores; `__vazio` = sem valor), `campo_min`/`campo_max` (números e dinheiro),
+   `campo_de`/`campo_ate` (datas) e `campo_txt` (texto contém). Campo protegido por permissão não filtra para quem não a tem. */
+const VAZIO = '__vazio';
+const DIGITOS = new Set(['cpfcnpj', 'cpf', 'phone', 'cep']);
+const ESCOLHA = new Set(['enum', 'ref', 'bool']), FAIXA = new Set(['int', 'num', 'money']), TEXTO = new Set(['text', 'uf', 'email']);
+const likeDe = s => '%' + String(s).replace(/[%_\\]/g, m => '\\' + m) + '%';
+const semAcento = x => `sem_acento(${x})`;
+const podeCampo = (d, user) => !d.virtual && (!d.perm || can(user, d.perm));
+function refTitulo(tabela, user) {
+  const r = Object.values(require('./entities').ENTIDADES).find(e => e.tabela === tabela);
+  return r && can(user, r.modulo + ':ver') ? r : null;
+}
+function buscaSql(def, busca, user, where, params) {
+  const refs = Object.entries(def.campos).filter(([, d]) => d.t === 'ref' && podeCampo(d, user)).map(([k, d]) => [k, refTitulo(d.ref, user)]).filter(([, r]) => r);
+  for (const termo of busca.split(/\s+/).filter(Boolean).slice(0, 8)) {
+    const ors = [];
+    for (const c of def.lista.busca) {
+      ors.push(`${semAcento(`t.${c}::text`)} LIKE ${semAcento('?')} ESCAPE '\\'`); params.push(likeDe(termo));
+      const dg = U.onlyDigits(termo);
+      if (DIGITOS.has(def.campos[c]?.t) && dg.length >= 3 && dg !== termo) { ors.push(`t.${c} LIKE ?`); params.push(likeDe(dg)); }
+    }
+    for (const [k, r] of refs) { ors.push(`t.${k} IN (SELECT id FROM ${r.tabela} WHERE ${semAcento(r.titulo + '::text')} LIKE ${semAcento('?')} ESCAPE '\\')`); params.push(likeDe(termo)); }
+    if (ors.length) where.push('(' + ors.join(' OR ') + ')');
+  }
+}
+function filtrosSql(def, query, user, where, params) {
+  for (const [k, d] of Object.entries(def.campos)) {
+    if (!podeCampo(d, user)) continue;
+    const c = 't.' + col(k, d), v = query[k];
+    if (v !== undefined && v !== '' && (ESCOLHA.has(d.t) || TEXTO.has(d.t))) {
+      const vals = [...new Set(String(v).split('|'))].slice(0, 200), conds = [];
+      let reais = vals.filter(x => x !== VAZIO).map(x => d.t === 'bool' ? (x === 'true' || x === '1' ? 1 : 0) : x);
+      if (def.tabela === 'categoriasFin' && k === 'tipo' && reais.some(x => x === 'Receita' || x === 'Despesa')) reais = [...reais, 'Receita e Despesa'];
+      if (reais.length) { conds.push(`${c} IN (${reais.map(() => '?').join(',')})`); params.push(...reais); }
+      if (vals.includes(VAZIO)) conds.push(`(${c} IS NULL OR ${c}::text = '')`);
+      where.push('(' + conds.join(' OR ') + ')');
+    }
+    if (TEXTO.has(d.t) && String(query[k + '_txt'] || '').trim()) { where.push(`${semAcento(c)} LIKE ${semAcento('?')} ESCAPE '\\'`); params.push(likeDe(String(query[k + '_txt']).trim())); }
+    if (d.t === 'date') { if (U.isDate(query[k + '_de'])) { where.push(`${c} >= ?`); params.push(query[k + '_de']); } if (U.isDate(query[k + '_ate'])) { where.push(`${c} <= ?`); params.push(query[k + '_ate']); } }
+    if (FAIXA.has(d.t)) for (const [suf, op] of [['_min', '>='], ['_max', '<=']]) {
+      const raw = query[k + suf]; if (raw === undefined || raw === '') continue;
+      const n = Number(String(raw).replace(',', '.')); if (!Number.isFinite(n)) continue;
+      where.push(`${c} ${op} ?`); params.push(d.t === 'money' ? U.toC(Math.round(n * 100) / 100) : n);
+    }
+  }
+}
+/** Valores já usados num campo de texto (cidade, bairro, marca…), para sugerir no filtro. */
+async function valores(def, campo, termo, user) {
+  const d = def.campos[campo];
+  if (!d || !TEXTO.has(d.t) || !podeCampo(d, user) || d.readonly) throw U.bad('Campo sem sugestões.');
+  const w = [`t.${campo} IS NOT NULL`, `t.${campo} <> ''`], p = [];
+  if (def.arquivavel) w.push('t.ativo = 1');
+  if (String(termo || '').trim()) { w.push(`${semAcento(`t.${campo}`)} LIKE ${semAcento('?')} ESCAPE '\\'`); p.push(likeDe(String(termo).trim().slice(0, 80))); }
+  return (await q.all(`SELECT t.${campo} AS v, COUNT(*) AS n FROM ${def.tabela} t WHERE ${w.join(' AND ')} GROUP BY t.${campo} ORDER BY COUNT(*) DESC, t.${campo} LIMIT 40`, ...p)).map(r => ({ v: r.v, n: Number(r.n) }));
+}
 async function listar(def, query, user, semPaginar) {
   const where = [], params = [];
   if (def.tabela === 'categoriasFin') where.push('NOT t.interna');
   const arq = query.arquivados || '0';
   if (def.arquivavel) { if (arq === '0') where.push('t.ativo = 1'); else if (arq === '1') where.push('t.ativo = 0'); }
   const busca = String(query.busca || '').trim();
-  if (busca) { const like = '%' + busca.replace(/[%_\\]/g, m => '\\' + m) + '%'; where.push('(' + def.lista.busca.map(c => `t.${c} LIKE ? ESCAPE '\\'`).join(' OR ') + ')'); def.lista.busca.forEach(() => params.push(like)); }
-  for (const [k, d] of Object.entries(def.campos)) {
-    if (query[k] !== undefined && query[k] !== '' && ['enum', 'ref', 'bool'].includes(d.t)) {
-      if (def.tabela === 'categoriasFin' && k === 'tipo' && ['Receita','Despesa'].includes(query[k]))
-        where.push("(t.tipo = ? OR t.tipo = 'Receita e Despesa')");
-      else where.push(`t.${col(k, d)} = ?`);
-      params.push(d.t === 'bool' ? (query[k] === 'true' || query[k] === '1' ? 1 : 0) : query[k]); }
-    if (d.t === 'date') { if (U.isDate(query[k + '_de'])) { where.push(`t.${k} >= ?`); params.push(query[k + '_de']); } if (U.isDate(query[k + '_ate'])) { where.push(`t.${k} <= ?`); params.push(query[k + '_ate']); } }
-  }
+  if (busca) buscaSql(def, busca, user, where, params);
+  filtrosSql(def, query, user, where, params);
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const permitidos = Object.entries(def.campos).filter(([, d]) => !d.virtual).map(([k, d]) => col(k, d)).concat(['criadoEm', 'atualizadoEm']);
   const ordemCol = permitidos.includes(query.ordem) || permitidos.includes(String(query.ordem || '') + 'C') ? (permitidos.includes(query.ordem) ? query.ordem : query.ordem + 'C') : (def.lista.ordem || 'nome');
@@ -162,4 +213,4 @@ async function csv(def, query, user) {
   for (const it of itens) { const cel = []; for (const c of cols) cel.push(seguroCsv(await nomeDe(def.campos[c], it[c]))); linhas.push(cel.join(';')); }
   return '﻿' + linhas.join('\r\n') + '\r\n';
 }
-module.exports = { criar, atualizar, arquivar, excluir, listar, csv, vinculos, paraApi, lerRegra, normalizar };
+module.exports = { valores, criar, atualizar, arquivar, excluir, listar, csv, vinculos, paraApi, lerRegra, normalizar };

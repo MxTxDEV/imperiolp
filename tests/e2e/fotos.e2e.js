@@ -27,7 +27,9 @@ const { subir } = require('../helpers'),
     await p.click('[data-act=novoTipoImovel]');
     await p.fill('#frm [name=nome]', 'Sítio');
     await p.click('#frmOk');
-    await p.waitForSelector('[data-lsf="imoveis:tipo"] option[value="Sítio"]', { state: 'attached' });
+    await p.click('[data-fb="abrir:tipo"]');
+    await p.locator('.fb-pop .fb-op', { hasText: 'Sítio' }).waitFor();
+    await p.keyboard.press('Escape');
     await p.locator('[data-ls="novo:imoveis"]').first().click();
     await p.fill('#frm [name=nome]', 'Residência Lago Azul');
     await p.selectOption('#frm [name=tipo]', '');
@@ -69,7 +71,10 @@ const { subir } = require('../helpers'),
     ]);
     await p.getByRole('cell', { name: '60,25%', exact: true }).waitFor();
     assert.match(await p.innerText('.im-soma'), /125\.500,35/);
-    await p.selectOption('[data-lsf="imoveis:tipo"]', 'Chácara');
+    await p.click('[data-fb="abrir:tipo"]');
+    await p.locator('.fb-pop .fb-op', { hasText: 'Chácara' }).click();
+    await p.click('.fb-pop [data-fbp=aplicar]');
+    await p.locator('[data-fb="abrir:tipo"]', { hasText: 'Chácara' }).waitFor();
     await p.click('.im-capa');
     await p.waitForFunction(() => document.querySelector('.im-palco img')?.naturalWidth > 0);
     assert.match(await p.innerText('.im-info'), /Sala de estar/);
