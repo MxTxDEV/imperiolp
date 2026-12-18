@@ -26,7 +26,7 @@
   };
 
   // Extrair apenas as duas colunas necessárias, sem enviar o arquivo ao servidor.
-  async function ler(file) {
+  APP.lerAba = async function(file) {
     if (file.size > 2000000) throw Error('Use uma planilha de até 2 MB.');
     const { unzipSync, strFromU8 } = await import('/vendor/browser.js');
     const partes = unzipSync(new Uint8Array(await file.arrayBuffer()), {
@@ -39,7 +39,7 @@
     };
     const textos = partes['xl/sharedStrings.xml'] ? [...xml('xl/sharedStrings.xml').querySelectorAll('si')].map(s=>s.textContent) : [];
     const linhas = [];
-    let cabecalho = false;
+
     for (const row of xml('xl/worksheets/sheet1.xml').querySelectorAll('row')) {
       const valor = col => {
         const c = row.querySelector('c[r="'+col+row.getAttribute('r')+'"]');
@@ -48,11 +48,19 @@
         const v = c.querySelector('v,is')?.textContent || '';
         return (c.getAttribute('t')==='s' ? textos[Number(v)] : v).trim();
       };
+      linhas.push({ valor, numero: row.getAttribute('r') });
+    }
+    return linhas;
+  };
+  async function ler(file) {
+    const linhas = [];
+    let cabecalho = false;
+    for (const {valor,numero} of await APP.lerAba(file)) {
       const nome = valor('A'), banco = valor('B');
       if (!cabecalho) { cabecalho = /^forma de pagamento$/i.test(nome) && /^banco$/i.test(banco); continue; }
       if (/^observação:/i.test(nome)) break;
       if (!nome && !banco) continue;
-      if (!nome) throw Error('Falta a forma de pagamento na linha '+row.getAttribute('r')+'.');
+      if (!nome) throw Error('Falta a forma de pagamento na linha '+numero+'.');
       linhas.push({ nome,banco });
     }
     if (!linhas.length) throw Error('Use as colunas Forma de pagamento e Banco na primeira aba.');
