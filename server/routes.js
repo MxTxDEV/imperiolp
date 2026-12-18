@@ -59,6 +59,8 @@ route('GET', '/api/dataset', async ctx => await dataset.montar(ctx.user));
 route('GET', '/api/alertas', async ctx => await alertas.listar(ctx.user));
 
 /* ---------- passos e andamento ---------- */
+route('GET', '/api/modelo-passos', { perm: 'andamento:ver' }, () => obras.obterModelo());
+route('PUT', '/api/modelo-passos', { perm: 'andamento:editar' }, async ctx => { await obras.salvarModelo(ctx, ctx.body); return obras.obterModelo(); });
 route('POST', '/api/obras/:id/passos/modelo', { perm: 'andamento:criar' }, async ctx => { await obras.modeloPadrao(ctx, ctx.params.id); return { ok: true }; });
 route('POST', '/api/obras/:id/passos', { perm: 'andamento:criar' }, async ctx => ({ id: await obras.criarPasso(ctx, ctx.params.id, ctx.body) }));
 route('PUT', '/api/passos/:id', { perm: 'andamento:editar' }, async ctx => { await obras.atualizarPasso(ctx, ctx.params.id, ctx.body); return { ok: true }; });

@@ -37,7 +37,7 @@ function obraDetalhe(id) {
     <div class="an-bar ${p === 100 ? 'ok' : ''}"><i style="width:${p}%"></i></div>
     <div class="an-stats">${stat('Avanço', p + '%', '', `${done} de ${ps.length} passos`)}${stat('Atrasados', late, late ? 'down' : '', late ? 'passo(s) fora do prazo' : 'nenhum')}${stat('Prazo final', dias >= 0 ? dias + ' dias' : -dias + ' dias', dias < 0 ? 'down' : '', dias >= 0 ? 'restantes' : 'de atraso')}${stat('Previsto', brlS(prevT), prevT > o.orcamento ? 'down' : '', 'de ' + brlS(o.orcamento) + ' orçados')}${stat('Contratos', brlS(cVal), '', cts.length + ' · pago ' + brlS(cPago))}</div></div>`;
   const tb = `<div class="an-tabs"><div class="seg-g" role="tablist">${tabs.map(t => `<button class="seg ${tab === t ? 'on' : ''}" role="tab" aria-selected="${tab === t}" data-act="tab" data-k="and" data-v="${t}">${t}</button>`).join('')}</div>
-    <div class="acts">${tab === 'Holograma' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button><button class="btn ghost sm" data-act="hgFull">⛶ Tela cheia</button>' : tab === 'Passos' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button><button class="btn ghost sm" data-act="pCsv">⬇ CSV</button>' : tab === 'Contratos' ? (can('contratos:criar') ? '<button class="btn sm" data-act="new" data-k="contratos">+ Novo contrato</button>' : '') : ''}</div></div>`;
+    <div class="acts">${tab === 'Holograma' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button><button class="btn ghost sm" data-act="hgFull">⛶ Tela cheia</button>' : tab === 'Passos' ? '<button class="btn sm" data-act="pNew">+ Novo passo</button>' + (can('andamento:editar') ? '<button class="btn ghost sm" data-act="pModelo" title="Passos que entram em obras novas">⚙ Modelo padrão</button>' : '') + '<button class="btn ghost sm" data-act="pCsv">⬇ CSV</button>' : tab === 'Contratos' ? (can('contratos:criar') ? '<button class="btn sm" data-act="new" data-k="contratos">+ Novo contrato</button>' : '') : ''}</div></div>`;
   const body = tab === 'Equipe e tarefas' ? tabEquipe(o) : tab === 'Holograma' ? tabHolo(o) : tab === 'Passos' ? tabPassos(o) : tab === 'Materiais e custos' ? tabMat(o) : tab === 'Contratos' ? tabCont(o, cts) : tabCron(o);
   const acts = `<button class="btn ghost" data-act="obVoltar">← Obras</button>${can('obras:ver')?`<button class="btn" data-planta="${o.id}">Planta da obra</button>`: ''}${can('obras:editar') ? `<button class="btn ghost" data-act="edit" data-k="obras" data-id="${o.id}">✏️ Editar dados</button><button class="btn ghost" data-act="obArq" data-id="${o.id}">🗄 Arquivar</button>` : ''}${can('obras:excluir') ? `<button class="btn red" data-act="obDel" data-id="${o.id}">Excluir</button>` : ''}`;
   return `<div class="ob-crumb"><a href="#/obras">Obras</a> / ${esc(o.nome)}</div>` + header(esc(o.nome), 'Andamento, passos, materiais, custos, contratos e equipe da obra.', acts) + head + tb + body;
@@ -88,7 +88,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 function tabPassos(o) {
   const all = o.passos || [], ps = all.map((p, i) => ({ p, i })).filter(x => !state.q || (x.p.nome + ' ' + (x.p.obs || '')).toLowerCase().includes(state.q.toLowerCase()));
   state.open = state.open || {};
-  const list = !all.length ? `<div class="card empty">Nenhum passo nesta obra.<br><br><button class="btn sm" data-act="pTpl">✨ Usar modelo padrão de obra</button></div>`
+  const list = !all.length ? `<div class="card empty">Nenhum passo nesta obra.<br><br>${can('andamento:criar') ? '<button class="btn sm" data-act="pTpl">✨ Usar modelo padrão de obra</button>' : ''}${can('andamento:editar') ? ' <button class="btn ghost sm" data-act="pModelo">⚙ Configurar modelo</button>' : ''}</div>`
     : !ps.length ? '<div class="card empty">Nenhum passo encontrado na busca.</div>'
     : `<div class="card st-list">${ps.map(({ p, i }) => {
       const late = passoLate(p), cs = p.status === 'Concluído' ? 'done' : late ? 'late' : p.status === 'Em andamento' ? 'doing' : '', op = state.open[p.id];
@@ -310,6 +310,7 @@ Object.assign(ACT, {
   obDel: id => { const o = by(S.obras, id); APP.excluirRegistro('obras', id, o.nome); }, pOpen: id => { state.open[id] = !state.open[id]; render(); },
   pNew: () => openPasso(curObraId()), pEdit: id => openPasso(curObraId(), id), pToggle: id => togglePasso(id), pBaixa: id => baixarPasso(id), pEstorno: id => estornarBaixa(id), pDel: id => excluirPasso(id),
   pUp: id => agir(() => API.post(`/api/passos/${id}/mover`, { dir: -1 })), pDown: id => agir(() => API.post(`/api/passos/${id}/mover`, { dir: 1 })),
+  pModelo: () => APP.abrirModeloObra(),
   pTpl: () => agir(() => API.post(`/api/obras/${curObraId()}/passos/modelo`), 'Modelo padrão aplicado: edite os passos como quiser.'),
   pCsv: () => exportPassos(obraAtual()), ctDet: id => openContrato(id), pNewF: (id, b) => openPasso(curObraId(), null, b.dataset.k), hgDone: id => togglePasso(id),
   hgRot: (id, b) => girar(90 * +b.dataset.d), hgZoom: (id, b) => zoomEm(hgS().z * (+b.dataset.d > 0 ? 1.4 : 1 / 1.4), .5, .5), hgReset: () => { const g = hgS(); Object.assign(g, { z: 1, x: 0, y: 0 }); girar(((540 - g.ang) % 360) - 180 || 0); },

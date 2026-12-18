@@ -55,15 +55,73 @@ async function passosDeObras(ids) {
 async function livre(id){if(await q.val('SELECT id FROM casas WHERE obra=?',id))throw U.conflict('Use as etapas de Casas.')}
 const obraAtiva = async id => { await livre(id); const o = await q.one('SELECT * FROM obras WHERE id = ?', id); if (!o) throw U.notFound('Obra não encontrada.'); return o; };
 
+/* ---------- modelo padrão de passos (obras do tipo Padrão) ----------
+   Guardado em meta.modeloPassosObra como JSON [{nome, dias, peso, extraC, obs, mats:[{matId,qtd}]}]; sem registro vale o MODELO_PADRAO.
+   "dias" é a duração relativa: ao aplicar, os prazos são esticados ou encolhidos para caber entre o início e a previsão da obra. */
+const CHAVE_MODELO = 'modeloPassosObra';
+const modeloOriginal = () => MODELO_PADRAO.map(([nome]) => ({ nome, dias: 10, peso: 1, extraC: 0, obs: '', mats: [] }));
+async function lerModelo() {
+  const raw = await q.val('SELECT valor FROM meta WHERE chave = ?', CHAVE_MODELO);
+  if (!raw) return { personalizado: false, passos: modeloOriginal() };
+  try { const l = JSON.parse(raw); if (Array.isArray(l) && l.length) return { personalizado: true, passos: l }; } catch (e) { /* registro estragado: volta ao original */ }
+  return { personalizado: false, passos: modeloOriginal() };
+}
+/** Para a tela: valores em reais e materiais com o nome (os arquivados ou apagados aparecem marcados). */
+async function obterModelo() {
+  const m = await lerModelo(), ids = [...new Set(m.passos.flatMap(p => (p.mats || []).map(x => x.matId)))];
+  const mats = new Map(ids.length ? (await q.all(`SELECT id, nome, unidade, ativo FROM materiais WHERE id IN (${inList(ids)})`, ...ids)).map(r => [r.id, r]) : []);
+  return { personalizado: m.personalizado, original: modeloOriginal().map(p => ({ nome: p.nome, dias: p.dias, peso: p.peso, extra: 0, obs: '' })), passos: m.passos.map(p => ({ nome: p.nome, dias: p.dias, peso: p.peso, extra: U.fromC(p.extraC || 0), obs: p.obs || '',
+    mats: (p.mats || []).map(x => { const r = mats.get(x.matId); return { matId: x.matId, qtd: x.qtd, nome: r ? r.nome : '(material excluído)', un: r ? r.unidade : '', ativo: !!(r && r.ativo) }; }) })) };
+}
+async function salvarModelo(ctx, d) {
+  const lista = Array.isArray(d && d.passos) ? d.passos : null, erros = {};
+  if (!lista || !lista.length) throw U.invalid({ passos: 'Inclua pelo menos um passo no modelo.' });
+  if (lista.length > 60) throw U.invalid({ passos: 'No máximo 60 passos no modelo.' });
+  const limpo = [];
+  for (const [i, p] of lista.entries()) {
+    const e = (k, msg) => { erros[`passos.${i}.${k}`] = msg; }, nome = String(p.nome || '').trim().replace(/\s+/g, ' ');
+    if (nome.length < 2) e('nome', 'Dê um nome ao passo.'); else if (nome.length > 140) e('nome', 'Nome longo demais.');
+    const dias = Number(p.dias), peso = Number(p.peso ?? 1), extra = Number(p.extra ?? 0);
+    if (!(Number.isInteger(dias) && dias >= 1 && dias <= 3650)) e('dias', 'Dias de 1 a 3650.');
+    if (!(Number.isInteger(peso) && peso >= 1 && peso <= 100)) e('peso', 'Peso de 1 a 100.');
+    if (!(U.isMoney(extra) && extra >= 0)) e('extra', 'Valor inválido.');
+    const mats = Array.isArray(p.mats) ? p.mats : [], vistos = new Set();
+    for (const m of mats) {
+      const mt = await q.one('SELECT ativo FROM materiais WHERE id = ?', m.matId);
+      if (!mt || !mt.ativo) e('mats', 'Há material inválido ou arquivado.'); else if (vistos.has(m.matId)) e('mats', 'O mesmo material aparece duas vezes.');
+      else if (!(Number(m.qtd) > 0 && Number(m.qtd) <= 1e9)) e('mats', 'Quantidade de material inválida.'); vistos.add(m.matId);
+    }
+    limpo.push({ nome, dias, peso, extraC: U.isMoney(extra) ? U.toC(extra) : 0, obs: String(p.obs || '').trim().slice(0, 500), mats: mats.map(m => ({ matId: m.matId, qtd: U.round3(Number(m.qtd)) })) });
+  }
+  if (Object.keys(erros).length) throw U.invalid(erros);
+  await tx(async () => {
+    await q.run('INSERT INTO meta (chave, valor) VALUES (?,?) ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor', CHAVE_MODELO, JSON.stringify(limpo));
+    await audit(ctx, 'editar', 'config', null, `Modelo padrão de obra alterado (${limpo.length} passos)`);
+  });
+}
+/** Datas de cada passo: a obra (início → previsão) é dividida na proporção dos dias de cada um. */
+function distribuirPrazos(inicio, previsao, dias) {
+  const span = U.diffDays(previsao, inicio) + 1, total = dias.reduce((s, d) => s + d, 0); let acc = 0;
+  return dias.map((d, i) => {
+    const a = Math.floor(span * acc / total); acc += d; const b = i === dias.length - 1 ? span : Math.floor(span * acc / total);
+    let ini = U.addDays(inicio, a), fim = U.addDays(inicio, Math.max(a, b - 1));
+    if (ini > previsao) ini = previsao; if (fim > previsao || i === dias.length - 1) fim = previsao; if (fim < ini) fim = ini;
+    return [ini, fim];
+  });
+}
 async function modeloPadrao(ctx, obraId, silencioso) {
   return tx(async () => {
     const o = await obraAtiva(obraId);
     if (await q.val('SELECT COUNT(*) FROM passos WHERE obraId = ?', obraId)) throw U.conflict('Esta obra já tem passos.');
-    const tpl = o.tipoObra === 'Placas' ? MODELO_PLACAS : MODELO_PADRAO, span = U.diffDays(o.previsao, o.inicio) + 1, step = Math.max(1, Math.floor(span / tpl.length));
-    for (const [i, [nome, fase]] of tpl.entries()) {
-      const ini = U.addDays(o.inicio, i * step), fim = i === tpl.length - 1 ? o.previsao : U.addDays(o.inicio, (i + 1) * step - 1);
-      await q.run('INSERT INTO passos (id, obraId, ordem, nome, fase, ini, fim, peso, status, pct, extraC, versao, criadoEm, atualizadoEm, criadoPor, atualizadoPor) VALUES (?,?,?,?,?,?,?,1,?,0,0,1,?,?,?,?)',
-        U.newId('pas'), obraId, i + 1, nome, fase, ini <= fim ? ini : fim, fim, 'Pendente', U.nowIso(), U.nowIso(), ctx.user.id, ctx.user.id);
+    const tpl = o.tipoObra === 'Placas' ? MODELO_PLACAS.map(([nome, fase]) => ({ nome, fase, dias: 1, peso: 1, extraC: 0, obs: '', mats: [] })) : (await lerModelo()).passos;
+    const datas = distribuirPrazos(o.inicio, o.previsao, tpl.map(p => Math.max(1, Number(p.dias) || 1)));
+    const ativos = new Set((await q.all('SELECT id FROM materiais WHERE ativo = 1')).map(r => r.id));
+    for (const [i, p] of tpl.entries()) {
+      const id = U.newId('pas'), [ini, fim] = datas[i];
+      await q.run('INSERT INTO passos (id, obraId, ordem, nome, fase, ini, fim, peso, status, pct, extraC, obs, versao, criadoEm, atualizadoEm, criadoPor, atualizadoPor) VALUES (?,?,?,?,?,?,?,?,?,0,?,?,1,?,?,?,?)',
+        id, obraId, i + 1, p.nome, p.fase || '', ini, fim, p.peso || 1, 'Pendente', p.extraC || 0, p.obs || '', U.nowIso(), U.nowIso(), ctx.user.id, ctx.user.id);
+      // material arquivado depois de salvo o modelo fica de fora (o passo nasce sem ele)
+      for (const m of p.mats || []) if (ativos.has(m.matId)) await q.run('INSERT INTO passoMateriais (passoId, matId, qtd) VALUES (?,?,?)', id, m.matId, m.qtd);
     }
     if (!silencioso) await audit(ctx, 'criar', 'passos', obraId, `Modelo padrão de passos aplicado em ${o.nome}`);
   });
@@ -151,4 +209,4 @@ async function estornarBaixa(ctx, id, motivo) {
     await audit(ctx, 'estornar', 'passos', id, `Baixa de materiais estornada: ${p.nome} — ${motivo}`);
   });
 }
-module.exports = { statusDe, metricas, decorarObras, passosDeObras, modeloPadrao, criarPasso, atualizarPasso, excluirPasso, moverPasso, baixarPasso, estornarBaixa, FASES, statusCalc, progCalc };
+module.exports = { statusDe, metricas, decorarObras, passosDeObras, modeloPadrao, obterModelo, salvarModelo, distribuirPrazos, criarPasso, atualizarPasso, excluirPasso, moverPasso, baixarPasso, estornarBaixa, FASES, statusCalc, progCalc };

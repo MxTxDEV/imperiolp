@@ -103,6 +103,15 @@ Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas 
 - Funcionário ou obra ligados a um veículo não podem ser excluídos (arquive). Veículo com documentos também não: arquive.
 - Permissões: `frota:ver/criar/editar/excluir`. A tabela `veiculos` entra no backup.
 
+## Modelo padrão de obra
+
+Na aba **Passos** de uma obra: **⚙ Modelo padrão** (ou **⚙ Configurar modelo** na obra ainda sem passos) abre a lista de passos que entra em obras novas, por **Usar modelo padrão de obra** ou pela opção *Criar os passos padrão* do cadastro.
+
+- Cada passo tem nome, **dias** (duração relativa), **peso** (importância na barra de avanço), mão de obra prevista, materiais com quantidade e observação. Dá para subir, descer, tirar e acrescentar passos, **copiar os passos da obra aberta** ou voltar ao modelo original (9 passos, do canteiro à entrega). Nada é gravado até clicar em Salvar.
+- Ao aplicar, os dias são proporcionais: o modelo é esticado ou encolhido para caber entre o início e a previsão da obra. Material arquivado depois de salvo o modelo fica de fora.
+- Vale para obras do tipo **Padrão**; as de **Placas** seguem as etapas do holograma (e as de Casas, as etapas de Casas). Obras que já têm passos não mudam.
+- Guardado em `meta.modeloPassosObra` (entra no backup). Ver e aplicar: `andamento:ver`/`andamento:criar`; alterar: `andamento:editar`. API: `GET/PUT /api/modelo-passos`.
+
 ## Busca e filtros das listas
 
 Toda lista de cadastro (Imóveis próprios, Clientes, Fornecedores, Funcionários, Frota, Materiais, Unidades, Contratos, Diário…) tem a mesma barra:
@@ -116,7 +125,7 @@ Toda lista de cadastro (Imóveis próprios, Clientes, Fornecedores, Funcionário
 ## Testes
 
 ```bash
-npm test            # 186 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 193 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```
