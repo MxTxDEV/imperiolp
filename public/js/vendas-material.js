@@ -288,6 +288,7 @@ function dialogoConfirmar() {
     <div class="full vm-previa" id="vmPrevia"></div></form>`,
     `<button class="btn ghost" data-close>Voltar</button><button class="btn green" id="vmCfOk">Confirmar venda</button>`, true);
   const fm = $('#vmCf');
+  APP.camposBaixa(fm,OPC);
   const ler = () => {
     const modo = fm.modo.value, ent = pnum(fm.entrada.value), entC = typeof ent === 'number' && ent > 0 ? cents(ent) : 0, n = Math.max(1, Math.min(60, parseInt(fm.parcelas.value) || 1));
     return { modo, entC, n, recebida: modo === 'avista' || (modo === 'parcelado' && fm.entradaRecebida.checked) };
@@ -313,6 +314,7 @@ function dialogoConfirmar() {
     else { corpo.entrada = s.entC ? { valor: s.entC / 100, recebida: s.recebida, vencimento: dat, bancoId: fm.bancoId.value, forma: fm.forma.value } : null; corpo.parcelas = s.n; corpo.primeiroVencimento = fm.primeiro.value; corpo.intervalo = fm.intervalo.value; corpo.intervaloDias = parseInt(fm.dias.value) || 30; }
     b.disabled = true;
     try {
+      if (corpo.entrada?.recebida) APP.validarBaixa(fm);
       await API.post(`/api/vendas-material/${ED.id}/confirmar`, corpo);
       closeModal(); await APP.reload(); await opcoes(true); ED = doServidor(await API.get('/api/vendas-material/' + ED.id)); render(); window.scrollTo(0, 0);
       toast('Venda confirmada: o material saiu do estoque e as contas a receber foram lançadas.');

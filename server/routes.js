@@ -22,12 +22,15 @@ const vendasMat = require('./services/vendas-material');
 const alertas = require('./services/alertas');
 const dataset = require('./services/dataset');
 const log = require('./log');
+require('./services/recebidas').rotas(route);
 require('./services/plantas').rotas(route);
 require('./services/casas').rotas(route);
+require('./services/exclusoes').rotas(route);
 require('./services/fotos-imoveis').rotas(route);
 require('./services/fotos-materiais').rotas(route);
 require('./services/socios').rotas(route);
 require('./services/tipos-imoveis').rotas(route);
+require('./services/situacoes-imoveis').rotas(route);
 
 const eu = u => ({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, permissoes: u.permissoes, senhaTemp: u.senhaTemp });
 const novoCookie = (token, usuario) => ({ __cookie: auth.cookieHeader(token, require('./config').sessionHours * 3600), data: { usuario: eu(usuario) } });
@@ -44,6 +47,11 @@ route('POST', '/api/auth/senha', { semTroca: true }, async ctx => { await auth.t
 route('GET', '/api/meta', async ctx => {
   const entidades = {}; for (const [k, e] of Object.entries(ENTIDADES)) { if (!perms.can(ctx.user, e.modulo + ':ver')) continue; entidades[k] = { nome: k, rotulo: e.rotulo, plural: e.plural, modulo: e.modulo, titulo: e.titulo, arquivavel: !!e.arquivavel, lista: e.lista.cols, campos: Object.fromEntries(Object.entries(e.campos).map(([c, d]) => [c, { t: d.t, label: d.label, obrig: !!d.obrig, opcoes: d.opcoes, ref: d.ref, max: d.max, min: d.min, full: !!d.full, readonly: !!d.readonly, virtual: !!d.virtual, criarSo: !!d.criarSo, padrao: d.padrao, perm: d.perm }])) }; }
   if (entidades.imoveis) entidades.imoveis.campos.tipo.opcoes = await ENTIDADES.imoveis.campos.tipo.catalogo();
+  if (entidades.imoveis) {
+    const status = entidades.imoveis.campos.status;
+    status.opcoes = await ENTIDADES.imoveis.campos.status.catalogo();
+    status.padrao = status.opcoes[0];
+  }
   return { entidades, catalogo: perms.CATALOGO, usuario: eu(ctx.user), documentoTipos: documentos.TIPOS, fases: obras.FASES };
 });
 route('GET', '/api/versao', ctx => ({ versao: db.dataVersion(), build: require('./versao') }));
@@ -86,6 +94,8 @@ route('PUT', '/api/contas/:id', { perm: 'financeiro:editar' }, async ctx => { aw
 route('POST', '/api/contas/:id/liquidar', { perm: 'financeiro:liquidar' }, async ctx => ({ id: await fin.liquidar(ctx, ctx.params.id, ctx.body) }));
 route('POST', '/api/contas/:id/cancelar', { perm: 'financeiro:estornar' }, async ctx => { await fin.cancelarConta(ctx, ctx.params.id, ctx.body.motivo); return { ok: true }; });
 route('POST', '/api/liquidacoes/:id/estornar', { perm: 'financeiro:estornar' }, async ctx => { await fin.estornarLiquidacao(ctx, ctx.params.id, ctx.body.motivo); return { ok: true }; });
+route('POST', '/api/financeiro/formas', { perm: ['financeiro:criar','financeiro:editar'] }, require('./services/formas').importar);
+route('GET', '/api/financeiro/dre', { perm: 'financeiro:ver' }, ctx => require('./services/dre').demonstrativo(ctx.query));
 route('GET', '/api/financeiro/resumo', { perm: 'financeiro:ver' }, async () => await fin.resumo());
 route('GET', '/api/financeiro/fluxo', { perm: 'financeiro:ver' }, async ctx => await fin.fluxo(ctx.query.de, ctx.query.ate));
 
@@ -152,6 +162,7 @@ route('DELETE', '/api/fiscal/notas/:id', { perm: 'fiscal:excluir' }, async ctx =
 route('POST', '/api/fiscal/notas/:id/emitir', { perm: 'fiscal:emitir' }, async ctx => await fiscal.emitir(ctx, ctx.params.id, ctx.body));
 route('POST', '/api/fiscal/notas/:id/atualizar', { perm: 'fiscal:ver' }, async ctx => await fiscal.atualizarSituacao(ctx, ctx.params.id));
 route('POST', '/api/fiscal/notas/:id/cancelar', { perm: 'fiscal:cancelar' }, async ctx => await fiscal.cancelar(ctx, ctx.params.id, ctx.body && ctx.body.motivo));
+route('GET', '/api/fiscal/notas/:id/pdf', { perm: 'fiscal:ver' }, ctx => fiscal.xmlDaNota(ctx.params.id, true));
 route('GET', '/api/fiscal/notas/:id/xml', { perm: 'fiscal:ver' }, async ctx => { const x = await fiscal.xmlDaNota(ctx.params.id); return { __raw: true, status: 200, body: Buffer.from(x.corpo, 'utf8'), headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Disposition': `attachment; filename="${x.nome.replace(/[^A-Za-z0-9._-]/g, '_')}"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' } }; });
 
 /* ---------- orçamentos de materiais (cotação entre fornecedores) ---------- */

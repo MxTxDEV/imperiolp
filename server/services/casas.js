@@ -6,6 +6,11 @@ const fin = require('./financeiro'),
   crud = require('../crud'),
   { ENTIDADES: E } = require('../entities');
 const { can } = require('../perms');
+const modalidades = ['Casa 70%', 'Casa 70% com adicionais', 'Casa 100%'];
+function modalidade(valor = modalidades[0]) {
+  if (!modalidades.includes(valor)) throw U.bad('Escolha uma modalidade de casa válida.');
+  return valor;
+}
 const etapas = [
   ['Agendar terraplanagem', 'jonathan', 'terra'],
   ['Concluir terraplanagem', 'jonathan', 'terra'],
@@ -55,7 +60,7 @@ async function cobrar(ctx, r, d, i, dia) {
     ctx,
     {
       tipo: 'Receber',
-      descricao: r.nome + ' · Casas 70% · ' + ['Entrada 50%', 'Montagem 25%', 'Telhado 25%'][i],
+      descricao: r.nome + ' · ' + modalidade(d.modalidade) + ' · ' + ['Entrada 50%', 'Montagem 25%', 'Telhado 25%'][i],
       valor: U.fromC(dividir(d)[i]),
       vencimento: dia,
       competencia: dia,
@@ -63,7 +68,7 @@ async function cobrar(ctx, r, d, i, dia) {
       contratoId: r.contrato,
       catId: d.cat,
     },
-    { automatico: true },
+    { automatico: true, categoriaContratada: i > 0 },
   );
   await q.run('INSERT INTO parcelasCasa (casa,numero,conta) VALUES (?,?,?)', r.id, i, id);
 }
@@ -97,7 +102,7 @@ async function registrar(ctx, r, d, b) {
   );
   r.contrato = await crud.criar(
     E.contratos,
-    { nome: d.contrato, empresa: d.cliente, valor, inicio: d.assinatura, obraId: r.obra, obs: d.escopo },
+    { nome: d.contrato, empresa: d.cliente, valor, inicio: d.assinatura, obraId: r.obra, obs: [modalidade(d.modalidade), d.escopo, d.adicionais && 'Adicionais: ' + d.adicionais].filter(Boolean).join('\n') },
     ctx,
   );
   await q.run(
@@ -175,6 +180,11 @@ async function alterar(ctx) {
   } else if (d.fase === 'Orçamento') {
     permitir(ctx, 'obras:editar');
     exigir(b.rev === r.rev && r.desenho && JSON.parse(r.desenho).walls.length, 'Salve a planta com paredes antes de orçar.');
+    d.modalidade = modalidade(b.modalidade === undefined ? d.modalidade : b.modalidade);
+    if (d.modalidade === modalidades[1]) {
+      d.adicionais = String(b.adicionais ?? d.adicionais ?? '').trim();
+      exigir(d.adicionais.length <= 500, 'Descreva os adicionais em até 500 caracteres.');
+    } else delete d.adicionais;
     d.cliente = texto(b.cliente);
     d.escopo = String(b.escopo || '').trim();
     exigir(d.escopo.length > 0 && d.escopo.length <= 500, 'Informe o escopo em até 500 caracteres.');
@@ -223,6 +233,7 @@ async function listar(user) {
   const rows = await q.all('SELECT id,nome,rev,dados,obra,laudo FROM casas ORDER BY nome');
   for (const r of rows) {
     Object.assign(r, JSON.parse(r.dados));
+    r.modalidade = modalidade(r.modalidade);
     delete r.dados;
     r.etapas = etapas;
     r.parcelas = await parcelas(r.id);
@@ -234,6 +245,7 @@ async function documento(ctx, interno) {
   const r = await q.one('SELECT id,nome,rev,obra,dados,desenho FROM casas WHERE id=?', ctx.params.id);
   if (!r) throw U.notFound('Projeto não encontrado.');
   const d = JSON.parse(r.dados);
+  d.modalidade = modalidade(d.modalidade);
   exigir(d.total && (!interno || r.obra), 'Salve a proposta antes de exportar.');
   const empresa = (await q.val("SELECT valor FROM meta WHERE chave='empresaNome'")) || 'Império';
   const p = interno
@@ -267,12 +279,12 @@ function rotas(route) {
   route('POST', '/api/casas', { perm: ['obras:ver', 'obras:criar'] }, (ctx) =>
     tx(async () => {
       const id = U.newId('casa'),
-        nome = texto(ctx.body.nome);
-      await q.run('INSERT INTO casas (id,nome,dados) VALUES (?,?,?)', id, nome, JSON.stringify({ fase: 'Orçamento' }));
-      await audit(ctx, 'criar', 'casas', id, nome);
+        nome = texto(ctx.body.nome), tipo = modalidade(ctx.body.modalidade);
+      await q.run('INSERT INTO casas (id,nome,dados) VALUES (?,?,?)', id, nome, JSON.stringify({ fase: 'Orçamento', modalidade: tipo }));
+      await audit(ctx, 'criar', 'casas', id, nome + ' · ' + tipo);
       return { id };
     }),
   );
   route('POST', '/api/casas/:id', { perm: 'obras:ver' }, (ctx) => tx(() => alterar(ctx)));
 }
-module.exports = { rotas, listar };
+module.exports = { rotas, listar, modalidades };

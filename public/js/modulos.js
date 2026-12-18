@@ -23,13 +23,15 @@ const ARROW = '<svg class="mod-go" viewBox="0 0 24 24" width="16" height="16" fi
 /* Descrição de cada tela (uma linha) e o agrupamento — só apresentação. Tela que não estiver aqui cai em "Outros": nunca some. */
 const DESC = {
   dashboard: 'Indicadores de obras, vendas, estoque e finanças, com filtros, comparação de períodos e insights.',
-  casas: 'Projetos de placas, plantas, recebimentos e etapas de execução.',
+  casas: 'Casa 70%, Casa 70% com adicionais e Casa 100% · Da planta à entrega.',
   obras: 'Obras em tabela, orçamento e custo e, dentro de cada obra, o andamento: passos, avanço, materiais e equipe.',
   clientes: 'Dados e contatos de pessoas e empresas.',
   unidades: 'Unidades por empreendimento, áreas, valores e disponibilidade.',
   'tipos-imoveis': 'Crie e organize os tipos usados em Imóveis próprios.',
+  'situacoes-imoveis': 'Cadastre, renomeie ou exclua situações dos imóveis próprios.',
   materiais: 'Insumos, unidades de medida, fornecedores e estoque mínimo.',
   categoriasFin: 'Categorias de receita e despesa e composição do custo da obra.',
+  formas: 'Importe formas de pagamento e confira a conta usada em cada baixa.',
   bancos: 'Caixas e contas bancárias usadas nos pagamentos e recebimentos.',
   'operacoes-fiscais': 'Tributação das operações de venda de materiais e serviços.',
   usuarios: 'Contas de usuário, acesso individual, bloqueios e sessões.',
@@ -45,7 +47,7 @@ const DESC = {
   contratos: 'Contratos de empreitada e fornecimento, medições e retenções.',
   contas: 'Títulos a pagar e a receber, baixas, estornos e vencimentos.',
   financeiro: 'Fluxo de caixa, saldos por conta bancária e previsão dos próximos meses.',
-  fiscal: 'Emissão de NF-e de material e NFS-e de serviço pelo ID Fiscal, com cancelamento e XML.',
+  fiscal: 'NF-e e NFS-e recebidas, certificado digital e emissões pelo ID Fiscal.',
   folha: 'Folha mensal por obra: gerar, ajustar, fechar e lançar no financeiro.',
   funcionarios: 'Equipe, cargos, salários, vínculo com obra e histórico de alocação.',
   fornecedores: 'Cadastro de fornecedores, prazos e histórico de compras.',
@@ -59,8 +61,8 @@ const GRUPOS = [
   ['Obras e operação', ['casas', 'obras', 'estoque', 'orcamentos', 'compras', 'contratos', 'diario', 'tarefas']],
   ['Comercial', ['empreendimentos', 'imoveis', 'vendas', 'vendas-material']],
   ['Financeiro e fiscal', ['financeiro', 'contas', 'fiscal', 'folha']],
-  ['Cadastros', ['socios', 'tipos-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios', 'frota',
-    'categoriasFin', 'bancos', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],
+  ['Cadastros', ['socios', 'tipos-imoveis', 'situacoes-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios', 'frota',
+    'categoriasFin', 'bancos', 'formas', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],
   ['Gestão', ['dashboard', 'admin']],
 ];
 

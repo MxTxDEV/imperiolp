@@ -47,11 +47,23 @@ serializadas também no banco (trava consultiva), então estoque e saldos não f
 
 ## Notas fiscais (NF-e de material e NFS-e de serviço)
 
-Módulo **Notas fiscais** (tela de Módulos). A emissão é **só pelo ID Fiscal** (serviço externo que assina e transmite à SEFAZ/prefeitura): o Império guarda o cadastro, o rascunho, o histórico e o estado devolvido; não há motor próprio nem plano B. Notas **avulsas** (formulário livre, sem vínculo com estoque, compras ou financeiro).
+### Notas recebidas pelo CNPJ
+
+Em **Módulos → Fiscal → Certificado A1**, informe o CNPJ e a UF. As consultas são sempre em produção. Selecione um arquivo PFX ou P12 com chave privada RSA e digite a senha. A raiz do CNPJ no nome comum do titular deve coincidir com a empresa. Agendamentos antigos em homologação ficam desativados até a reativação pelo responsável. Essa configuração é independente da emissão. Existe uma configuração de consulta ativa por instalação.
+
+Em **Recebidas**, use **Buscar NF-e** para a distribuição da SEFAZ ou **Buscar NFS-e** para o ADN nacional, conforme a integração do município. O sistema guarda o último NSU por CNPJ, tipo e ambiente. A primeira consulta começa em zero e depende dos documentos ainda disponíveis na origem. Evite consultar o mesmo CNPJ simultaneamente por outros sistemas. A opção automática continua em segundo plano, com pelo menos 62 minutos de espera após a fila ficar em dia. O servidor verifica a cada minuto se pode consultar. Se ainda houver documentos após cinco lotes, a busca continua após um minuto. Falhas, incluindo a rejeição 656, suspendem as tentativas por 65 minutos. A trava vale também para consultas manuais.
+
+**Aguardando XML** mostra os resumos distribuídos pela SEFAZ. O recebimento de um XML completo com a mesma chave atualiza a linha. A aplicação não envia manifestação do destinatário. **Importar XML** aceita NF-e e NFS-e nacional, confere o CNPJ de destino e o ambiente, mas não valida a assinatura nem consulta a autorização de arquivos manuais. As notas recebidas não geram lançamentos no financeiro ou no estoque.
+
+A permissão `fiscal:ver` dá acesso à listagem e aos arquivos. Use `fiscal:importar` para buscar ou enviar XML e `fiscal:config` para gerenciar o A1. A senha do PFX é descartada. A identidade de consulta é cifrada com AES-256-GCM, usando a chave-mestra do servidor. Use HTTPS e mantenha a chave-mestra fora do banco. Os backups exportados incluem notas e NSUs, sem o segredo do A1. Após restaurar, cadastre novamente o certificado. Se necessário, configure a cadeia de confiança oficial pelo `NODE_EXTRA_CA_CERTS`, mantendo a verificação TLS ativa.
+
+### Emissão
+
+Módulo **Fiscal** (tela de Módulos). A emissão é **só pelo ID Fiscal** (serviço externo que assina e transmite à SEFAZ/prefeitura): o Império guarda o cadastro, o rascunho, o histórico e o estado devolvido; não há motor próprio nem plano B. Notas **avulsas** (formulário livre, sem vínculo com estoque, compras ou financeiro).
 
 1. *Configuração*: endereço e chave de API do ID Fiscal (ficam **cifradas no banco**, a chave-mestra é um arquivo gerado sozinho em `/data/fiscal.key` — ou `FISCAL_KEY`, opcional), dados do emitente e "Cadastrar emitente no ID Fiscal" (envia o certificado A1 direto ao ID Fiscal; **ele não fica guardado aqui**). Nenhuma variável de ambiente é obrigatória.
 2. *Operações fiscais*: a tributação (códigos, alíquotas, CST/CSOSN, CFOP, IBS/CBS) vem do seu contador e é cadastrada aqui. **O sistema nunca sugere nem deduz imposto**; sem operação completa não emite.
-3. *Notas*: rascunho → "Enviar ao ID Fiscal" → situação. Só **Autorizada** (confirmada pelo ID Fiscal) vale como emitida; "recebida/processando" é "aguardando retorno". Resultado incerto (queda de rede) nunca duplica: consulta antes de repetir, com a mesma chave. Cancelamento exige justificativa e só vale quando o ID Fiscal confirma. XML baixável.
+3. *Emitidas*: rascunho → "Enviar ao ID Fiscal" → situação. Só **Autorizada** (confirmada pelo ID Fiscal) vale como emitida; "recebida/processando" é "aguardando retorno". Resultado incerto (queda de rede) nunca duplica: consulta antes de repetir, com a mesma chave. Cancelamento exige justificativa e só vale quando o ID Fiscal confirma. XML baixável.
 4. Começa em **homologação** (sem valor fiscal). Produção exige confirmação digitada e a liberação do próprio ID Fiscal.
 
 Limites declarados: nunca foi exercitado contra o ID Fiscal real nem contra SEFAZ/prefeitura (os testes usam um ID Fiscal simulado, `tests/helpers/idfiscal-fake.js`, com o contrato lido do cliente do Construsil); não há DANFE/DANFSe em PDF (só XML e a tela da nota); a chave de API não entra em backup — depois de restaurar, digite-a de novo.
@@ -94,7 +106,7 @@ Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas 
 ## Testes
 
 ```bash
-npm test            # 166 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 177 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```
@@ -105,7 +117,7 @@ npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalad
   Tudo é calculado a partir dos registros (decisão herdada do Segundo Cérebro).
 - **Custo da obra** = material consumido (saídas ao custo médio da época) + contas a pagar cuja categoria está marcada "entra no custo da obra".
   Compra de material para estoque **não** é custo da obra; vira custo quando o material é consumido.
-- **Nada importante é apagado**: baixa, movimentação e recebimento são *estornados* (cria o lançamento oposto, com motivo). Cadastros com histórico são *arquivados*.
+- **Operações comuns** preservam o histórico por estorno e arquivamento. O Administrador com acesso total também pode fazer uma exclusão definitiva, registrada em auditoria.
   Excluir só é permitido sem nenhum vínculo, e o sistema mostra o que está ligado.
 - **Status da obra é derivado dos passos** (Planejamento → Em andamento → Concluída); só "Pausada" é marcada à mão.
 - **Edição concorrente**: dois usuários editando o mesmo registro não se sobrescrevem; quem salva depois recebe aviso.
@@ -167,3 +179,18 @@ Em **Tipos de imóveis próprios**, renomear um tipo mantém os vínculos, inclu
 ### Valores de imóveis próprios
 
 O **Valor de compra** usa o valor de aquisição já cadastrado. Informe em **Valor gasto** a soma acumulada das demais despesas do imóvel, sem repetir o preço de compra. O **Valor total** é a soma automática desses dois campos. O cálculo considera o imóvel inteiro e independe do valor estimado e da participação da empresa. Os gastos são manuais até a integração com Obras.
+
+
+### Exclusão definitiva
+
+Em **Casas 70%**, use **Excluir** na lista ou no projeto, inclusive antes de salvar a planta. A mesma operação está disponível em **Obras**. Para outros registros, abra **Administração → Exclusões**, selecione o tipo e busque pelo nome, número ou identificador. A opção exige o acesso total (`*`) do Administrador.
+
+Revise os vínculos e digite **EXCLUIR**. O sistema confere a prévia novamente antes de gravar. Excluir uma casa remove o projeto, a obra, contratos, etapas, revisões, anexos, compras, movimentos e lançamentos vinculados, inclusive a entrada anterior à obra e as baixas já realizadas. A exclusão recalcula o estoque e altera os saldos internos. Se faltar estoque para desfazer uma entrada, a transação é cancelada. Arquivos são removidos após a confirmação do banco.
+
+Funcionários e outros cadastros compartilhados ficam preservados ao excluir uma obra. A auditoria e os backups existentes permanecem. A operação não cancela pagamentos bancários nem notas fiscais externas. Para corrigir uma operação real preservando o histórico, use o estorno.
+
+### Formas de pagamento
+
+Em **Cadastros → Formas de pagamento → Importar planilha**, selecione um arquivo XLSX com os cabeçalhos **Forma de pagamento** e **Banco** nas colunas A e B da primeira aba. O navegador lê a planilha e exibe a prévia. Revise as grafias semelhantes antes de confirmar. O sistema cria as contas que faltam com saldo inicial zero e preserva os saldos existentes. Uma diferença de vínculo cancela a importação inteira.
+
+Quando a coluna Banco estiver vazia, escolha a conta em cada baixa. Nas linhas com banco informado, o sistema usa a conta vinculada. Para importar, o usuário precisa das permissões de criar e editar no Financeiro.

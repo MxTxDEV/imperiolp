@@ -99,3 +99,32 @@ test('Cadastro de tipos mantém vínculos e respeita permissões', async (t) => 
   await ok(a.del(url));
   await ok(a.del(ops + encodeURIComponent(novo.tipo)));
 });
+
+test('Situações dos imóveis, substituição, permissões e padrão', async (t) => {
+  const api = await subir();
+  t.after(() => api.fechar());
+  const { admin: a, ok } = api;
+  const leitor = await api.usuario('Leitor', ['imoveis:ver']);
+  const base = '/api/situacoes-imoveis',
+    lista = '/api/imoveis';
+  const url = (nome) => base + '?nome=' + encodeURIComponent(nome);
+  assert.equal((await leitor.post(base, { nome: 'Teste' })).status, 403);
+  await ok(a.post(base, { nome: 'Em análise' }));
+  assert.equal((await a.post(base, { nome: ' em   análise ' })).status, 422);
+  const { id } = await ok(a.post(lista, { nome: 'Casa A', status: 'Em análise' }));
+  const alvo = lista + '/' + id;
+  await ok(a.post(alvo + '/arquivar'));
+  await ok(a.put(url('Em análise'), { nome: 'Reserva' }));
+  assert.equal((await ok(a.get(alvo))).status, 'Reserva');
+  assert.equal((await a.del(url('Reserva'))).status, 409);
+  assert.equal((await leitor.del(url('Reserva') + '&substituta=Vendido')).status, 403);
+  await ok(a.del(url('Reserva') + '&substituta=Vendido'));
+  assert.equal((await ok(a.get(alvo))).status, 'Vendido');
+  assert.equal((await a.post(lista, { nome: 'Casa B', status: 'Reserva' })).status, 422);
+  await ok(a.del(url('Disponível') + '&substituta=Alugado'));
+  const casa = await ok(a.post(lista, { nome: 'Casa C' }));
+  assert.equal((await ok(a.get(lista + '/' + casa.id))).status, 'Alugado');
+  assert.equal((await ok(a.get('/api/dataset'))).situacoesImoveis[0], 'Alugado');
+  await ok(a.del(url('Em obras')));
+  assert.ok(!(await ok(a.get(base))).some((s) => s.nome === 'Em obras'));
+});

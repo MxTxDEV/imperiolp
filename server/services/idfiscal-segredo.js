@@ -1,8 +1,8 @@
 'use strict';
-// Cifra dos segredos guardados no banco (hoje: a chave de API do ID Fiscal). AES-256-GCM, envelope "v1:<base64>".
+// Cifra dos segredos guardados no banco (ID Fiscal e identidade TLS de consulta). AES-256-GCM, envelope "v1:<base64>".
 // A chave-mestra NÃO fica no banco: vem de FISCAL_KEY (opcional) ou de um arquivo gerado sozinho no volume de dados (DATA_DIR/fiscal.key,
 // permissão 600). Quem copiar só o banco (ou um backup) não consegue ler a chave de API. Perdeu o arquivo? A chave de API fica ilegível
-// e basta digitá-la de novo na tela — o certificado nunca é guardado aqui.
+// e basta digitá-la de novo na tela — o A1 de consulta também deve ser cadastrado novamente.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

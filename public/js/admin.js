@@ -6,11 +6,12 @@ const state = APP.state, PAGES = APP.pages, ACT = APP.ACT, render = () => APP.re
 const lbl = (l, n, i, full) => `<label class="${full ? 'full' : ''}">${l}${i}<span class="err" data-err="${n}"></span></label>`;
 const feito = async m => { closeModal(); await APP.reload(); render(); toast(m); };
 const hora = iso => new Date(iso).toLocaleString('pt-BR');
-const abas = () => [['Usuários', 'admin:usuarios'], ['Perfis', 'admin:perfis'], ['Auditoria', 'admin:auditoria'], ['Configurações', 'admin:config'], ['Backup', 'admin:backup']].filter(([, p]) => can(p));
+const abas = () => [['Usuários', 'admin:usuarios'], ['Perfis', 'admin:perfis'], ['Auditoria', 'admin:auditoria'], ['Configurações', 'admin:config'], ['Backup', 'admin:backup'], ['Exclusões', '*']].filter(([, p]) => can(p));
 const tabsHTML = (atual, ab) => `<div class="chips">${ab.map(([t]) => `<button class="chip ${atual === t ? 'on' : ''}" data-act="tab" data-k="admin" data-v="${t}">${t}</button>`).join('')}</div>`;
 
 PAGES.admin = async () => {
   const ab = abas(); if (!ab.length) return '<div class="card empty">Sem acesso.</div>'; const tab = ab.some(([t]) => t === state.tab.admin) ? state.tab.admin : ab[0][0], h = header('Administração', 'Usuários, perfis de acesso, histórico de alterações, configurações e cópias de segurança.') + tabsHTML(tab, ab);
+  if (tab === 'Exclusões') return h + await APP.painelExclusoes();
   if (tab === 'Usuários') return h + await usuarios(); if (tab === 'Perfis') return h + await perfis(); if (tab === 'Auditoria') return h + await auditoria(); if (tab === 'Configurações') return h + await config(); return h + await backup();
 };
 PAGES.usuarios = async () => header('Usuários', 'Gerencie os acessos e as sessões de cada usuário.') + await usuarios();

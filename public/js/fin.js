@@ -210,7 +210,7 @@ function page() {
   const M = model(), S = M.S, anim = st.anim; st.anim = false;
   const per = PER.map(p => `<button class="seg ${st.per === p[0] ? 'on' : ''}" ${act('per', p[0])} aria-pressed="${st.per === p[0]}">${p[1]}</button>`).join('');
   const head = C.header('Financeiro', 'Receitas, despesas, resultado e contratos, com comparação ao período anterior.',
-    `<div class="seg-g" role="group" aria-label="Período">${per}</div><button class="btn ghost sm" data-act="finCsv">⬇ CSV</button>${C.can('financeiro:criar') ? '<button class="btn ghost sm" data-act="novaConta" data-v="Receber">+ A receber</button><button class="btn sm" data-act="novaConta" data-v="Pagar">+ A pagar</button>' : ''}`);
+    `<div class="seg-g" role="group" aria-label="Período">${per}</div><button class="btn ghost sm" data-act="abrirDre">DRE gerencial</button><button class="btn ghost sm" data-act="finCsv">⬇ CSV</button>${C.can('financeiro:criar') ? '<button class="btn ghost sm" data-act="novaConta" data-v="Receber">+ A receber</button><button class="btn sm" data-act="novaConta" data-v="Pagar">+ A pagar</button>' : ''}`);
   const nome = (arr, blank) => k => k ? C.nm(arr, k) : blank;
   const charts = `<div class="fc-grid">
     ${card('Fluxo de caixa', `${M.n} meses · clique no mês`, fluxo(M), 'w2')}

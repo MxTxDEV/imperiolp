@@ -32,12 +32,17 @@ const fmtMoneyIn = v => (v == null || v === '' ? '' : String(v).replace('.', ','
 Object.assign(APP, { $, esc, brl, brlS, num, dt, todayISO, addDays, daysTo, pct, by, nm, initials, can, prog, isLate, low, COLOR, pill, bar, header, kpi, debounce, parseMoney, localISO });
 
 /* ---------- dados em cache ---------- */
-const REF = { empreendimentos: ['empreendimentos', 'nome'], obras: ['obras', 'nome'], fornecedores: ['fornecedores', 'nome'], clientes: ['clientes', 'nome'], materiais: ['materiais', 'nome'], users: ['usuarios', 'nome'], funcionarios: ['funcionarios', 'nome'], contratos: ['contratos', 'nome'] };
+const REF = { categoriasFin:['categorias','nome'], empreendimentos: ['empreendimentos', 'nome'], obras: ['obras', 'nome'], fornecedores: ['fornecedores', 'nome'], clientes: ['clientes', 'nome'], materiais: ['materiais', 'nome'], users: ['usuarios', 'nome'], funcionarios: ['funcionarios', 'nome'], contratos: ['contratos', 'nome'] };
 APP.refName = (ref, id) => { if (!id) return '—'; const m = REF[ref]; const r = m && APP.S ? by(APP.S[m[0]], id) : null; return r ? r[m[1]] : '—'; };
 APP.refOpts = ref => { const m = REF[ref]; return m && APP.S ? APP.S[m[0]].map(r => ({ v: r.id, l: r[m[1]] })) : []; };
 async function reload(silencioso) {
   const [S, al] = await Promise.all([API.get('/api/dataset'), API.get('/api/alertas')]);
   if (S.tiposImoveis && APP.META?.entidades.imoveis) APP.META.entidades.imoveis.campos.tipo.opcoes = S.tiposImoveis;
+  if (S.situacoesImoveis && APP.META?.entidades.imoveis) {
+    Object.assign(APP.META.entidades.imoveis.campos.status, {opcoes:S.situacoesImoveis, padrao:S.situacoesImoveis[0]});
+    const filtros = lst('imoveis').filtros;
+    if (!S.situacoesImoveis.includes(filtros.status)) delete filtros.status;
+  }
   APP.S = S; APP.alertas = al; return S;
 }
 APP.reload = reload;
@@ -126,6 +131,8 @@ async function openForm(ent, id, opts) {
   let reg = {};
   if (id) { try { reg = await API.get(`/api/${ent}/${id}`); } catch (e) { return falha(e); } } else for (const [k, d] of Object.entries(E.campos)) if (d.padrao !== undefined && !d.readonly) reg[k] = d.padrao; Object.assign(reg, !id && opts.valores);
   if(ent==='obras'&&!id) opts.ocultar=[...(opts.ocultar||[]),'tipoObra','planta'];
+  if(ent==='fornecedores') opts.opcoes={categoriaPadraoId:APP.opcoesCategorias('Despesa').map(c=>({v:c.id,l:c.nome}))};
+  if(ent==='categoriasFin') opts.opcoes={principalId:APP.S.categorias.filter(c=>!c.principalId && c.id!==id).map(c=>({v:c.id,l:c.nome}))};
   const campos = Object.entries(E.campos).filter(([k, d]) => !d.readonly && (id ? !d.virtual && !d.criarSo : true) && !(opts.ocultar || []).includes(k));
   const titulo = ent === 'obras' ? (id ? 'Editar obra' : 'Nova obra') : (id ? 'Editar ' : 'Novo(a) ') + E.rotulo.toLowerCase();
   const planta = ent === 'obras' && can('obras:ver') ? '<label class="full chk"><input id="abrirPlanta" type="checkbox"><span>Abrir planta da obra após salvar</span></label>' : '';
@@ -133,6 +140,10 @@ async function openForm(ent, id, opts) {
     `<button class="btn ghost" data-close>Cancelar</button><button class="btn" id="frmOk">Salvar</button>`, campos.length > 10);
   const fm = $('#frm'), anexos = ent==='imoveis'||ent==='veiculos' ? APP.editarAnexos(fm,reg,ent) : [], fotos = ent==='imoveis' ? APP.editarFotos(fm,reg) : null, socios = ent==='imoveis' && can('socios:ver') ? APP.editarSocios(fm,reg) : null, fotoMat = ent==='materiais' && APP.editarFotoMaterial ? APP.editarFotoMaterial(fm,reg) : null, ok = async () => {
     const b = $('#frmOk'); if (b.disabled) return; const dados = lerCampos(fm, E.campos, !id); if (socios && !socios(dados)) return; b.disabled = true; if (id) dados.versao = reg.versao; fotos?.(dados);
+    if (ent==='fornecedores' && dados.categoriaPadraoId==='__nova') {
+      dados.categoriaPadraoId=null;
+      dados.novaCategoria=fm.elements.novaCategoria.value;
+    }
     if (fm.elements.novoTipo && !fm.elements.novoTipo.disabled) dados.novoTipo = fm.elements.novoTipo.value;
     try { const r = id ? await API.put(`/api/${ent}/${id}`, dados) : await API.post(`/api/${ent}`, dados); if (fotoMat) { try { await fotoMat(id || r.id); } catch (e) { toast('O material foi salvo, mas a foto não: ' + (e.message || 'tente de novo.'), 'erro'); } } closeModal(); if (anexos.length) APP.documentosRegistro(ent, id || r.id, ent==='veiculos' ? (dados.placa || dados.codigo || 'Veículo') : dados.nome, anexos); await reload(); render(); toast(id ? 'Alterações salvas.' : 'Cadastro criado: ' + E.rotulo.toLowerCase() + '.'); if (opts.aoSalvar) opts.aoSalvar(r && r.id || id); if(fm.querySelector("#abrirPlanta:checked")) APP.planta(id||r.id); }
     catch (e) { b.disabled = false; if (e.status === 422 && Object.keys(e.erros).length) { mostrarErros(fm, e.erros); toast('Corrija os campos destacados.', 'erro'); } else falha(e); }
@@ -141,15 +152,57 @@ async function openForm(ent, id, opts) {
     APP.valoresImovel(fm);
     if (can('imoveis:criar')) APP.tipoImovel(fm);
   }
+  if(ent==='fornecedores'){
+    const campo=fm.elements.categoriaPadraoId;
+    if(can('financeiro:criar')){
+      campo.add(new Option('+ Nova categoria de despesa','__nova'));
+      campo.closest('label').insertAdjacentHTML('afterend','<label class="full" style="display:none">Nome da nova categoria de despesa<input name="novaCategoria" maxlength="80" placeholder="Ex. Materiais de construção"><span class="err" data-err="novaCategoria"></span></label>');
+      campo.onchange=()=>{fm.elements.novaCategoria.closest('label').style.display=campo.value==='__nova'?'':'none';};
+    }
+    for (const [k,titulo] of [['nome','Identificação'],['cep','Endereço'],['categoria','Atividade e contato']])
+      fm.elements[k].closest('label').insertAdjacentHTML('beforebegin',`<h3 class="full forn-secao">${titulo}</h3>`);
+  }
+  if (ent === 'categoriasFin') {
+    const tipo = fm.elements.tipo;
+    const ajustar = () => {
+      fm.elements.dreReceita.closest('label').hidden = tipo.value === 'Despesa';
+      for (const k of ['dreDespesa','apropriaObra']) fm.elements[k].closest('label').hidden = tipo.value === 'Receita';
+    };
+    const principal = fm.elements.principalId;
+    principal.options[0].textContent = 'Nenhuma (categoria principal)';
+    principal.onchange = () => {
+      const p = APP.S.categorias.find(c=>c.id===principal.value);
+      if (p) {
+        tipo.value = p.tipo;
+        fm.elements.dreReceita.value = p.dreReceita;
+        fm.elements.dreDespesa.value = p.dreDespesa;
+        ajustar();
+      }
+    };
+    tipo.onchange = ajustar;
+    ajustar();
+    fm.insertAdjacentHTML('beforeend','<p class="full sm mut">Em Receita e Despesa, a conta a receber registra receita e a conta a pagar registra despesa. Alterar um grupo da DRE atualiza também os períodos anteriores.</p>');
+  }
   $('#frmOk').onclick = ok; fm.onsubmit = e => { e.preventDefault(); ok(); };
 }
 APP.openForm = openForm;
+APP.categoriaFornecedor = id => APP.S.fornecedores.find(f=>f.id===id)?.categoriaPadraoId;
+APP.despesaFornecedor = (id,padrao,rotulo) => {
+  const opcoes=[{id:padrao,nome:rotulo}, ...APP.opcoesCategorias('Despesa')];
+  const atual=APP.categoriaFornecedor(id)||padrao;
+  return `<label class="full">Categoria de despesa<select name="catId">${opcoes.map(c=>`<option value="${esc(c.id)}" ${c.id===atual?'selected':''}>${esc(c.nome)}</option>`).join('')}</select><span class="err" data-err="catId"></span></label>`;
+};
+APP.categoriasPara = natureza => (APP.S.categorias || []).filter(c => c.tipo === natureza || c.tipo === 'Receita e Despesa');
+APP.opcoesCategorias = natureza => APP.categoriasPara(natureza).map(c=>({
+  ...c, nome:c.principalId ? APP.refName('categoriasFin',c.principalId)+' › '+c.nome : c.nome
+})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
 async function excluirRegistro(ent, id, nome) {
+  if (can('*') && ent === 'obras') return APP.excluirDefinitivo(ent,id);
   const E = APP.META.entidades[ent];
   confirmBox(`Excluir <b>${esc(nome)}</b>? Se houver registros ligados a ele, o sistema avisa e sugere arquivar.`, async () => {
     try { await API.del(`/api/${ent}/${id}`); await reload(); render(); toast('Excluído.'); }
     catch (e) {
-      if (e.status === 409 && e.data.vinculos) modal('Não dá para excluir', `<p>${esc(e.message.split(':')[0])}: este registro está ligado a:</p><ul class="vinc">${e.data.vinculos.map(v => `<li><b>${v.total}</b> ${esc(v.rotulo.toLowerCase())}</li>`).join('')}</ul>${e.data.podeArquivar ? '<p class="sm mut">Arquivar tira o registro das listas e dos formulários, mas preserva todo o histórico.</p>' : ''}`, `<button class="btn ghost" data-close>Fechar</button>${e.data.podeArquivar ? '<button class="btn" id="arqAgora">Arquivar em vez de excluir</button>' : ''}`);
+      if (e.status === 409 && e.data.vinculos) modal(can('*') ? 'Registros vinculados' : 'Não dá para excluir', `<p>${esc(e.message.split(':')[0])}: este registro está ligado a:</p><ul class="vinc">${e.data.vinculos.map(v => `<li><b>${v.total}</b> ${esc(v.rotulo.toLowerCase())}</li>`).join('')}</ul>${e.data.podeArquivar ? '<p class="sm mut">Arquivar tira o registro das listas e dos formulários, mas preserva todo o histórico.</p>' : ''}`, `<button class="btn ghost" data-close>Fechar</button>${can('*') ? `<button class="btn red" data-excluir="${esc(ent)}" data-registro="${esc(id)}">Revisar exclusão completa</button>` : ''}${e.data.podeArquivar ? '<button class="btn" id="arqAgora">Arquivar em vez de excluir</button>' : ''}`);
       else return falha(e);
       const b = $('#arqAgora'); if (b) b.onclick = async () => { closeModal(); await agir(() => API.post(`/api/${ent}/${id}/arquivar`), 'Registro arquivado.'); };
     }
@@ -170,7 +223,7 @@ APP.celula = celula;
 /** cfg: { ent, titulo, sub, cols:[k | {h,f}], filtros:[{k, label, ref|opcoes}], extra(row)->html de ações, acoesTopo, semNovo, onde:{...filtros fixos} } */
 async function listPage(cfg) {
   const ent = cfg.ent, E = APP.META.entidades[ent]; APP.lists[ent] = cfg; const st = lst(ent);
-  const query = Object.assign({ busca: APP.state.q, pagina: st.pagina, tamanho: 25, arquivados: E.arquivavel ? st.arq : undefined, ordem: st.ordem, dir: st.dir }, st.filtros, cfg.onde);
+  const query = Object.assign({ busca: APP.state.q, pagina: st.pagina, tamanho: cfg.tamanho || 25, arquivados: E.arquivavel ? st.arq : undefined, ordem: st.ordem, dir: st.dir }, st.filtros, cfg.onde);
   let r; try { r = await API.get('/api/' + ent, query); } catch (e) { return `<div class="card empty">${esc(e.message)}</div>`; }
   const cols = (cfg.cols || E.lista).map(c => typeof c === 'string' ? { k: c, h: E.campos[c].label, f: row => celula(ent, c, row), o: c } : c);
   const pode = a => can(E.modulo + ':' + a), paginas = Math.max(1, Math.ceil(r.total / r.tamanho));
@@ -195,11 +248,11 @@ document.addEventListener('change', e => { const s = e.target.closest('[data-lsf
 Object.assign(APP, { listState: lst });
 
 /* ---------- roteador e desenho ---------- */
-const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', 'Painel geral', 'painel'], ['casas', '🏠', 'Casas 70%', 'obras'], ['obras', '🏗️', 'Obras', 'obras'], ['empreendimentos', '🏢', 'Condomínios', 'empreendimentos'], ['imoveis', '🏠', 'Imóveis próprios', 'imoveis'], ['socios', '👥', 'Sócios', 'socios'], ['vendas', '🤝', 'Vendas e clientes', 'vendas'], ['vendas-material', '🧱', 'Vendas de material', 'vendasmat'], ['estoque', '📦', 'Estoque e insumos', 'estoque'], ['compras', '🛒', 'Compras', 'compras'], ['orcamentos', '🧮', 'Orçamentos', 'orcamentos'],
-  ['contratos', '📑', 'Contratos', 'contratos'], ['contas', '🧾', 'Contas a pagar/receber', 'financeiro'], ['financeiro', '💰', 'Financeiro', 'financeiro'], ['fiscal', '📃', 'Notas fiscais', 'fiscal'], ['folha', '👷', 'Folha', 'folha'], ['funcionarios', '🪪', 'Funcionários', 'funcionarios'], ['fornecedores', '🚚', 'Fornecedores', 'fornecedores'], ['frota', '🚙', 'Frota', 'frota'], ['tarefas', '✅', 'Tarefas', 'tarefas'], ['diario', '📓', 'Diário de obra', 'diario'], ['documentos', '📎', 'Documentos', 'documentos'], ['admin', '⚙️', 'Administração', 'admin'],
+const NAV = [['modulos', '🧩', 'Módulos', 'modulos'], ['dashboard', '📊', 'Painel geral', 'painel'], ['casas', '🏠', 'Casas', 'obras'], ['obras', '🏗️', 'Obras', 'obras'], ['empreendimentos', '🏢', 'Condomínios', 'empreendimentos'], ['imoveis', '🏠', 'Imóveis próprios', 'imoveis'], ['socios', '👥', 'Sócios', 'socios'], ['vendas', '🤝', 'Vendas e clientes', 'vendas'], ['vendas-material', '🧱', 'Vendas de material', 'vendasmat'], ['estoque', '📦', 'Estoque e insumos', 'estoque'], ['compras', '🛒', 'Compras', 'compras'], ['orcamentos', '🧮', 'Orçamentos', 'orcamentos'],
+  ['contratos', '📑', 'Contratos', 'contratos'], ['contas', '🧾', 'Contas a pagar/receber', 'financeiro'], ['financeiro', '💰', 'Financeiro', 'financeiro'], ['fiscal', '📃', 'Fiscal', 'fiscal'], ['folha', '👷', 'Folha', 'folha'], ['funcionarios', '🪪', 'Funcionários', 'funcionarios'], ['fornecedores', '🚚', 'Fornecedores', 'fornecedores'], ['frota', '🚙', 'Frota', 'frota'], ['tarefas', '✅', 'Tarefas', 'tarefas'], ['diario', '📓', 'Diário de obra', 'diario'], ['documentos', '📎', 'Documentos', 'documentos'], ['admin', '⚙️', 'Administração', 'admin'],
   ['clientes', '👥', 'Clientes', 'clientes'], ['unidades', '🏢', 'Unidades', 'empreendimentos'],
-  ['tipos-imoveis', '🏘️', 'Tipos de imóveis próprios', 'imoveis'], ['materiais', '📦', 'Materiais', 'estoque'],
-  ['categoriasFin', '🧾', 'Categorias financeiras', 'financeiro'], ['bancos', '🏦', 'Caixas e bancos', 'financeiro'],
+  ['situacoes-imoveis', '🏷️', 'Situações de imóveis próprios', 'imoveis'], ['tipos-imoveis', '🏘️', 'Tipos de imóveis próprios', 'imoveis'], ['materiais', '📦', 'Materiais', 'estoque'],
+  ['categoriasFin', '🧾', 'Categorias financeiras', 'financeiro'], ['bancos', '🏦', 'Caixas e bancos', 'financeiro'], ['formas', '💳', 'Formas de pagamento', 'financeiro'],
   ['operacoes-fiscais', '📃', 'Operações fiscais', 'fiscal:config'],
   ['usuarios', '👤', 'Usuários', 'admin:usuarios'], ['perfis', '🔑', 'Perfis de acesso', 'admin:perfis']];
 const visivel = ([, , , m]) => (m === 'modulos' ? true : m === 'admin' ? APP.ME.permissoes.includes('*') || APP.ME.permissoes.some(p => p.startsWith('admin:')) : can(m.includes(':') ? m : m + ':ver'));

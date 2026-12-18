@@ -396,3 +396,34 @@ test('modelos prontos do magicplan: plantas editáveis, com imagem, e modelo sal
     await a.fechar();
   }
 });
+
+test('Pavimentos preservam o térreo e descontam o vão da escada apenas no piso superior', () => {
+  const ground = rect(), upper = rect();
+  ground.items.push({ id: 'escada', kind: 'Escada', a: [1, 0.5], b: [2, 2.5], h: 3 });
+  assert.deepEqual(G.levels(ground), [ground]);
+  assert.deepEqual(G.levels({ ...ground, floors: [upper] }), [ground, upper]);
+  assert.throws(() => G.levels({ ...ground, floors: [{ ...upper, floors: [] }] }));
+  const m = G.floorModel(upper, ground);
+  assert.equal(m.landings.length, 1);
+  assert.ok(Math.abs(G.model(upper).totals['Útil (m²)'] - m.totals['Útil (m²)'] - 2) < 1e-6);
+  assert.equal(m.rooms[0].surfaces[0].length, 2);
+});
+
+test('Revisão valida todos os pisos e separa a execução de peças copiadas', async t => {
+  const api = await subir();
+  t.after(api.fechar);
+  const { admin, ok } = api, { obra } = await massa(api);
+  const url = '/api/plantas/' + obra, p = rect();
+  p.settings.manual = true;
+  p.floors = [structuredClone(p)];
+  const bad = structuredClone(p);
+  bad.floors[0].walls[0].h = -1;
+  assert.equal((await admin.put(url, { p: bad, rev: 0, seq: 0 })).status, 400);
+  await ok(admin.put(url, { p, rev: 0, seq: 0 }));
+  const id = G.model(p).pieces.find(e => e.wall).id;
+  await ok(admin.post(url + '/execucoes', { rev: 1, seq: 0, ids: ['1/' + id], feito: true }));
+  const saved = await ok(admin.get(url));
+  assert.deepEqual(saved.events.map(e => e.elemento), ['1/' + id]);
+  assert.deepEqual(saved.p.floors, p.floors);
+  assert.deepEqual(await ok(admin.get(url + '/versoes/1')), saved.p);
+});

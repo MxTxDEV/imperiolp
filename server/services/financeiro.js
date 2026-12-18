@@ -29,14 +29,16 @@ async function criarContas(ctx, d, interno) {
     if (!U.isDate(d.vencimento)) erros.vencimento = 'Informe o vencimento.';
     const competencia = d.competencia || U.hoje(); if (!U.isDate(competencia)) erros.competencia = 'Competência inválida.';
     const n = d.parcelas == null ? 1 : Number(d.parcelas); if (!Number.isInteger(n) || n < 1 || n > 60) erros.parcelas = 'Parcelas de 1 a 60.';
-    const cat = await checarRef('categoriasFin', d.catId, 'catId', erros); if (!d.catId) erros.catId = 'Escolha a categoria.';
-    if (cat && (cat.tipo === 'Despesa') !== (d.tipo === 'Pagar')) erros.catId = `A categoria "${cat.nome}" é de ${cat.tipo.toLowerCase()} e não combina com este lançamento.`;
+    const ctr = d.contratoId ? await q.one('SELECT * FROM contratos WHERE id = ?', d.contratoId) : null;
+    if (ctr?.fornId && d.tipo==='Pagar' && !d.fornId) d = {...d,fornId:ctr.fornId};
+    if (!d.catId && d.tipo==='Pagar' && d.fornId) d = {...d,catId:await require('./fornecedores').categoriaPadrao(d.fornId)};
+    const cat = await checarRef('categoriasFin', d.catId, 'catId', erros, !interno?.categoriaContratada); if (!d.catId) erros.catId = 'Escolha a categoria.';
+    if (cat && cat.tipo !== 'Receita e Despesa' && (cat.tipo === 'Despesa') !== (d.tipo === 'Pagar')) erros.catId = `A categoria "${cat.nome}" é de ${cat.tipo.toLowerCase()} e não combina com este lançamento.`;
     const obra = await checarRef('obras', d.obraId, 'obraId', erros); await checarRef('empreendimentos', d.empId, 'empId', erros);
     const passo = d.passoId ? await q.one('SELECT * FROM passos WHERE id = ?', d.passoId) : null; if (d.passoId && !passo) erros.passoId = 'Passo não encontrado.'; if (passo && d.obraId && passo.obraId !== d.obraId) erros.passoId = 'O passo é de outra obra.';
     await checarRef('fornecedores', d.fornId, 'fornId', erros); await checarRef('clientes', d.clienteId, 'clienteId', erros);
-    const ctr = d.contratoId ? await q.one('SELECT * FROM contratos WHERE id = ?', d.contratoId) : null;
     if (d.contratoId && !ctr) erros.contratoId = 'Contrato não encontrado.';
-    if(ctr&&!interno?.automatico&&await q.val('SELECT id FROM casas WHERE contrato=?',ctr.id))throw U.conflict('Cobranças automáticas de Casas 70%.');
+    if(ctr&&!interno?.automatico&&await q.val('SELECT id FROM casas WHERE contrato=?',ctr.id))throw U.conflict('Cobranças automáticas de Casas.');
     if (ctr) {
       if (ctr.status !== 'Vigente') erros.contratoId = `O contrato está "${ctr.status}"; só contratos vigentes recebem lançamentos.`;
       if (d.obraId && d.obraId !== ctr.obraId) erros.obraId = 'A obra não é a do contrato.';
@@ -72,13 +74,19 @@ async function liquidar(ctx, contaId, d) {
     const data = d.data || U.hoje(); if (!U.isDate(data)) erros.data = 'Data inválida.'; else if (data > U.hoje()) erros.data = 'Não dá para registrar baixa com data futura.';
     const par = k => { const v = d[k] == null || d[k] === '' ? 0 : d[k]; if (!U.isMoney(v) || v < 0) { erros[k] = 'Valor inválido.'; return 0; } return U.toC(v); };
     const descontoC = par('desconto'), jurosC = par('juros'), multaC = par('multa');
-    if(descontoC && await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',contaId))throw U.bad('Casas 70% exige recebimento integral.');
+    if(descontoC && await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',contaId))throw U.bad('O contrato da casa exige recebimento integral.');
     if (!erros.valor && descontoC > valorC) erros.desconto = 'O desconto não pode ser maior que o valor baixado.';
-    const bancoId = d.bancoId || 'banco_caixa'; const banco = await q.one('SELECT id, ativo FROM bancos WHERE id = ?', bancoId); if (!banco || !banco.ativo) erros.bancoId = 'Conta de caixa/banco inválida.';
+    const forma = String(d.forma || '').trim();
+    if (forma.length > 120) throw U.invalid({ forma:'Use até 120 caracteres.' });
+    const cadastro = forma && await q.one('SELECT nome,bancoId FROM formasPagamento WHERE lower(nome)=lower(?)',forma);
+    if (cadastro && !cadastro.bancoId && !d.bancoId) throw U.invalid({ bancoId:'Selecione a conta utilizada nesta baixa.' });
+    if (cadastro?.bancoId && d.bancoId && cadastro.bancoId !== d.bancoId)
+      throw U.invalid({ bancoId:'A conta não corresponde à forma de pagamento.' });
+    const bancoId = cadastro?.bancoId || d.bancoId || 'banco_caixa'; const banco = await q.one('SELECT id, ativo FROM bancos WHERE id = ?', bancoId); if (!banco || !banco.ativo) erros.bancoId = 'Conta de caixa/banco inválida.';
     if (Object.keys(erros).length) throw U.invalid(erros);
     const id = U.newId('liq'), caixaC = valorC - descontoC + jurosC + multaC;
     await q.run('INSERT INTO liquidacoes (id, contaId, data, valorC, descontoC, jurosC, multaC, caixaC, forma, bancoId, doc, obs, criadoEm, criadoPor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, contaId, data, valorC, descontoC, jurosC, multaC, caixaC, String(d.forma || '').slice(0, 40), bancoId, String(d.doc || '').slice(0, 60), String(d.obs || '').slice(0, 300), U.nowIso(), ctx.user.id);
+      id, contaId, data, valorC, descontoC, jurosC, multaC, caixaC, cadastro?.nome || forma, bancoId, String(d.doc || '').slice(0, 60), String(d.obs || '').slice(0, 300), U.nowIso(), ctx.user.id);
     await audit(ctx, 'baixar', 'contas', contaId, `Baixa de ${money(valorC).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} em "${c.descricao}"`, null, { liquidacaoId: id, valor: money(valorC), desconto: money(descontoC), juros: money(jurosC), multa: money(multaC) });
     return id;
   });
@@ -93,10 +101,11 @@ async function estornarLiquidacao(ctx, id, motivo) {
     await audit(ctx, 'estornar', 'contas', l.contaId, `Estorno de baixa em "${l.descricao}": ${motivo}`, { liquidacaoId: id, valor: money(l.valorC) });
   });
 }
-async function cancelarConta(ctx, id, motivo, silencioso) {
+async function cancelarConta(ctx, id, motivo, silencioso, viaFiscal = false) {
   return tx(async () => {
-    if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas 70%.');
+    if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
+    if (c.notaEntrada && !viaFiscal) throw U.conflict('Estorne as parcelas juntas em Fiscal → Recebidas.');
     if (c.status === 'Cancelada') { if (silencioso) return; throw U.conflict('A conta já está cancelada.'); }
     if (await q.val('SELECT COUNT(*) FROM liquidacoes WHERE contaId = ? AND estornadaEm IS NULL', id)) throw U.conflict('Há baixas vigentes nesta conta. Estorne as baixas antes de cancelar.');
     motivo = String(motivo || '').trim(); if (motivo.length < 3 && !silencioso) throw U.invalid({ motivo: 'Informe o motivo do cancelamento.' });
@@ -107,15 +116,16 @@ async function cancelarConta(ctx, id, motivo, silencioso) {
 const EDITAVEIS_SEMPRE = ['descricao', 'doc', 'obs', 'vencimento', 'competencia', 'catId', 'obraId', 'empId', 'passoId'];
 async function atualizarConta(ctx, id, d) {
   return tx(async () => {
-    if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas 70%.');
+    if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
     if (+d.versao !== c.versao) throw U.conflict('Esta conta foi alterada por outra pessoa. Recarregue.', { versaoAtual: c.versao });
     if (c.status === 'Cancelada') throw U.conflict('Conta cancelada não pode ser alterada.');
+    if (c.notaEntrada && d.valor != null && U.toC(d.valor) !== c.valorC) throw U.conflict('O valor desta parcela vem da nota recebida.');
     const temBaixa = await q.val('SELECT COUNT(*) FROM liquidacoes WHERE contaId = ? AND estornadaEm IS NULL', id) > 0, erros = {}, set = {};
     for (const k of EDITAVEIS_SEMPRE) if (k in d) set[k] = d[k] === '' ? null : d[k];
     if ('descricao' in set && String(set.descricao || '').trim().length < 2) erros.descricao = 'Descreva o lançamento.';
     if ('vencimento' in set && !U.isDate(set.vencimento)) erros.vencimento = 'Data inválida.'; if ('competencia' in set && !U.isDate(set.competencia)) erros.competencia = 'Data inválida.';
-    if ('catId' in set) { const cat = await q.one('SELECT * FROM categoriasFin WHERE id = ?', set.catId); if (!cat) erros.catId = 'Categoria inválida.'; else if ((cat.tipo === 'Despesa') !== (c.tipo === 'Pagar')) erros.catId = 'Categoria de tipo diferente.'; }
+    if ('catId' in set) { const cat = await q.one('SELECT * FROM categoriasFin WHERE id = ?', set.catId); if (!cat || (!cat.ativo && set.catId !== c.catId)) erros.catId = 'Categoria inválida.'; else if (cat.tipo !== 'Receita e Despesa' && (cat.tipo === 'Despesa') !== (c.tipo === 'Pagar')) erros.catId = 'Categoria de tipo diferente.'; }
     if ('obraId' in set && set.obraId && !await q.one('SELECT 1 FROM obras WHERE id = ?', set.obraId)) erros.obraId = 'Obra inválida.'; if ('empId' in set && set.empId && !await q.one('SELECT 1 FROM empreendimentos WHERE id = ?', set.empId)) erros.empId = 'Empreendimento inválido.';
     if ('valor' in d) {
       if (temBaixa) erros.valor = 'Há baixas vigentes: estorne antes de mudar o valor.'; else if (c.parcelas > 1 && (c.vendaId || c.pedidoId || c.medicaoId || c.folhaId)) erros.valor = 'O valor deste título vem de outra operação.';
@@ -134,8 +144,8 @@ function paraApi(r) {
     catId: r.catId, catNome: r.catNome, obraId: r.obraId, obraNome: r.obraNome, empId: r.empId, passoId: r.passoId, contratoId: r.contratoId, medicaoId: r.medicaoId, fornId: r.fornId, fornNome: r.fornNome,
     clienteId: r.clienteId, clienteNome: r.clienteNome, vendaId: r.vendaId, pedidoId: r.pedidoId, folhaId: r.folhaId, parcela: r.parcela, parcelas: r.parcelas, doc: r.doc, obs: r.obs, status: r.status, situacao: r.situacao, versao: r.versao, motivoCancelamento: r.motivoCancelamento };
 }
-const BASE_SELECT = `SELECT c.*, ${PAGO_SQL} AS pagoC, ${SITUACAO_SQL} AS situacao, cat.nome AS catNome, o.nome AS obraNome, f.nome AS fornNome, cl.nome AS clienteNome
-  FROM contas c JOIN categoriasFin cat ON cat.id = c.catId LEFT JOIN obras o ON o.id = c.obraId LEFT JOIN fornecedores f ON f.id = c.fornId LEFT JOIN clientes cl ON cl.id = c.clienteId`;
+const BASE_SELECT = `SELECT c.*, ${PAGO_SQL} AS pagoC, ${SITUACAO_SQL} AS situacao, concat_ws(' › ',pai.nome,cat.nome) AS catNome, o.nome AS obraNome, f.nome AS fornNome, cl.nome AS clienteNome
+  FROM contas c JOIN categoriasFin cat ON cat.id = c.catId LEFT JOIN categoriasFin pai ON pai.id=cat.principalId LEFT JOIN obras o ON o.id = c.obraId LEFT JOIN fornecedores f ON f.id = c.fornId LEFT JOIN clientes cl ON cl.id = c.clienteId`;
 async function listarContas(query) {
   const where = [], p = { hoje: U.hoje() }; let i = 0; const add = (sql, v) => { const k = 'p' + i++; where.push(sql.replace('?', '@' + k)); p[k] = v; };
   if (['Pagar', 'Receber'].includes(query.tipo)) add('c.tipo = ?', query.tipo);

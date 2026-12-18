@@ -32,7 +32,7 @@ const ENTIDADES = {
       cno: T('CNO da obra', { max: 30 }), cib: T('CIB', { max: 30 }),
       tipo: { t: 'enum', label: 'Tipo', catalogo: require('./services/tipos-imoveis').listar, obrig: 1, padrao: 'Terreno' },
       referencia: T('Referência', { max: 100 }),
-      status: { t: 'enum', label: 'Situação', opcoes: ['Disponível', 'Em uso', 'Alugado', 'Em obras', 'À venda', 'Vendido'], padrao: 'Disponível' },
+      status: { t: 'enum', label: 'Situação', catalogo: require('./services/situacoes-imoveis').listar, obrig: 1 },
       participacaoEmpresa: { t: 'num', label: 'Participação da empresa (%)', readonly: 1, perm: 'socios:ver' },
       proprietario: T('Titular / proprietário', { max: 140 }), inscricao: T('Inscrição imobiliária / IPTU', { max: 100 }),
       cep: { t: 'cep', label: 'CEP' }, endereco: T('Endereço', { max: 200, full: 1 }), bairro: T('Bairro', { max: 80 }), cidade: T('Cidade', { max: 80 }), uf: { t: 'uf', label: 'UF' },
@@ -91,10 +91,16 @@ const ENTIDADES = {
   fornecedores: {
     prefixo: 'frn', tabela: 'fornecedores', modulo: 'fornecedores', rotulo: 'Fornecedor', plural: 'Fornecedores', titulo: 'nome', arquivavel: true,
     campos: {
-      nome: T('Razão social / nome', { obrig: 1, max: 140, full: 1 }), documento: { t: 'cpfcnpj', label: 'CPF / CNPJ' }, categoria: T('Categoria', { max: 60 }),
+      nome: T('Razão social / nome', { obrig: 1, max: 140, full: 1 }), fantasia:T('Nome fantasia',{max:140}), documento: { t: 'cpfcnpj', label: 'CPF / CNPJ' }, ie:T('Inscrição estadual',{max:30}),
+      categoriaPadraoId:{t:'ref',label:'Categoria padrão de despesa',ref:'categoriasFin'},
+      cep:{t:'cep',label:'CEP'},endereco:T('Logradouro',{max:180}),numero:T('Número',{max:60}),complemento:T('Complemento',{max:120}),
+      bairro:T('Bairro',{max:100}),cidade:T('Cidade',{max:100}),uf:{t:'uf',label:'Estado (UF)'},pais:T('País',{max:80}),
+      categoria: T('Ramo de atividade', { max: 60 }),
       prazo: { t: 'int', label: 'Prazo de entrega (dias)', min: 0, max: 365, padrao: 0 }, telefone: { t: 'phone', label: 'Telefone' }, email: { t: 'email', label: 'E-mail' }, contato: T('Pessoa de contato', { max: 80 }),
+      obs:{t:'textarea',label:'Observações',max:2000,full:1},
     },
-    lista: { cols: ['nome', 'documento', 'categoria', 'prazo', 'telefone', 'email'], busca: ['nome', 'documento', 'categoria', 'email'], ordem: 'nome' },
+    validar:require('./services/fornecedores').validar,
+    lista: { cols: ['nome','fantasia','documento','categoriaPadraoId','categoria','prazo','telefone','email'], busca: ['nome','fantasia','cidade','documento','categoria','email'], ordem: 'nome' },
     vinculos: [vf('materiais', 'fornId', 'Materiais'), vf('pedidos', 'fornId', 'Pedidos de compra'), vf('contas', 'fornId', 'Contas a pagar'), vf('contratos', 'fornId', 'Contratos'), vf('movimentacoes', 'fornId', 'Movimentações de estoque')],
   },
   veiculos: {
@@ -180,8 +186,8 @@ const ENTIDADES = {
     lista: { cols: ['nome', 'matricula', 'empId', 'tipoObra', 'orcamento', 'inicio', 'previsao', 'resp'], busca: ['nome', 'matricula', 'cno', 'cib', 'resp', 'endereco'], ordem: 'nome' },
     vinculos: [vf('passos', 'obraId', 'Passos'), vf('contratos', 'obraId', 'Contratos'), vf('contas', 'obraId', 'Contas financeiras'), vf('movimentacoes', 'obraId', 'Movimentações de estoque'), vf('funcionarios', 'obraId', 'Funcionários alocados'), vf('tarefas', 'obraId', 'Tarefas'), vf('diario', 'obraId', 'Diário de obra'), vf('pedidos', 'obraId', 'Pedidos de compra'), vf('folhaItens', 'obraId', 'Itens de folha'), vf('alocacoes', 'obraId', 'Histórico de alocações'), vf('veiculos', 'obraId', 'Veículos alocados')],
     async validar(d,atual,ctx) { const e = {};
-      if(d.tipoObra==='Placas' && atual?.tipoObra!=='Placas' && !ctx.casa && !ctx.exemplo) throw U.bad('Inicie a planta em Obras → Casas 70%.');
-      if(atual && await q.val('SELECT id FROM casas WHERE obra=?',atual.id) && ((d.tipoObra && d.tipoObra!=='Placas') || (d.orcamentoC!=null && d.orcamentoC!==atual.orcamentoC)))throw U.bad('Tipo e orçamento vinculados a Casas 70%.');
+      if(d.tipoObra==='Placas' && atual?.tipoObra!=='Placas' && !ctx.casa && !ctx.exemplo) throw U.bad('Inicie a planta em Obras → Casas.');
+      if(atual && await q.val('SELECT id FROM casas WHERE obra=?',atual.id) && ((d.tipoObra && d.tipoObra!=='Placas') || (d.orcamentoC!=null && d.orcamentoC!==atual.orcamentoC)))throw U.bad('Tipo e orçamento vinculados a Casas.');
       if (d.inicio && d.previsao && d.previsao < d.inicio) e.previsao = 'A previsão de término não pode ser antes do início.'; return e; },
     decorar: (itens) => require('./services/obras').decorarObras(itens),
     async depois(id, atual, d, virt, ctx) { if (virt.usarModelo) await require('./services/obras').modeloPadrao(ctx, id, true); },
@@ -193,11 +199,11 @@ const ENTIDADES = {
       fornId: { t: 'ref', ref: 'fornecedores', label: 'Fornecedor cadastrado' }, tipo: { t: 'enum', label: 'Tipo', opcoes: ['Empreitada', 'Fornecimento', 'Serviço', 'Projeto', 'Locação', 'Outro'], padrao: 'Empreitada' },
       status: { t: 'enum', label: 'Situação', opcoes: ['Rascunho', 'Vigente', 'Encerrado', 'Rescindido'], padrao: 'Vigente' },
       valor: { t: 'money', label: 'Valor do contrato (R$)', padrao: 0 }, inicio: { t: 'date', label: 'Início' }, fim: { t: 'date', label: 'Término' },
-      retencaoPct: { t: 'num', label: 'Retenção nas medições (%)', min: 0, max: 100, padrao: 0 }, obs: T('Observações', { max: 500, full: 1 }),
+      retencaoPct: { t: 'num', label: 'Retenção nas medições (%)', min: 0, max: 100, padrao: 0 }, obs: T('Observações', { max: 1100, full: 1 }),
     },
     lista: { cols: ['nome', 'obraId', 'empresa', 'tipo', 'status', 'valor', 'inicio', 'fim'], busca: ['nome', 'empresa'], ordem: 'nome' },
     vinculos: [vf('contas', 'contratoId', 'Contas financeiras'), vf('medicoes', 'contratoId', 'Medições')],
-    async validar(d, atual) { const e = {}; if(atual&&await q.val('SELECT id FROM casas WHERE contrato=?',atual.id))throw U.conflict('Contrato vinculado a Casas 70%.'); if (d.inicio && d.fim && d.fim < d.inicio) e.fim = 'O término não pode ser antes do início.'; if (atual && d.valorC !== undefined) { const comp = await q.val("SELECT COALESCE(SUM(valorC),0) FROM contas WHERE contratoId = ? AND status = 'Aberta'", atual.id); if (d.valorC < comp) e.valor = `O valor não pode ficar abaixo do que já foi lançado (${U.fromC(comp).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}).`; } return e; },
+    async validar(d, atual) { const e = {}; if(atual&&await q.val('SELECT id FROM casas WHERE contrato=?',atual.id))throw U.conflict('Contrato vinculado a Casas.'); if (d.inicio && d.fim && d.fim < d.inicio) e.fim = 'O término não pode ser antes do início.'; if (atual && d.valorC !== undefined) { const comp = await q.val("SELECT COALESCE(SUM(valorC),0) FROM contas WHERE contratoId = ? AND status = 'Aberta'", atual.id); if (d.valorC < comp) e.valor = `O valor não pode ficar abaixo do que já foi lançado (${U.fromC(comp).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}).`; } return e; },
     decorar: (itens) => require('./services/contratos').decorarContratos(itens),
   },
   tarefas: {
@@ -221,14 +227,56 @@ const ENTIDADES = {
   },
   categoriasFin: {
     prefixo: 'cat', tabela: 'categoriasFin', modulo: 'financeiro', rotulo: 'Categoria financeira', plural: 'Categorias financeiras', titulo: 'nome', arquivavel: true,
-    campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Tipo', opcoes: ['Receita', 'Despesa'], obrig: 1, criarSo: 1 }, apropriaObra: { t: 'bool', label: 'Entra no custo da obra' } },
-    lista: { cols: ['nome', 'tipo', 'apropriaObra'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('contas', 'catId', 'Contas financeiras')],
-    podeArquivar: r => (r.id.startsWith('cat_') && ['cat_venda', 'cat_vendamat', 'cat_estoque', 'cat_folha', 'cat_empreit'].includes(r.id) ? 'Categoria usada pelo próprio sistema.' : null),
+    campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Natureza', opcoes: ['Receita', 'Despesa', 'Receita e Despesa'], obrig: 1 },
+      principalId: {t:'ref', label:'Categoria principal', ref:'categoriasFin'},
+      dreReceita: { t:'enum', label:'Grupo DRE de receita', opcoes:['Receitas sem grupo','Receita Operacional Bruta','Receita Financeira','Outras Receitas','Não Exibir no DRE'], padrao:'Receitas sem grupo', obrig:1 },
+      dreDespesa: { t:'enum', label:'Grupo DRE de despesa', opcoes:['Despesas sem grupo','Deduções da Receita','Custos','Despesas Operacionais','Despesas Financeiras','Outras Despesas','Não Exibir no DRE'], padrao:'Despesas sem grupo', obrig:1 },
+      apropriaObra: { t: 'bool', label: 'Incluir despesas no custo da obra' } },
+    async validar(d, atual) {
+      if (atual?.interna) throw U.conflict('Categoria reservada ao sistema.');
+      const pai = 'principalId' in d ? d.principalId : atual?.principalId;
+      const tipo = d.tipo || atual?.tipo;
+      if (pai) {
+        const p = await q.one('SELECT * FROM categoriasFin WHERE id=?', pai);
+        if (!p || p.principalId || p.interna || !p.ativo || pai === atual?.id)
+          return {principalId:'Escolha uma categoria principal ativa.'};
+        if (p.tipo !== 'Receita e Despesa' && p.tipo !== tipo)
+          return {tipo:'A natureza deve ser compatível com a categoria principal.'};
+        if (!atual) {
+          if (d.dreReceita === 'Receitas sem grupo') d.dreReceita = p.dreReceita;
+          if (d.dreDespesa === 'Despesas sem grupo') d.dreDespesa = p.dreDespesa;
+        }
+      }
+      if (atual && (pai || tipo !== atual.tipo)) {
+        const filhas = await q.all('SELECT tipo FROM categoriasFin WHERE principalId=?',atual.id);
+        if (pai && filhas.length) return {principalId:'Esta categoria já tem subcategorias.'};
+        if (tipo !== 'Receita e Despesa' && filhas.some(f=>f.tipo!==tipo))
+          return {tipo:'A natureza precisa atender às subcategorias vinculadas.'};
+      }
+      if (!atual || !['Receita','Despesa'].includes(d.tipo) || d.tipo === atual.tipo) return;
+      if (d.tipo==='Receita' && await q.val('SELECT 1 FROM fornecedores WHERE categoriaPadraoId=?',atual.id))
+        return {tipo:'Categoria padrão de fornecedor. Mantenha a natureza de despesa ou altere o fornecedor.'};
+      const contrario = d.tipo === 'Receita' ? 'Pagar' : 'Receber';
+      const fixas = contrario === 'Pagar' ? ['cat_estoque','cat_folha','cat_empreit','cat_outrasdsp'] : ['cat_venda','cat_vendamat'];
+      if (fixas.includes(atual.id) || await q.val('SELECT 1 FROM contas WHERE catId=? AND tipo=? LIMIT 1',atual.id,contrario))
+        return {tipo:'Há lançamentos ou rotinas que usam a outra natureza. Selecione Receita e Despesa.'};
+    },
+    lista: { cols: ['nome', 'tipo', 'apropriaObra'], csv: ['nome','principalId','tipo','dreReceita','dreDespesa','apropriaObra'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('contas', 'catId', 'Contas financeiras'),vf('categoriasFin','principalId','Subcategorias')],
+    async podeArquivar(r) {
+      if (await q.val('SELECT 1 FROM fornecedores WHERE categoriaPadraoId=?',r.id)) return 'Altere a categoria padrão dos fornecedores vinculados antes de arquivar.';
+      if (r.interna || ['cat_venda','cat_vendamat'].includes(r.id)) return 'Categoria usada pelo próprio sistema.';
+      if (await q.val('SELECT 1 FROM categoriasFin WHERE principalId=? AND ativo=1',r.id)) return 'Arquive primeiro as subcategorias.';
+    },
+    async podeRestaurar(r) {
+      if (r.principalId && !await q.val('SELECT 1 FROM categoriasFin WHERE id=? AND ativo=1',r.principalId)) return 'Restaure primeiro a categoria principal.';
+      if (await q.val('SELECT 1 FROM categoriasFin WHERE lower(nome)=lower(?) AND ativo=1 AND NOT interna',r.nome)) return 'Já existe uma categoria ativa com este nome.';
+    },
+    aoExcluir(r) { if (r.interna || ['cat_venda','cat_vendamat'].includes(r.id)) throw U.conflict('Categoria usada pelo próprio sistema.'); },
   },
   bancos: {
     prefixo: 'bco', tabela: 'bancos', modulo: 'financeiro', rotulo: 'Conta (caixa/banco)', plural: 'Caixas e bancos', titulo: 'nome', arquivavel: true,
     campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Tipo', opcoes: ['Caixa', 'Banco'], padrao: 'Banco' }, saldoInicial: { t: 'money', label: 'Saldo inicial (R$)', padrao: 0, criarSo: 1 } },
-    lista: { cols: ['nome', 'tipo', 'saldoInicial'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('liquidacoes', 'bancoId', 'Baixas')],
+    lista: { cols: ['nome', 'tipo', 'saldoInicial'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('liquidacoes', 'bancoId', 'Baixas'), vf('formasPagamento', 'bancoId', 'Formas de pagamento')],
     podeArquivar: r => (r.id === 'banco_caixa' ? 'O Caixa é usado pelo sistema.' : null),
   },
 };

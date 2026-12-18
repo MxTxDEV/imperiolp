@@ -43,7 +43,7 @@ async function aprovarMedicao(ctx, id, d) {
   return tx(async () => {
     const m = await q.one('SELECT * FROM medicoes WHERE id = ?', id); if (!m) throw U.notFound('Medição não encontrada.'); if (m.status !== 'Rascunho') throw U.conflict('Só medição em rascunho pode ser aprovada.');
     const c = await contrato(m.contratoId), venc = (d && d.vencimento) || m.vencimento; if (!U.isDate(venc)) throw U.invalid({ vencimento: 'Informe o vencimento do pagamento.' });
-    const [contaId] = await fin.criarContas(ctx, { tipo: 'Pagar', descricao: `Medição nº ${m.numero} — ${c.nome}`, valor: U.fromC(m.valorBrutoC - m.retencaoC - m.descontoC), vencimento: venc, competencia: m.data, catId: (d && d.catId) || 'cat_empreit', obraId: c.obraId, contratoId: c.id, medicaoId: m.id, fornId: c.fornId, origemChave: 'med:' + m.id });
+    const [contaId] = await fin.criarContas(ctx, { tipo: 'Pagar', descricao: `Medição nº ${m.numero} — ${c.nome}`, valor: U.fromC(m.valorBrutoC - m.retencaoC - m.descontoC), vencimento: venc, competencia: m.data, catId: d?.catId || await require('./fornecedores').categoriaPadrao(c.fornId) || 'cat_empreit', obraId: c.obraId, contratoId: c.id, medicaoId: m.id, fornId: c.fornId, origemChave: 'med:' + m.id });
     await q.run("UPDATE medicoes SET status = 'Aprovada', vencimento = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ?", venc, U.nowIso(), ctx.user.id, id);
     await audit(ctx, 'aprovar', 'medicoes', id, `Medição nº ${m.numero} aprovada: gera conta a pagar`); return contaId;
   });

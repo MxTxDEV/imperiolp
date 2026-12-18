@@ -105,6 +105,7 @@ async function atualizar(def, id, corpo, ctx) {
 async function arquivar(def, id, ctx, restaurar) {
   return tx(async () => {
     const atual = await lerRegra(def, id); if (!atual) throw U.notFound(); if (!def.arquivavel) throw U.bad('Este cadastro não pode ser arquivado.');
+    if (restaurar && def.podeRestaurar) { const m = await def.podeRestaurar(atual); if (m) throw U.conflict(m); }
     if (!restaurar && def.podeArquivar) { const m = await def.podeArquivar(atual); if (m) throw U.conflict(m); }
     await q.run(`UPDATE ${def.tabela} SET ativo = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ?`, restaurar ? 1 : 0, U.nowIso(), ctx.user.id, id);
     await audit(ctx, restaurar ? 'restaurar' : 'arquivar', def.nome, id, `${def.rotulo} ${restaurar ? 'restaurado' : 'arquivado'}: ${atual[def.titulo] ?? id}`);
@@ -123,19 +124,26 @@ async function excluir(def, id, ctx) {
 /** Listagem paginada no servidor, com busca e filtros. */
 async function listar(def, query, user, semPaginar) {
   const where = [], params = [];
+  if (def.tabela === 'categoriasFin') where.push('NOT t.interna');
   const arq = query.arquivados || '0';
   if (def.arquivavel) { if (arq === '0') where.push('t.ativo = 1'); else if (arq === '1') where.push('t.ativo = 0'); }
   const busca = String(query.busca || '').trim();
   if (busca) { const like = '%' + busca.replace(/[%_\\]/g, m => '\\' + m) + '%'; where.push('(' + def.lista.busca.map(c => `t.${c} LIKE ? ESCAPE '\\'`).join(' OR ') + ')'); def.lista.busca.forEach(() => params.push(like)); }
   for (const [k, d] of Object.entries(def.campos)) {
-    if (query[k] !== undefined && query[k] !== '' && ['enum', 'ref', 'bool'].includes(d.t)) { where.push(`t.${col(k, d)} = ?`); params.push(d.t === 'bool' ? (query[k] === 'true' || query[k] === '1' ? 1 : 0) : query[k]); }
+    if (query[k] !== undefined && query[k] !== '' && ['enum', 'ref', 'bool'].includes(d.t)) {
+      if (def.tabela === 'categoriasFin' && k === 'tipo' && ['Receita','Despesa'].includes(query[k]))
+        where.push("(t.tipo = ? OR t.tipo = 'Receita e Despesa')");
+      else where.push(`t.${col(k, d)} = ?`);
+      params.push(d.t === 'bool' ? (query[k] === 'true' || query[k] === '1' ? 1 : 0) : query[k]); }
     if (d.t === 'date') { if (U.isDate(query[k + '_de'])) { where.push(`t.${k} >= ?`); params.push(query[k + '_de']); } if (U.isDate(query[k + '_ate'])) { where.push(`t.${k} <= ?`); params.push(query[k + '_ate']); } }
   }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const permitidos = Object.entries(def.campos).filter(([, d]) => !d.virtual).map(([k, d]) => col(k, d)).concat(['criadoEm', 'atualizadoEm']);
   const ordemCol = permitidos.includes(query.ordem) || permitidos.includes(String(query.ordem || '') + 'C') ? (permitidos.includes(query.ordem) ? query.ordem : query.ordem + 'C') : (def.lista.ordem || 'nome');
   const dDef = Object.entries(def.campos).find(([k, d]) => col(k, d) === ordemCol), numerica = dDef && ['int', 'num', 'money', 'bool'].includes(dDef[1].t);
-  const ordenaPor = numerica || ordemCol === 'criadoEm' || ordemCol === 'atualizadoEm' ? `t.${ordemCol}` : `lower(t.${ordemCol}::text)`;
+  const ordenaPor = def.tabela === 'categoriasFin' && !query.ordem ?
+    'coalesce((SELECT p.ordemPlano FROM categoriasFin p WHERE p.id=t.principalId),t.ordemPlano), coalesce(t.principalId,t.id), t.principalId IS NOT NULL, t.ordemPlano, lower(t.nome)' :
+    numerica || ordemCol === 'criadoEm' || ordemCol === 'atualizadoEm' ? `t.${ordemCol}` : `lower(t.${ordemCol}::text)`;
   const dir = String(query.dir).toLowerCase() === 'desc' ? 'DESC' : 'ASC';
   const total = await q.val(`SELECT COUNT(*) FROM ${def.tabela} t ${w}`, ...params);
   const tam = semPaginar ? 100000 : Math.min(200, Math.max(1, parseInt(query.tamanho) || 50)), pag = Math.max(1, parseInt(query.pagina) || 1);

@@ -14,11 +14,14 @@
     "test:e2e": "node tests/e2e/smoke.e2e.js"
   },
   "dependencies": {
+    "@sinete/da": "0.4.0",
     "fflate": "^0.8.3",
     "jpeg-js": "^0.4.4",
+    "node-forge": "^1.4.5",
     "pdfjs-dist": "^5.4.624",
     "pg": "^8.23.1",
     "polygon-clipping": "^0.15.7",
+    "saxes": "^6.0.0",
     "three": "^0.180.0"
   },
   "devDependencies": {

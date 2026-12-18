@@ -91,6 +91,7 @@ function prancha(pg, p, m) {
   }
   for (const item of [
     ...p.items,
+    ...(m.landings || []),
     ...m.pieces.filter((e) => e.item?.kind === 'Pilar' && !p.items.includes(e.item)).map((e) => e.item),
   ]) {
     if (['Telhado', 'Texto'].includes(item.kind)) continue;
@@ -100,6 +101,7 @@ function prancha(pg, p, m) {
     }
     const [a, b, A, B] = G.bounds([item.a, item.b]);
     pg.rect(px(a), py(b), (A - a) * k, (B - b) * k, { stroke: mut, fill: item.kind === 'Pilar' ? mut : null });
+    if (item.kind === 'Escada') label(m.landings.includes(item) ? 'Desce' : 'Sobe', px((a+A)/2), py((b+B)/2), 7);
   }
   const h = py(y) - 34,
     v = px(X) + 36;
@@ -140,7 +142,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
     pg.rect(0, 73, 595.28, 3, { fill: '#d4a84b' });
     pg.imagem(logo, 34, 15, 60, 42);
     txt(empresa, 102, 35, 13, true, white, 260);
-    txt('CASAS 70%    /    OBRAS DE PLACAS', 102, 51, 8, true, '#f1cf84');
+    txt(d.modalidade.toUpperCase() + '    /    OBRAS DE PLACAS', 102, 51, 8, true, '#f1cf84');
     txt(title.toUpperCase(), 559, 34, 10, true, white, 185, 'right');
     txt(ref, 559, 50, 9, false, white, 180, 'right');
     y = 110;
@@ -172,6 +174,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
     campo('Obra', r.nome);
     campo('Cliente', d.cliente);
     campo('Contrato', d.contrato);
+    campo('Adicionais contratados', d.adicionais);
     campo('Posição financeira', money(d.total) + ' contratados');
     for (const [i, c] of interno.contas.entries())
       linha(
@@ -197,18 +200,20 @@ function gerar({ r, d, p, empresa, valores, interno }) {
       if (nome || h?.obs) campo('Registro', [nome, h?.obs].filter(Boolean).join(' · '));
     });
   } else {
-    const m = G.model(p);
+    const models = G.levels(p).map((floor, i, floors) => G.floorModel(floor, floors[i - 1]));
+    const m = models[0];
+    const sum = key => models.reduce((s, v) => s + v.totals[key], 0);
     txt(r.nome, 36, 113, 21, true);
     txt('Cliente · ' + d.cliente, 36, 140, 11, false, mut, 325);
     txt(d.emissao ? 'Emissão · ' + data(d.emissao) : 'Proposta comercial', 559, 140, 10, false, mut, 185, 'right');
     planta(pg, p, m);
-    txt('Planta ilustrativa, sem escala   /   Revisão ' + r.rev, 36, 432, 8, false, mut);
+    txt((models.length > 1 ? 'Térreo · ' + models.length + ' pavimentos   /   ' : '') + 'Planta ilustrativa, sem escala   /   Revisão ' + r.rev, 36, 432, 8, false, mut);
     txt(
-      m.rooms.length +
+      models.reduce((s, v) => s + v.rooms.length, 0) +
         ' ambientes    ·    ' +
-        metros(m.totals['Útil (m²)']) +
+        metros(sum('Útil (m²)')) +
         ' úteis    ·    ' +
-        metros(m.totals['Construída estimada (m²)']) +
+        metros(sum('Construída estimada (m²)')) +
         ' de construção estimada',
       36,
       462,
@@ -230,6 +235,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
     campo('Cliente', d.cliente);
     campo('Local da obra', d.local);
     campo('Serviços incluídos', d.escopo);
+    campo('Adicionais incluídos na proposta', d.adicionais);
     if (d.itens?.length) {
       espaco(52);
       txt('COMPOSIÇÃO DO PREÇO', 36, y, 9, true, gold);
@@ -262,17 +268,19 @@ function gerar({ r, d, p, empresa, valores, interno }) {
       txt(s, x, y + 96, 9, true, navy, 245);
     }
   }
-  if (!interno) {
-    const m = G.model(p);
+  const floors = interno ? [] : G.levels(p);
+  for (const [i, p] of floors.entries()) {
+    const suffix = floors.length > 1 ? ' · ' + G.levelName(i) : '';
+    const m = G.floorModel(p, floors[i - 1]);
     pagina();
-    txt('Planta baixa cotada', 36, 110, 17, true);
+    txt('Planta baixa cotada' + suffix, 36, 110, 17, true);
     txt('COTAS EM METROS', 559, 110, 9, true, gold, 160, 'right');
     prancha(pg, p, m);
     txt('Cotas externas pelas faces das paredes. P identifica o trecho medido entre eixos.', 36, 704, 10);
     txt('As medidas dos ambientes indicam a largura e a profundidade máximas livres.', 36, 722, 10);
     txt('Estudo preliminar sem escala fixa. Consulte as tabelas de medidas nas páginas seguintes.', 36, 748, 9, false, mut);
     pagina();
-    campo('Quadro de medidas', 'Coordenadas X e Y em metros. A e B seguem a orientação de cada trecho de parede.');
+    campo('Quadro de medidas' + suffix, 'Coordenadas X e Y em metros. A e B seguem a orientação de cada trecho de parede.');
     for (const [nome, rows] of G.medidas(p, m)) {
       const cab = () => {
         espaco(62);
@@ -332,7 +340,7 @@ function gerar({ r, d, p, empresa, valores, interno }) {
   }
   pdf.paginas.forEach((page, i) => {
     page.line(36, 793, 559, 793, { cor: line });
-    page.text(interno ? 'USO INTERNO   /   ' + ref : 'CASAS 70%   /   ' + ref, 36, 814, { size: 8, cor: mut });
+    page.text(interno ? 'USO INTERNO   /   ' + ref : d.modalidade.toUpperCase() + '   /   ' + ref, 36, 814, { size: 8, cor: mut });
     page.text(i + 1 + ' / ' + pdf.paginas.length, 559, 814, { align: 'right', size: 9, cor: mut });
   });
   return pdf.buffer();

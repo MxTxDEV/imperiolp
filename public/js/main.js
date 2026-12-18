@@ -23,8 +23,5 @@ function quick() {
   document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { closeModal(); itens[+b.dataset.q][2](); });
 }
 $('#btnQuick').onclick = quick; $('#fab').onclick = quick;
-let theme = 'dark'; try { theme = localStorage.getItem('imperio_theme') || 'dark'; } catch (e) { /* ignora */ }
-document.documentElement.dataset.theme = theme;
-$('#btnTheme').onclick = () => { theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = theme; try { localStorage.setItem('imperio_theme', theme); } catch (e) { /* ignora */ } };
 APP.iniciar();
 })();

@@ -30,8 +30,19 @@ function calcular(p) {
   }
 }
 function assinaturas(p) {
-  const m = calcular(p);
-  return new Map(m.pieces.map((e) => [e.id, crypto.createHash('sha256').update(JSON.stringify(e)).digest('hex')]));
+  const hashes = new Map();
+  try {
+    for (const [i, floor] of G.levels(p).entries()) {
+      const m = calcular(floor);
+      for (const e of m.pieces) {
+        const id = i ? i + '/' + e.id : e.id;
+        hashes.set(id, crypto.createHash('sha256').update(JSON.stringify(e)).digest('hex'));
+      }
+    }
+  } catch (e) {
+    throw U.bad(e.message);
+  }
+  return hashes;
 }
 async function reconstruir(obra, row) {
   if (!row) return null;
@@ -89,7 +100,7 @@ const salvar = (ctx) =>
       await audit(ctx,'editar','casas',obra,'Planta v'+rev);
       return {rev,events:[]};
     }
-    if(await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Planta contratada. Consulte Casas 70%.');
+    if(await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Planta contratada. Consulte Casas.');
     if (!!state.p?.settings.manual !== !!b.p.settings.manual && !can(ctx.user, 'andamento:editar')) throw U.forbidden();
     if (state.seq && !b.confirmar) {
       const active = new Map(),
@@ -126,7 +137,7 @@ const registrar = (ctx) =>
       b = ctx.body,
       state = await atual(obra, b.rev);
     conferir(state, b);
-    if(state.fase||await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Registre a execução em Casas 70%.');
+    if(state.fase||await q.val('SELECT id FROM casas WHERE obra=?',obra))throw U.conflict('Registre a execução em Casas.');
     if (!state.p?.settings.manual) throw U.bad('Ative o acompanhamento manual.');
     const hashes = assinaturas(state.p);
     if (

@@ -87,6 +87,7 @@ async function salvar(ctx) {
       dados.tipo = await require('./tipos-imoveis').criar(ctx, dados.novoTipo, 'novoTipo');
     }
     let imovel = id;
+    if (!id && dados.status === undefined) dados.status = (await def.campos.status.catalogo())[0];
     if (id) {
       if ((items || socios !== undefined || participacaoEmpresa !== undefined) && !('nome' in dados))
         dados.nome = await q.val('SELECT nome FROM imoveis WHERE id=?', id);

@@ -21,7 +21,7 @@ test('estoque, passos e custo da obra', async t => {
     const antes = (await obra()).gasto;
     await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Empreiteiro', valor: 5000, vencimento: U.addDays(M.hoje, 10), catId: 'cat_empreit', obraId: M.obra }));
     await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Material p/ estoque', valor: 8000, vencimento: U.addDays(M.hoje, 10), catId: 'cat_estoque', obraId: M.obra }));
-    await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Contador', valor: 900, vencimento: U.addDays(M.hoje, 10), catId: 'cat_adm', obraId: M.obra }));
+    await ok(admin.post('/api/contas', { tipo: 'Pagar', descricao: 'Contador', valor: 900, vencimento: U.addDays(M.hoje, 10), catId: 'cat_outrasdsp', obraId: M.obra }));
     const o = await obra(); assert.equal(o.gasto, antes + 5000); assert.equal(o.gasto, o.custoMaterial + o.custoContas); assert.equal(o.custoContas, 5000, 'compra de estoque e administrativo não são custo da obra');
     const lista = (await admin.get('/api/obras')).dados.itens.find(x => x.id === M.obra); assert.equal(lista.gasto, o.gasto);
     const ds = (await admin.get('/api/dataset')).dados.obras.find(x => x.id === M.obra); assert.equal(ds.gasto, o.gasto, 'dataset do painel usa o mesmo número');

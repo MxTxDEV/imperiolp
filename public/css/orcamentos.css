@@ -1,6 +1,6 @@
 /* ---- Orçamentos de materiais ---- */
 .oc-row{cursor:pointer}.oc-row:hover td{background:var(--panel2)}.oc-row:focus-visible{outline:2px solid var(--gold2);outline-offset:-2px}
-.oc-ouro{color:var(--gold2)}[data-theme=light] .oc-ouro{color:#8a5d0b}
+.oc-ouro{color:var(--gold2)}
 .oc-verde{color:var(--green)}.oc-verm{color:var(--red)}
 .oc-passos{list-style:none;display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
 .oc-passo{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:calc(99px*var(--rk,1));background:var(--panel);color:var(--mut);font-weight:var(--fw-s);cursor:pointer}
@@ -21,7 +21,7 @@ input.oc-erro{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(255,93
 td.oc-best{background:rgba(212,168,75,.16)}td.oc-best input{border-color:var(--gold);font-weight:var(--fw-b)}
 .oc-rec{border:1px solid rgba(212,168,75,.45);border-left:5px solid var(--gold);border-radius:calc(12px*var(--rk,1));padding:14px 16px;margin-bottom:14px;background:rgba(212,168,75,.08)}
 .oc-rec.vazio{border-color:var(--line);border-left-color:var(--mut);background:var(--panel2)}
-.oc-rec-t{display:block;font-size:.68rem;font-weight:var(--fw-b);letter-spacing:.08em;color:var(--gold2);margin-bottom:4px}[data-theme=light] .oc-rec-t{color:#8a5d0b}
+.oc-rec-t{display:block;font-size:.68rem;font-weight:var(--fw-b);letter-spacing:.08em;color:var(--gold2);margin-bottom:4px}
 .oc-rec b{font-size:1.05rem}.oc-top td{background:rgba(212,168,75,.1)}
 .oc-cb{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:calc(12px*var(--rk,1))}.oc-cb ul{margin:6px 0 8px 18px}.oc-avisos{margin:10px 0 0 18px}
 .oc-barra{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 0;margin-top:8px;background:linear-gradient(180deg,transparent,var(--bg) 30%)}

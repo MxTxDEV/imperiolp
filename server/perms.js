@@ -18,6 +18,7 @@ CATALOGO.push(
   { key: 'vendasmat:cancelar', grupo: 'Vendas de material', label: 'Cancelar venda confirmada (devolve ao estoque)' },
   { key: 'vendasmat:margem', grupo: 'Vendas de material', label: 'Ver custo e margem das vendas' },
   { key: 'folha:fechar', grupo: 'Folha', label: 'Fechar e reabrir folha' },
+  { key: 'fiscal:importar', grupo: 'Notas fiscais', label: 'Consultar SEFAZ e ADN e importar XML de notas recebidas' },
   { key: 'fiscal:emitir', grupo: 'Notas fiscais', label: 'Enviar notas ao ID Fiscal (emitir)' },
   { key: 'fiscal:cancelar', grupo: 'Notas fiscais', label: 'Cancelar notas autorizadas' },
   { key: 'fiscal:config', grupo: 'Notas fiscais', label: 'Configuração fiscal (conexão, emitente, operações)' },

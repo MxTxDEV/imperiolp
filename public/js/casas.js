@@ -4,6 +4,10 @@
     `<label>${label}<input name="${name}" type="${type}" value="${esc(v)}" ${type === 'text' ? 'maxlength="120"' : ''} required></label>`;
   const select = (name, label, list) =>
     `<label>${label}<select required name="${name}"><option value="">Selecione</option>${list.map((f) => `<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select></label>`;
+  const opcoesCasa = atual => APP.S.modalidadesCasa.map(m =>
+    `<option value="${esc(m)}" ${m===atual?'selected':''}>${esc(m)}</option>`).join('');
+  const modalidadeCasa = atual => `<label class="full">Modalidade da casa<select name="modalidade" required>${opcoesCasa(atual)}</select></label>`;
+  const adicionais = c => c.adicionais ? `<p class="c70-adicionais"><b>Adicionais</b><br>${esc(c.adicionais)}</p>` : '';
   const funcionario = (name, label) =>
     select(
       name,
@@ -31,9 +35,13 @@
     `<label class="full">${t}<textarea name="${k}" rows="3" maxlength="500" ${k === 'escopo' ? 'required' : ''}>${esc(c[k] || '')}</textarea></label>`;
   function proposta(c) {
     return (
+      modalidadeCasa(c.modalidade) +
       input('cliente', 'Cliente', 'text', c.cliente) +
       `<label>Validade da proposta<input type="date" min="${todayISO()}" name="validade" value="${esc(c.validade || '')}"></label>` +
       notas(c, 'escopo', 'Serviços incluídos') +
+      `<label class="full" data-adicionais ${c.modalidade===APP.S.modalidadesCasa[1]?'':'hidden'}>Adicionais incluídos na proposta
+        <textarea name="adicionais" maxlength="500" rows="3" placeholder="Descreva os serviços e materiais extras.">${esc(c.adicionais || '')}</textarea>
+        <small>Inclua os preços dos adicionais no valor da proposta ou detalhe cada item abaixo.</small></label>` +
       `<div class="full"><div data-itens>${(c.itens || []).map(item).join('')}</div><button type="button" class="btn ghost sm" data-incluir>+ Detalhar preço por item</button></div>
     <label class="full">Valor da proposta (R$)<input required inputmode="decimal" name="valor" value="${moeda(c.anterior)}" ${c.itens?.length ? 'readonly' : ''}></label>
     <output class="full" data-divisao aria-live="polite"></output>
@@ -83,7 +91,7 @@
     let html = (c.total ? '<p>' + esc(c.cliente) + ' · ' + brl(c.total / 100) + '</p>' : '') + parcelas(c);
     if (!c.rev) return html + '<p class="mut">Desenhe e salve a planta para preparar o orçamento.</p>';
     if (!c.total) return html + form(c, proposta(c), 'Salvar proposta e liberar PDF');
-    html += exportar(c) + '<p>' + esc(c.escopo) + '</p>';
+    html += exportar(c) + '<p>' + esc(c.escopo) + '</p>' + adicionais(c);
     if (!c.contrato)
       return (
         html +
@@ -95,7 +103,7 @@
             select(
               'cat',
               'Categoria de receita',
-              APP.S.categorias.filter((x) => x.tipo === 'Receita'),
+              APP.opcoesCategorias('Receita'),
             ),
           'Confirmar assinatura e cobrar 50%',
         )
@@ -134,10 +142,70 @@
   const vinculo = (c) => APP.S.obras.find((o) => o.id === c.obra);
   const lista = () => APP.S.casas.filter((c) => !c.obra || vinculo(c));
   const link = (c) => '#/casas?id=' + c.id;
-  const status = (c) => (c.obra ? filtro(c) : fase(c));
-  const tom = (c) => (c.parcelas.some((p) => p.saldo) ? 'espera' : c.obra ? 'feito' : 'rascunho');
+  const colunas = [...fases, 'Em execução', 'Aguardando pagamento', 'Entregues'];
+  const filtros = ['Todos', 'Projetos', ...colunas.slice(4)];
+  const proxima = ['Desenhar planta', 'Definir valor e escopo', 'Confirmar assinatura', 'Definir equipe e datas'];
+  function cartao(c) {
+    const o = vinculo(c), pos = fases.indexOf(fase(c)), i = c.historico?.length || 0;
+    const pendente = c.parcelas.find(p => p.saldo);
+    const acao = !o ? proxima[pos] : pendente ? 'Conferir pagamento' : c.etapas[i]?.[0] || 'Entrega concluída';
+    const progresso = o ? i + ' de ' + c.etapas.length + ' etapas' : 'Preparação · ' + (pos + 1) + '/4';
+    const detalhe = pendente ? (can('financeiro:ver') ? brl(pendente.saldo / 100) + ' a receber' : 'Pagamento pendente')
+      : o ? 'Previsão · ' + dt(o.previsao) : c.rev ? 'Planta · rev. ' + c.rev : 'Nova planta';
+    return `<article class="c70-ticket">
+      <a href="${link(c)}" draggable="false">
+        <strong>${esc(c.nome)}</strong><span class="c70-modalidade">${esc(c.modalidade)}</span><small>${esc(c.cliente || 'Projeto de placas')}</small>
+        <span class="c70-meta${pendente ? ' espera' : ''}">${esc(detalhe)}</span>
+        <span class="c70-status">${progresso}${o ? '<b>' + o.prog + '%</b>' : ''}</span>
+        <span class="c70-track"><i style="width:${o ? o.prog : (pos+1)*25}%"></i></span>
+        <span class="c70-action">${esc(acao)} <span aria-hidden="true">→</span></span>
+      </a>
+      ${can('*') ? `<button class="c70-remove" data-excluir="casas" data-registro="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}" title="Excluir projeto">🗑️</button>` : ''}
+    </article>`;
+  }
+  function quadro(todos, filtroAtual, tipo) {
+    const q = APP.state.q.trim().toLowerCase();
+    const grupos = colunas.map(() => []);
+    for (const c of todos) {
+      if (tipo && c.modalidade !== tipo) continue;
+      if (![c.nome, c.cliente, c.modalidade, vinculo(c)?.endereco].join(' ').toLowerCase().includes(q)) continue;
+      grupos[colunas.indexOf(c.obra ? filtro(c) : fase(c))].push(c);
+    }
+    const visivel = (f, i) => f === 'Todos' || (f === 'Projetos' ? i < fases.length : colunas[i] === f);
+    const total = f => grupos.reduce((n, cards, i) => n + (visivel(f,i) ? cards.length : 0), 0);
+    const indices = colunas.map((_, i) => i).filter(i => visivel(filtroAtual, i));
+    const coluna = i => `<section class="c70-lane lane-${i}" aria-label="${colunas[i]}">
+      <header><h3>${colunas[i]}</h3><b>${grupos[i].length}</b></header>
+      <div class="c70-stack">${grupos[i].map(cartao).join('') || '<p class="c70-empty">Sem projetos</p>'}</div>
+    </section>`;
+    return `<div class="c70-toolbar">
+      <nav class="c70-tabs" aria-label="Filtrar obras">${filtros.map(f =>
+        `<a href="#/casas?f=${encodeURIComponent(f)}${tipo?'&amp;tipo='+encodeURIComponent(tipo):''}" ${f === filtroAtual ? 'aria-current="page"' : ''}>${f} <b>${total(f)}</b></a>`).join('')}</nav>
+      <select class="c70-tipo" aria-label="Filtrar por modalidade"><option value="">Todas as modalidades</option>${opcoesCasa(tipo)}</select>
+      ${indices.length>1 ? `<select class="c70-jump" aria-label="Ir para etapa"><option value="">Ir para etapa</option>${indices.map(i=>`<option value="${i}">${colunas[i]} (${grupos[i].length})</option>`).join('')}</select>` : ''}
+    </div>
+    ${total(filtroAtual) ? '' : '<p class="empty">Nenhum projeto nesta seleção.</p>'}
+    <div class="c70-board" role="region" aria-label="Kanban de Casas" tabindex="0">${indices.map(coluna).join('')}</div>`;
+  }
+  document.addEventListener('change', e => {
+    if (e.target.matches('.c70-tipo')) {
+      const params = new URLSearchParams(location.hash.split('?')[1]);
+      if (e.target.value) params.set('tipo',e.target.value); else params.delete('tipo');
+      location.hash = '#/casas' + (params.size ? '?' + params.toString() : '');
+      return;
+    }
+    if (e.target.matches('.c70 [name=modalidade]')) {
+      const campo = e.target.form.querySelector('[data-adicionais]');
+      if (campo) campo.hidden = e.target.value !== APP.S.modalidadesCasa[1];
+    }
+    if (!e.target.matches('.c70-jump') || !e.target.value) return;
+    const lane = document.querySelector('.c70-board .lane-' + Number(e.target.value));
+    lane?.scrollIntoView({ block:'nearest', inline:'start' });
+    e.target.value = '';
+  });
   const barra = (p) => `<progress value="${p}" max="100" aria-label="Avanço da obra">${p}%</progress>`;
-  const acesso = '<a class="btn ghost" href="#/casas">← Casas 70%</a>';
+  const excluir = c => can('*') ? `<button class="btn red sm" data-excluir="casas" data-registro="${esc(c.id)}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` : '';
+  const acesso = '<a class="btn ghost" href="#/casas">← Casas</a>';
   const desenho = (c) =>
     `<div class="c70-preview" data-previa="${c.obra || c.id}"></div><button class="btn ghost" data-planta="${c.obra || c.id}">${!c.rev ? 'Desenhar planta' : c.fase === 'Orçamento' ? 'Editar planta' : 'Consultar planta'} ↗</button>${c.rev ? `<button class="btn ghost" data-maquete-casa="${c.obra || c.id}">Explorar em 3D</button>` : ''}`;
   APP.hooks.push(async () => {
@@ -157,7 +225,7 @@
     }
   });
   APP.casasInicio = () =>
-    `<a id="casas70" class="card c70-gateway" href="#/casas"><strong>Casas 70%</strong><span>Obras de placas · ${lista().length} projetos e obras</span><b>Abrir painel →</b></a>`;
+    `<a id="casas70" class="card c70-gateway" href="#/casas"><strong>Casas</strong><span>70%, 70% com adicionais e 100% · ${lista().length} projetos e obras</span><b>Abrir painel →</b></a>`;
   APP.pages.casas = () => {
     const params = new URLSearchParams(location.hash.split('?')[1]),
       todos = lista(),
@@ -166,34 +234,21 @@
     if (c) {
       const pos = fases.indexOf(fase(c));
       return (
-        APP.header(esc(c.nome), 'Casas 70% · Preparação da obra', acesso) +
+        APP.header(esc(c.nome), esc(c.modalidade) + ' · Preparação da obra', acesso + excluir(c)) +
         `<div class="casas c70"><ol class="c70-flow">${fases.map((s, i) => `<li class="${i === pos ? 'agora' : i < pos ? 'feito' : ''}">${i < pos ? '✓' : i + 1} · ${s}</li>`).join('')}</ol><div class="c70-grid"><section class="card"><small>Etapa ${pos + 1} de 4</small><h2>${['Desenhe a planta', 'Prepare a proposta', 'Registre a assinatura', 'Cadastre a obra'][pos]}</h2>${projeto(c)}</section><aside class="card">${desenho(c)}</aside></div></div>`
       );
     }
-    const f = params.get('f') || 'Todos',
-      q = APP.state.q.toLowerCase();
-    const rows = todos.filter(
-      (c) => (f === 'Todos' || filtro(c) === f) && [c.nome, c.cliente, vinculo(c)?.endereco].join(' ').toLowerCase().includes(q),
-    );
+    const tipo = APP.S.modalidadesCasa.includes(params.get('tipo')) ? params.get('tipo') : '';
+    const f = filtros.includes(params.get('f')) ? params.get('f') : 'Todos';
     return (
       APP.header(
-        'Casas 70%',
+        'Casas',
         'Obras de placas · Do primeiro desenho à entrega',
         '<a class="btn ghost" href="#/obras">Todas as obras</a>',
       ) +
       `<div class="casas c70">
-    ${can('obras:criar') ? `<div class="card c70-start"><div><small>Novo projeto</small><h2>Comece pela planta</h2><p>Desenhe, prepare a proposta e registre o contrato.</p></div>${form(null, input('projeto', 'Nome do projeto'), 'Criar planta')}</div>` : ''}
-    <nav class="c70-tabs" aria-label="Filtrar obras">${['Todos', 'Projetos', 'Em execução', 'Aguardando pagamento', 'Entregues'].map((k) => `<a href="#/casas?f=${encodeURIComponent(k)}" ${f === k ? 'aria-current="page"' : ''}>${k} <b>${todos.filter((c) => k === 'Todos' || filtro(c) === k).length}</b></a>`).join('')}</nav>
-    <div class="card c70-list">${
-      rows
-        .map((c) => {
-          const o = vinculo(c),
-            i = c.historico?.length,
-            prox = c.etapas[i]?.[0];
-          return `<a href="${link(c)}"><div><strong>${esc(c.nome)}</strong><small>${esc(c.cliente || 'Projeto de placas')}</small></div><div><b class="${tom(c)}">${status(c)}</b><small>${o ? prox || 'Entrega concluída' : ['Desenhar planta', 'Informar valor e escopo', 'Confirmar assinatura', 'Definir equipe e datas'][fases.indexOf(fase(c))]}</small></div><div>${o ? i + ' de ' + c.etapas.length + ' etapas' + barra(o.prog) : 'Preparação · ' + (1 + fases.indexOf(fase(c))) + '/4'}</div><span>→</span></a>`;
-        })
-        .join('') || '<p class="empty">Nenhum projeto nesta seleção.</p>'
-    }</div></div>`
+    ${can('obras:criar') ? `<div class="card c70-start"><div><small>Novo projeto</small><h2>Comece pela planta</h2><p>Desenhe, prepare a proposta e registre o contrato.</p></div>${form(null, input('projeto', 'Nome do projeto') + modalidadeCasa(tipo), 'Criar planta')}</div>` : ''}
+    ${quadro(todos,f,tipo)}</div>`
     );
   };
   APP.casaDetalhe = (o, c) => {
@@ -252,11 +307,11 @@
     const saldo = c.parcelas.find((p) => p.saldo);
     const proximas = ['Entrada · 50%', 'Início da montagem · 25%', 'Ponto de telhado · 25%'];
     return (
-      APP.header(esc(o.nome), 'Casas 70% · ' + esc(c.cliente), acesso) +
+      APP.header(esc(o.nome), esc(c.modalidade) + ' · ' + esc(c.cliente), acesso + excluir(c)) +
       `<div class="casas c70">
     <div class="card c70-progress"><div><strong>${o.prog}%</strong><span>${i} de ${c.etapas.length} etapas concluídas</span></div>${barra(o.prog)}<span>Previsão · ${dt(o.previsao)}</span></div>
     <div class="c70-grid"><div><section class="card c70-now"><small>${atual ? 'Próxima ação' : 'Encerramento'}</small>${acao}${saldo?.id ? `<a class="btn ghost" href="#parcelas" data-fin>Ver saldo de ${brl(saldo.saldo / 100)} ↓</a>` : ''}</section>
-    <section class="card c70-map"><h2>Mapa da obra</h2>${mapa}</section></div>
+    <section class="card c70-map"><h2>Mapa da obra</h2>${adicionais(c)}${mapa}</section></div>
     <aside><section class="card" id="parcelas"><small>Contrato · ${brl(c.total / 100)}</small><h2>Recebimentos</h2>${parcelas(c)}${proximas
       .slice(c.parcelas.length)
       .map((k) => `<div class="li"><b>${k}</b><small>A gerar</small></div>`)
