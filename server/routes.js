@@ -213,3 +213,22 @@ route('POST', '/api/:ent/:id/restaurar', { perm: permEnt('editar') }, async ctx 
 route('GET', '/api/:ent/:id/vinculos', { perm: permEnt('ver') }, async ctx => await crud.vinculos(ent(ctx) || ERRO_ENT(), ctx.params.id));
 route('DELETE', '/api/:ent/:id', { perm: permEnt('excluir') }, async ctx => { await crud.excluir(ent(ctx) || ERRO_ENT(), ctx.params.id, ctx); return { ok: true }; });
 log.info('rotas carregadas');
+
+route('POST', '/api/frota/importar', { perm:'frota:criar' }, ctx => db.tx(async () => {
+  const { lista } = ctx.body;
+  if (!Array.isArray(lista) || !lista.length) throw U.bad('Selecione a relação de veículos.');
+  let novos = 0;
+  for (const v of lista) {
+    if (!v?.placa || !v.renavam) throw U.bad('Confira a placa e o RENAVAM.');
+    const placa = String(v.placa).toUpperCase().replace(/[-\s]/g,'');
+    const anterior = await q.one('SELECT renavam FROM veiculos WHERE placa=?', placa);
+    if (anterior && anterior.renavam === v.renavam) continue;
+    try { await crud.criar(ENTIDADES.veiculos, v, ctx); }
+    catch (e) {
+      if (e.extra?.erros) throw U.bad(placa+' · '+Object.values(e.extra.erros).join(' '));
+      throw e;
+    }
+    novos++;
+  }
+  return { novos, existentes: lista.length - novos };
+}));
