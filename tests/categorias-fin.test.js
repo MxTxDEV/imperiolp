@@ -53,9 +53,18 @@ test('Plano da planilha e vínculo das subcategorias', async (t) => {
   t.after(() => api.fechar());
   const { admin: a, ok } = api,
     base = '/api/categoriasFin';
-  const itens = (await ok(a.get(base + '?tamanho=100'))).itens;
-  assert.equal(itens.length, 33);
-  assert.ok(itens.every((c) => c.tipo === 'Receita'));
+  const todas = (await ok(a.get(base + '?tamanho=200'))).itens;
+  assert.equal(todas.length, 148, '33 de receita + 115 de despesa');
+  const desp = todas.filter((c) => c.tipo === 'Despesa');
+  assert.equal(desp.length, 115);
+  assert.equal(desp.filter((c) => !c.principalId).length, 10);
+  assert.ok(desp.every((c) => c.dreDespesa !== 'Despesas sem grupo'));
+  const agua = desp.find((c) => c.nome === 'Água');
+  assert.equal(todas.find((c) => c.id === agua.principalId).nome, 'Despesas Administrativas');
+  assert.equal(desp.find((c) => c.nome === 'IRPJ').dreDespesa, 'IR e CSLL');
+  assert.equal(desp.find((c) => c.nome === 'Compra de Insumos e Matéria-Prima').dreDespesa, 'Não Exibir no DRE');
+  assert.equal(desp.find((c) => c.nome === 'Tarifas Bancárias').dreDespesa, 'Despesa Financeira');
+  const itens = todas.filter((c) => c.tipo === 'Receita');
   const grupos = itens.filter((c) => !c.principalId);
   assert.deepEqual(
     grupos.map((p) => [p.nome, itens.filter((c) => c.principalId === p.id).length]),

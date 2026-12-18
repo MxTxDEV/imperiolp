@@ -230,7 +230,7 @@ const ENTIDADES = {
     campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Natureza', opcoes: ['Receita', 'Despesa', 'Receita e Despesa'], obrig: 1 },
       principalId: {t:'ref', label:'Categoria principal', ref:'categoriasFin'},
       dreReceita: { t:'enum', label:'Grupo DRE de receita', opcoes:['Receitas sem grupo','Receita Operacional Bruta','Receita Financeira','Outras Receitas','Não Exibir no DRE'], padrao:'Receitas sem grupo', obrig:1 },
-      dreDespesa: { t:'enum', label:'Grupo DRE de despesa', opcoes:['Despesas sem grupo','Deduções da Receita','Custos','Despesas Operacionais','Despesas Financeiras','Outras Despesas','Não Exibir no DRE'], padrao:'Despesas sem grupo', obrig:1 },
+      dreDespesa: { t:'enum', label:'Grupo DRE de despesa', opcoes:['Despesas sem grupo','Deduções da Receita Bruta','Custos','Despesas Operacionais','Despesa Financeira','IR e CSLL','Outras Despesas','Não Exibir no DRE'], padrao:'Despesas sem grupo', obrig:1 },
       apropriaObra: { t: 'bool', label: 'Incluir despesas no custo da obra' } },
     async validar(d, atual) {
       if (atual?.interna) throw U.conflict('Categoria reservada ao sistema.');

@@ -246,7 +246,7 @@ function categoriasFinanceiras(antes = '') {
     <button class="btn" type="submit">Pesquisar</button>
     <button class="btn ghost" type="button" data-act="limparCategorias">Limpar</button>
   </form>`;
-  return listPage({ent:'categoriasFin', tamanho:100, titulo:'Categorias financeiras', antes:antes+filtros,
+  return listPage({ent:'categoriasFin', tamanho:200, titulo:'Categorias financeiras', antes:antes+filtros,
     sub:'Use + Subcategoria na categoria principal. Em Lançar, escolha a classificação da conta.',
     formNovo:{valores:{tipo:st.filtros.tipo || 'Receita'}},
     extra:r=>r.ativo && can('financeiro:criar') ? `${!r.principalId ? `<button class="btn sm ghost" data-act="novaSubcat" data-id="${esc(r.id)}">+ Subcategoria</button>` : ''}
