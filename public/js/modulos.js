@@ -44,7 +44,7 @@ const DESC = {
   estoque: 'Materiais, entradas, saídas, ajustes, custo médio e estoque mínimo.',
   compras: 'Pedidos de compra, recebimento no estoque e contas a pagar geradas.',
   orcamentos: 'Compare fornecedores: escolha os materiais, lance preços e frete e veja quem compensa mais, com PDF.',
-  contratos: 'Contratos de empreitada e fornecimento, medições e retenções.',
+  contratos: 'Contratos de terceirizados (empreitadas e prestadores), medições e retenções; e contratos de vendas ou compras da imobiliária.',
   despesas: 'Cadastre gastos, confira as parcelas e envie para Contas a Pagar.',
   contas: 'Títulos a pagar e a receber, baixas, estornos e vencimentos.',
   financeiro: 'Fluxo de caixa, saldos por conta bancária e previsão dos próximos meses.',

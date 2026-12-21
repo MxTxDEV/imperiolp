@@ -74,3 +74,93 @@ test('Despesa com cheques, envio único, exportação, quitação e estorno', as
   await ok(a.post(enviarNovo, { versao: 1 }));
   assert.equal((await contas()).total, 75);
 });
+
+test('Despesa com desconto e crédito: líquido derivado e parcelas conferem com ele', async (t) => {
+  const api = await subir(),
+    { ok, admin: a } = api;
+  t.after(() => api.fechar());
+  const m = await massa(api);
+  const { id: catId } = await ok(a.post('/api/categoriasFin', { nome: 'Despesa desc', tipo: 'Despesa' }));
+  const base = { fornId: m.forn, catId, descricao: 'Compra com abatimento', tipo: 'Materiais', data: m.hoje, valor: 1000 };
+  const post = (extra) => a.post('/api/despesas', { ...base, ...extra });
+  // parcelas somando o valor ORIGINAL não valem quando há desconto
+  assert.equal((await post({ desconto: 100, credito: 50, itens: [], parcelas: [{ valor: 1000, vencimento: m.hoje, forma: 'PIX' }] })).status, 400);
+  // desconto + crédito não pode zerar nem passar do original
+  assert.equal((await post({ desconto: 600, credito: 400, itens: [], parcelas: [{ valor: 1000, vencimento: m.hoje, forma: 'PIX' }] })).status, 400);
+  assert.equal((await post({ desconto: -5, itens: [], parcelas: [{ valor: 1005, vencimento: m.hoje, forma: 'PIX' }] })).status, 400);
+  const { id } = await ok(post({ desconto: 100, credito: 50, itens: [], parcelas: [{ valor: 850, vencimento: m.hoje, forma: 'PIX' }] }));
+  const linha = async () => (await ok(a.get('/api/despesas'))).find((r) => r.id === id);
+  let r = await linha();
+  assert.deepEqual([r.valor, r.desconto, r.credito, r.liquido], [1000, 100, 50, 850]);
+  await ok(a.post('/api/despesas/' + id + '/enviar', { versao: 1 }));
+  const { itens } = await ok(a.get('/api/contas?tipo=Pagar&busca=abatimento'));
+  assert.equal(itens.length, 1);
+  assert.equal(itens[0].valor, 850);
+  assert.match(itens[0].historico, /Valor original.*desconto.*crédito.*líquido/);
+  // sem desconto e crédito (registro antigo) continua valendo o total
+  const { id: id2 } = await ok(post({ itens: [], parcelas: [{ valor: 1000, vencimento: m.hoje, forma: 'PIX' }] }));
+  r = (await ok(a.get('/api/despesas'))).find((x) => x.id === id2);
+  assert.deepEqual([r.desconto, r.credito, r.liquido], [0, 0, 1000]);
+});
+
+test('Retornar lançamento enviado para edição, corrigir e enviar de novo', async (t) => {
+  const api = await subir(),
+    { ok, admin: a } = api;
+  t.after(() => api.fechar());
+  const m = await massa(api);
+  const { id: catId } = await ok(a.post('/api/categoriasFin', { nome: 'Despesa reabre', tipo: 'Despesa' }));
+  const d = {
+    fornId: m.forn, catId, descricao: 'Reforma do telhado', tipo: 'Serviços', data: m.hoje, valor: 2000, itens: [],
+    parcelas: [0, 1].map((i) => ({ valor: 1000, vencimento: U.addMonths(m.hoje, i), forma: 'Boleto', obs: 'Parcela ' + (i + 1) })),
+  };
+  const { id } = await ok(a.post('/api/despesas', d));
+  const url = '/api/despesas/' + id;
+  const reg = async () => (await ok(a.get('/api/despesas'))).find((r) => r.id === id);
+  const todasContas = async () => (await ok(a.get('/api/contas?tipo=Pagar&busca=telhado'))).itens;
+  const contas = async () => (await todasContas()).filter((c) => c.situacao !== 'Cancelada');
+  // ainda não enviado: nada a devolver
+  assert.equal((await a.post(url + '/reabrir', { versao: 1 })).status, 409);
+  await ok(a.post(url + '/enviar', { versao: 1 }));
+  let r = await reg();
+  assert.equal(r.estado, 'Enviado');
+  // sem permissão de editar não devolve
+  const leitor = await api.usuario('LeitorDsp', ['financeiro:ver']);
+  assert.equal((await leitor.post(url + '/reabrir', { versao: r.versao })).status, 403);
+  // versão velha
+  assert.equal((await a.post(url + '/reabrir', { versao: r.versao - 1 })).status, 409);
+  // com baixa vigente: recusa e nada muda
+  const [c1] = await contas();
+  const baixa = await ok(a.post('/api/contas/' + c1.id + '/liquidar', {}));
+  const barrado = await a.post(url + '/reabrir', { versao: r.versao });
+  assert.equal(barrado.status, 409);
+  assert.match(JSON.stringify(barrado.dados), /baixa/i);
+  assert.equal((await reg()).estado, 'Enviado');
+  assert.equal((await contas()).length, 2);
+  // estornada a baixa, devolve
+  await ok(a.post('/api/liquidacoes/' + baixa.id + '/estornar', { motivo: 'Correção do teste' }));
+  const dev = await ok(a.post(url + '/reabrir', { versao: r.versao }));
+  assert.equal(dev.cancelados, 2);
+  r = await reg();
+  assert.equal(r.estado, 'Pendente de envio');
+  assert.equal((await contas()).length, 0, 'títulos antigos não aparecem como abertos');
+  const velhas = await todasContas();
+  assert.equal(velhas.length, 2);
+  assert.ok(velhas.every((c) => c.situacao === 'Cancelada' && /devolvido para edição/i.test(c.motivoCancelamento) && c.despesaId === id));
+  // corrige (valor, data e forma) e envia de novo: gera 2 títulos novos, sem conflito de duplicidade
+  const novo = { ...d, versao: r.versao, valor: 2400, parcelas: [{ valor: 1400, vencimento: m.hoje, forma: 'PIX' }, { valor: 1000, vencimento: U.addMonths(m.hoje, 1), forma: 'PIX' }] };
+  await ok(a.put(url, novo));
+  r = await reg();
+  await ok(a.post(url + '/enviar', { versao: r.versao }));
+  const ativas = await contas();
+  assert.deepEqual(ativas.map((c) => c.valor).sort(), [1000, 1400]);
+  assert.equal((await reg()).status, 'Enviado para Contas a Pagar');
+  // pode devolver de novo (segunda vez)
+  r = await reg();
+  await ok(a.post(url + '/reabrir', { versao: r.versao }));
+  assert.equal((await contas()).length, 0);
+  // as parcelas canceladas seguem ligadas ao lançamento e a exclusão leva tudo junto
+  const excluir = '/api/exclusoes/despesas/' + id;
+  const pre = await ok(a.get(excluir));
+  await ok(a.post(excluir, { chave: pre.chave, confirmacao: 'EXCLUIR' }));
+  assert.equal((await ok(a.get('/api/despesas'))).some((x) => x.id === id), false);
+});

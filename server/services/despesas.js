@@ -5,6 +5,8 @@ const { audit } = require('../audit');
 const fin = require('./financeiro');
 
 const pendente = 'Pendente de envio';
+/** Líquido = original - desconto - crédito. Sempre derivado, nunca gravado. Registros antigos não têm os dois campos. */
+const liquidoC = (d) => (U.isMoney(d.valor) ? U.toC(d.valor) : 0) - U.toC(d.desconto || 0) - U.toC(d.credito || 0);
 function validar(d) {
   const texto = (x, max) => typeof x === 'string' && x.trim() && x.length <= max;
   const dinheiro = (x) => U.isMoney(x) && x > 0;
@@ -12,6 +14,10 @@ function validar(d) {
     throw U.bad('Informe tipo, descrição (2 a 200 caracteres) e data da despesa.');
   if (!d.fornId || !d.catId) throw U.bad('Escolha o favorecido e a categoria.');
   if (!dinheiro(d.valor)) throw U.bad('Informe o total da despesa.');
+  const abat = (x) => x == null || x === '' || (U.isMoney(x) && x >= 0);
+  if (!abat(d.desconto) || !abat(d.credito)) throw U.bad('Confira o desconto e o crédito / abatimento.');
+  if (liquidoC(d) <= 0)
+    throw U.bad('Desconto e crédito não podem ser iguais ou maiores que o valor total original.');
   let soma = 0;
   for (const i of d.itens) {
     if (!texto(i?.nome, 200) || !Number.isFinite(i.qtd) || i.qtd <= 0 || !dinheiro(i.unitario))
@@ -25,7 +31,13 @@ function validar(d) {
       throw U.bad('Confira vencimento, valor, forma e observação de cada parcela.');
     soma += U.toC(p.valor);
   }
-  if (soma !== U.toC(d.valor)) throw U.bad('A soma das parcelas deve ser igual ao total da despesa.');
+  if (soma !== liquidoC(d)) throw U.bad('A soma das parcelas deve ser igual ao valor líquido a pagar.');
+}
+function resumoHistorico(d) {
+  if (!U.toC(d.desconto || 0) && !U.toC(d.credito || 0)) return d.historico;
+  const r = (c) => U.fromC(c).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const linha = `Valor original ${r(U.toC(d.valor))}; desconto ${r(U.toC(d.desconto || 0))}; crédito / abatimento ${r(U.toC(d.credito || 0))}; líquido ${r(liquidoC(d))}.`;
+  return d.historico ? d.historico + '\n' + linha : linha;
 }
 async function atual(ctx) {
   const r = await q.one('SELECT * FROM despesas WHERE id=? FOR UPDATE', ctx.params.id);
@@ -44,6 +56,8 @@ async function salvar(ctx) {
     for (const k of ['fornId', 'tipo', 'descricao', 'data', 'obraId', 'centro', 'catId', 'historico'])
       d[k] = String(b[k] ?? '').trim();
     d.valor = b.valor;
+    d.desconto = b.desconto == null || b.desconto === '' ? 0 : b.desconto;
+    d.credito = b.credito == null || b.credito === '' ? 0 : b.credito;
     d.itens = b.itens || [];
     d.parcelas = b.parcelas || [];
     if (![d.itens, d.parcelas].every((a) => Array.isArray(a) && a.every((l) => l && typeof l === 'object')))
@@ -107,13 +121,36 @@ async function enviar(ctx) {
         i + 1,
         d.parcelas.length,
         p.forma.trim(),
-        d.historico,
+        resumoHistorico(d),
         id,
       );
     }
     await q.run("UPDATE despesas SET estado='Enviado',versao=versao+1,atualizadoEm=? WHERE id=?", U.nowIso(), r.id);
     await audit(ctx, 'editar', 'despesas', r.id, 'Envio para Contas a Pagar');
     return { id: r.id };
+  });
+}
+/** Devolve um lançamento já enviado para conferência: cancela os títulos abertos (ficam no histórico) e libera a edição. */
+async function reabrir(ctx) {
+  return tx(async () => {
+    const r = await q.one('SELECT * FROM despesas WHERE id=? FOR UPDATE', ctx.params.id);
+    if (!r) throw U.notFound('Despesa não encontrada.');
+    if (r.versao !== ctx.body.versao) throw U.conflict('Lançamento modificado por outra pessoa. Atualize a lista.');
+    if (r.estado !== 'Enviado') throw U.conflict('Só um lançamento já enviado pode voltar para edição.');
+    const contas = await q.all("SELECT id, parcela FROM contas WHERE despesaId=? AND status<>'Cancelada' ORDER BY parcela", r.id);
+    const baixadas = await q.val(
+      `SELECT count(*) FROM liquidacoes l JOIN contas c ON c.id=l.contaId WHERE c.despesaId=? AND l.estornadaEm IS NULL`,
+      r.id,
+    );
+    if (Number(baixadas))
+      throw U.conflict('Há parcelas com baixa registrada. Estorne as baixas em Contas a Pagar antes de devolver o lançamento para edição.');
+    for (const c of contas) {
+      await fin.cancelarConta(ctx, c.id, 'Lançamento devolvido para edição', false, false, true);
+      await q.run("UPDATE contas SET origemChave=origemChave || '#devolvida-' || id WHERE id=? AND origemChave IS NOT NULL", c.id);
+    }
+    await q.run("UPDATE despesas SET estado=?,versao=versao+1,atualizadoEm=? WHERE id=?", pendente, U.nowIso(), r.id);
+    await audit(ctx, 'editar', 'despesas', r.id, `Devolvido para edição (${contas.length} título(s) cancelado(s))`);
+    return { id: r.id, cancelados: contas.length };
   });
 }
 async function listar(ctx) {
@@ -124,6 +161,9 @@ async function listar(ctx) {
   for (const r of rows) {
     Object.assign(r, JSON.parse(r.dados));
     delete r.dados;
+    r.desconto = r.desconto || 0;
+    r.credito = r.credito || 0;
+    r.liquido = U.fromC(liquidoC(r));
     r.status =
       r.estado !== 'Enviado'
         ? r.estado
@@ -138,6 +178,7 @@ function rotas(route) {
   route('POST', '/api/despesas', { perm: 'financeiro:criar' }, salvar);
   route('PUT', '/api/despesas/:id', { perm: 'financeiro:editar' }, salvar);
   route('POST', '/api/despesas/:id/enviar', { perm: 'financeiro:criar' }, enviar);
+  route('POST', '/api/despesas/:id/reabrir', { perm: 'financeiro:editar' }, reabrir);
   for (const ext of ['pdf', 'xlsx'])
     route('GET', '/api/relatorios/pagar.' + ext, { perm: 'financeiro:ver' }, async (ctx) => {
       const r = await fin.listarContas({ ...ctx.query, tipo: 'Pagar' }, true);

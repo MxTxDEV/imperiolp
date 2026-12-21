@@ -44,14 +44,15 @@
         .join('') +
       '</div>' +
       (visiveis.length
-        ? `<div class="tw"><table><thead><tr><th>Data</th><th>Favorecido / despesa</th><th>Total</th><th>Parcelas pagas</th><th>Situação</th><th>Conferência</th></tr></thead><tbody>${visiveis
+        ? `<div class="tw"><table><thead><tr><th>Data</th><th>Favorecido / despesa</th><th>Valor líquido</th><th>Parcelas pagas</th><th>Situação</th><th>Conferência</th></tr></thead><tbody>${visiveis
             .map(
               (d) => `<tr>
         <td>${d.data ? dt(d.data) : '—'}</td><td class="dp-text"><b>${esc(favorecido(d))}</b><br>${esc(d.descricao || d.tipo || 'Sem descrição')}</td>
-        <td><b>${brl(d.valor || 0)}</b></td><td>${d.pagas} de ${d.parcelas.length}</td><td>${APP.pill(d.status)}</td>
+        <td><b>${brl(d.liquido ?? d.valor ?? 0)}</b>${d.desconto || d.credito ? `<br><small class="muted">Original ${brl(d.valor || 0)}${d.desconto ? ' · desc. ' + brl(d.desconto) : ''}${d.credito ? ' · créd. ' + brl(d.credito) : ''}</small>` : ''}</td><td>${d.pagas} de ${d.parcelas.length}</td><td>${APP.pill(d.status)}</td>
         <td><div class="acts">${botao('dpVer', d.estado === pendente ? 'Conferir' : 'Abrir', d.id, 'ghost sm')}
         ${can('documentos:ver') ? botao('dpDocs', 'Anexos · ' + (d.totalDocumentos || 0), d.id, 'ghost sm') : ''}
-        ${d.estado === pendente && can('financeiro:criar') ? botao('dpEnviar', 'Enviar para Contas a Pagar', d.id, 'sm') : ''}</div></td></tr>`,
+        ${d.estado === pendente && can('financeiro:criar') ? botao('dpEnviar', 'Enviar para Contas a Pagar', d.id, 'sm') : ''}
+        ${d.estado === 'Enviado' && can('financeiro:editar') ? botao('dpReabrir', 'Retornar para edição', d.id, 'ghost sm') : ''}</div></td></tr>`,
             )
             .join('')}</tbody></table></div>`
         : '<div class="card empty">Nenhuma despesa nesta seleção.</div>')
@@ -71,7 +72,7 @@
   ACT.dpEnviar = (id) => {
     const d = buscar(id);
     APP.confirmBox(
-      `Gerar ${d.parcelas.length} título(s) para <b>${esc(favorecido(d))}</b>, no total de <b>${brl(d.valor)}</b>? O lançamento ficará bloqueado para edição.${d.parcelas.map((p, i) => `<br>${i + 1} · ${dt(p.vencimento)} · ${brl(p.valor)} · ${esc(p.forma)} · ${esc(p.obs || '')}`).join('')}`,
+      `Gerar ${d.parcelas.length} título(s) para <b>${esc(favorecido(d))}</b>, no valor líquido de <b>${brl(d.liquido ?? d.valor)}</b>? O lançamento ficará bloqueado para edição.${d.parcelas.map((p, i) => `<br>${i + 1} · ${dt(p.vencimento)} · ${brl(p.valor)} · ${esc(p.forma)} · ${esc(p.obs || '')}`).join('')}`,
       () =>
         APP.agir(
           () => API.post(base + '/' + id + '/enviar', { versao: d.versao }),
@@ -81,6 +82,25 @@
       false,
     );
   };
+  ACT.dpReabrir = (id) => reabrir(buscar(id));
+  function reabrir(d) {
+    APP.confirmBox(
+      `Devolver o lançamento de <b>${esc(favorecido(d))}</b> para edição? Os ${d.parcelas.length} título(s) em Contas a Pagar serão <b>cancelados</b> (ficam no histórico) e o lançamento volta para <b>conferência</b>. Os anexos são mantidos. Depois de corrigir, é só enviar de novo.<br><small>Se alguma parcela já tiver baixa, estorne a baixa antes.</small>`,
+      async () => {
+        try {
+          await API.post(base + '/' + d.id + '/reabrir', { versao: d.versao });
+          closeModal();
+          filtro = '';
+          await APP.render();
+          toast('Lançamento devolvido para edição. Corrija e envie de novo.');
+        } catch (err) {
+          APP.falha(err);
+        }
+      },
+      'Retornar para edição',
+      true,
+    );
+  }
   const campo = (rot, k, v = '', attrs = '') =>
     `<label>${rot}<input name="${k}" value="${esc(v ?? '')}" ${attrs}></label>`;
   const combo = (rot, k, v, arr) =>
@@ -117,20 +137,23 @@
       <div class="dp-pair">${combo('Favorecido', 'fornId', d.fornId, fornecedores)}
       ${can('fornecedores:criar') ? '<button type="button" class="btn ghost" id="dpForn">+ Cadastrar favorecido</button>' : ''}</div>
       <div class="dp-grid">${campo('Tipo de despesa', 'tipo', d.tipo, 'maxlength="100" list="dpTipos"')}${campo('Data da despesa', 'data', d.data, 'type="date"')}${combo('Categoria', 'catId', d.catId, APP.opcoesCategorias('Despesa'))}
-      ${campo('Centro de custo', 'centro', d.centro, 'maxlength="200"')}${combo('Obra relacionada', 'obraId', d.obraId, APP.S.obras)}${num('Total da despesa (R$)', 'valor', d.valor)}</div>
+      ${campo('Centro de custo', 'centro', d.centro, 'maxlength="200"')}${combo('Obra relacionada', 'obraId', d.obraId, APP.S.obras)}</div>
       ${campo('Descrição detalhada', 'descricao', d.descricao, 'maxlength="200"')}
       <h3>02 &nbsp; Itens <small>Opcional</small></h3>
       <div id="dpItens">${d.itens.map(item).join('')}</div>
       <div class="dp-pair"><button type="button" id="dpItem" class="btn ghost sm">+ Adicionar item</button><b id="dpSubtotal"></b></div>
-      <h3>03 &nbsp; Pagamento <small>Uma linha à vista ou várias parcelas</small></h3>
+      <h3>03 &nbsp; Resumo financeiro</h3>
+      <div class="dp-grid dp-resumo">${num('Valor total original (R$)', 'valor', d.valor)}${num('Desconto (R$)', 'desconto', d.desconto)}${num('Crédito / Abatimento (R$)', 'credito', d.credito)}
+      <label>Valor líquido a pagar<output id="dpLiquido" class="dp-liquido">—</output></label></div>
+      <h3>04 &nbsp; Pagamento <small>Uma linha à vista ou várias parcelas</small></h3>
       <div id="dpParcelas">${d.parcelas.map(parcela).join('')}</div>
       <div class="dp-tools"><button type="button" class="btn ghost sm" id="dpMais">+ Adicionar parcela</button><button type="button" class="btn ghost sm" id="dpDividir">Dividir igualmente</button><b id="dpSaldo" aria-live="polite"></b></div>
-      <h3>04 &nbsp; Dados adicionais</h3>
+      <h3>05 &nbsp; Dados adicionais</h3>
       <label>Histórico geral · visível em Contas a Pagar e nos relatórios<textarea name="historico" maxlength="4000" rows="3">${esc(d.historico || '')}</textarea></label>
       ${sugestoes('dpTipos', ['Materiais', 'Insumos', 'Cartório', 'Veículos', 'Serviços', 'Confraternização', 'Impostos e taxas', 'Administrativa', 'Outros'])}
       ${sugestoes('dpFormas', formas)}
       </fieldset></form>`,
-      `<button class="btn ghost" data-close>Fechar</button>${bloqueada ? '' : '<button class="btn ghost" id="dpDraft">Salvar rascunho</button><button class="btn" id="dpSalvar">Salvar para conferência</button>'}`,
+      `<button class="btn ghost" data-close>Fechar</button>${d.estado === 'Enviado' && can('financeiro:editar') ? '<button class="btn" id="dpReabrirM">Retornar para edição</button>' : ''}${bloqueada ? '' : '<button class="btn ghost" id="dpDraft">Salvar rascunho</button><button class="btn" id="dpSalvar">Salvar para conferência</button>'}`,
       true,
     );
     const f = $('#dp'),
@@ -147,6 +170,8 @@
       const b = {
         versao: d.versao,
         valor: parseMoney(total.value),
+        desconto: parseMoney(f.elements.desconto.value) || 0,
+        credito: parseMoney(f.elements.credito.value) || 0,
         itens: [...f.querySelectorAll('.dp-item')].map(extrair),
         parcelas: parcelas().map(extrair),
       };
@@ -156,7 +181,10 @@
     }
     function atualizar() {
       const b = dados(),
-        cents = Math.round((Number(b.valor) || 0) * 100);
+        original = Math.round((Number(b.valor) || 0) * 100),
+        cents = original - Math.round(b.desconto * 100) - Math.round(b.credito * 100);
+      $('#dpLiquido').textContent = brl(cents / 100);
+      $('#dpLiquido').className = 'dp-liquido' + (cents <= 0 && original ? ' down' : '');
       let soma = 0;
       f.querySelectorAll('.dp-item').forEach((r, i) => {
         const x = b.itens[i],
@@ -164,7 +192,7 @@
         soma += v;
         r.querySelector('output').textContent = brl(v / 100);
       });
-      $('#dpSubtotal').textContent = b.itens.length ? 'Itens · ' + brl(soma / 100) : '';
+      $('#dpSubtotal').textContent = b.itens.length ? 'Itens · ' + brl(soma / 100) + ' (confere com o valor original)' : '';
       parcelas().forEach((r, i) => {
         r.querySelector('b').textContent = i + 1;
         r.querySelector('[data-rem]').disabled = b.parcelas.length === 1;
@@ -176,12 +204,17 @@
       $('#dpSaldo').className = falta ? 'down' : 'up';
     }
     atualizar();
+    if ($('#dpReabrirM')) $('#dpReabrirM').onclick = () => reabrir(d);
     if (bloqueada) return;
     APP.editarAnexos(f, d, 'despesas', fila);
     f.onsubmit = (e) => e.preventDefault();
+    const liquidoC = () => {
+      const b = dados();
+      return Math.round((b.valor || 0) * 100) - Math.round(b.desconto * 100) - Math.round(b.credito * 100);
+    };
     f.oninput = (e) => {
-      if (e.target === total && parcelas().length === 1)
-        parcelas()[0].querySelector('[name=valor]').value = total.value;
+      if (['valor', 'desconto', 'credito'].includes(e.target.name) && e.target.closest('.dp-resumo') && parcelas().length === 1)
+        parcelas()[0].querySelector('[name=valor]').value = fmtMoneyIn(Math.max(liquidoC(), 0) / 100);
       atualizar();
     };
     f.onclick = (e) => {
@@ -221,8 +254,8 @@
     };
     $('#dpDividir').onclick = () => {
       const a = parcelas(),
-        v = Math.round(parseMoney(total.value) * 100);
-      if (!a.length || !v || v < a.length) return toast('Confira o total da despesa.', 'erro');
+        v = liquidoC();
+      if (!a.length || v <= 0 || v < a.length) return toast('Confira o valor líquido a pagar.', 'erro');
       a.forEach(
         (r, i) =>
           (r.querySelector('[name=valor]').value = fmtMoneyIn(

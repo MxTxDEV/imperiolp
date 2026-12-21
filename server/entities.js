@@ -206,6 +206,17 @@ const ENTIDADES = {
     async validar(d, atual) { const e = {}; if(atual&&await q.val('SELECT id FROM casas WHERE contrato=?',atual.id))throw U.conflict('Contrato vinculado a Casas.'); if (d.inicio && d.fim && d.fim < d.inicio) e.fim = 'O término não pode ser antes do início.'; if (atual && d.valorC !== undefined) { const comp = await q.val("SELECT COALESCE(SUM(valorC),0) FROM contas WHERE contratoId = ? AND status = 'Aberta'", atual.id); if (d.valorC < comp) e.valor = `O valor não pode ficar abaixo do que já foi lançado (${U.fromC(comp).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}).`; } return e; },
     decorar: (itens) => require('./services/contratos').decorarContratos(itens),
   },
+  contratosImob: {
+    prefixo: 'cim', tabela: 'contratosImob', modulo: 'contratosimob', rotulo: 'Contrato da imobiliária', plural: 'Contratos de vendas ou compras da imobiliária', titulo: 'objeto', arquivavel: true,
+    campos: {
+      comprador: T('Comprador', { obrig: 1, max: 160 }), vendedor: T('Vendedor', { max: 160 }),
+      objeto: T('Objeto da compra', { obrig: 1, max: 300, full: 1 }), telefone: { t: 'phone', label: 'Telefone de contato do comprador' },
+      valor: { t: 'money', label: 'Valor do contrato (R$)', padrao: 0 }, data: { t: 'date', label: 'Data do contrato' },
+      situacao: { t: 'enum', label: 'Situação do contrato', opcoes: ['Em negociação', 'Assinado', 'Concluído', 'Cancelado'], padrao: 'Em negociação' },
+      obs: T('Observações', { max: 2000, full: 1 }),
+    },
+    lista: { cols: ['data', 'comprador', 'vendedor', 'objeto', 'valor', 'situacao', 'telefone'], busca: ['comprador', 'vendedor', 'objeto', 'telefone', 'obs'], ordem: 'data' }, vinculos: [],
+  },
   tarefas: {
     prefixo: 'tar', tabela: 'tarefas', modulo: 'tarefas', rotulo: 'Tarefa', plural: 'Tarefas', titulo: 'titulo', arquivavel: true,
     campos: {

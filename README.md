@@ -92,6 +92,17 @@ Menu **Vendas de material** (grupo Comercial): a empresa vende material do próp
 - **PDF da venda (A4 cheio)**: cabeçalho com os dados da empresa (vêm do emitente da configuração fiscal, se preenchido), faixa com data, validade, vendedor e situação, cliente (CPF/CNPJ, contato, endereço) ao lado da **entrega** (endereço completo, referência, quem recebe, previsão, combinado — ou retirada), materiais **com foto** e categoria, pagamento (condição ou parcelas), **valor por extenso**, totais, condições, observações e assinaturas no pé da folha. Campo vazio não aparece; nada é inventado.
 - **Foto do material**: no formulário do material (Estoque › editar), uma por material; o navegador reduz e o servidor confere o JPEG e guarda foto + miniatura (`materialFotos`, entra no backup). Trocar/remover exige `estoque:editar`; ver exige `estoque:ver` ou `vendasmat:ver`.
 
+## Lançamento de despesas: retorno para edição e desconto/crédito
+
+- **Resumo financeiro** no lançamento: *valor total original*, *desconto*, *crédito / abatimento* e *valor líquido a pagar*. O líquido é calculado na hora (original − desconto − crédito), nunca gravado; as parcelas e os títulos de Contas a Pagar somam o líquido, e os itens continuam somando o valor original.
+- **Retornar para edição**: depois de enviado, o lançamento pode voltar para conferência (botão na lista, ao lado de *Abrir* e *Anexos*, e no rodapé do lançamento aberto). Os títulos em Contas a Pagar são cancelados e ficam no histórico, os anexos são mantidos, e dá para corrigir datas, valores, favorecido e forma de pagamento e enviar de novo. Se alguma parcela já tiver baixa, estorne a baixa antes. Exige a permissão de editar o Financeiro.
+
+## Contratos: terceirizados e da imobiliária
+
+A tela **Contratos** tem duas abas, cada uma com a própria permissão (a pessoa só vê a aba a que tem acesso):
+- **Terceirizados**: empreitadas e prestadores de serviço, com medições, retenção e contas (permissão *Contratos e medições*).
+- **Vendas ou compras da imobiliária**: comprador, vendedor, objeto da compra, telefone do comprador, valor, data, situação e observações (permissão *Contratos da imobiliária*). Arquivar e excluir valem para cada categoria separadamente.
+
 ## Frota
 
 Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas da empresa.
@@ -125,7 +136,7 @@ Toda lista de cadastro (Imóveis próprios, Clientes, Fornecedores, Funcionário
 ## Testes
 
 ```bash
-npm test            # 193 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 197 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```

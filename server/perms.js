@@ -3,7 +3,7 @@
 // administrador na tela Perfis; nenhum perfil além do Administrador vem pré-criado.
 const MODULOS = [
   ['painel', 'Painel geral'], ['obras', 'Obras'], ['imoveis', 'Imóveis próprios'], ['socios', 'Sócios'], ['andamento', 'Andamento e passos'], ['empreendimentos', 'Empreendimentos e unidades'],
-  ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['vendasmat', 'Vendas de material'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'],
+  ['clientes', 'Clientes'], ['vendas', 'Vendas'], ['vendasmat', 'Vendas de material'], ['estoque', 'Estoque'], ['compras', 'Compras'], ['contratos', 'Contratos e medições'], ['contratosimob', 'Contratos da imobiliária (vendas e compras)'],
   ['financeiro', 'Financeiro'], ['folha', 'Folha'], ['funcionarios', 'Funcionários'], ['fornecedores', 'Fornecedores'], ['frota', 'Frota'],
   ['tarefas', 'Tarefas'], ['diario', 'Diário de obra'], ['documentos', 'Documentos'], ['fiscal', 'Notas fiscais'], ['orcamentos', 'Orçamentos de materiais'],
 ];

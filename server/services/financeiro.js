@@ -101,9 +101,9 @@ async function estornarLiquidacao(ctx, id, motivo) {
     await audit(ctx, 'estornar', 'contas', l.contaId, `Estorno de baixa em "${l.descricao}": ${motivo}`, { liquidacaoId: id, valor: money(l.valorC) });
   });
 }
-async function cancelarConta(ctx, id, motivo, silencioso, viaFiscal = false) {
+async function cancelarConta(ctx, id, motivo, silencioso, viaFiscal = false, viaDespesa = false) {
   return tx(async () => {
-    if(await q.val('SELECT despesaId FROM contas WHERE id=?',id)) throw U.conflict('Parcela vinculada a um lançamento de despesas.');
+    if(!viaDespesa&&await q.val('SELECT despesaId FROM contas WHERE id=?',id)) throw U.conflict('Parcela vinculada a um lançamento de despesas.');
     if(await q.val('SELECT casa FROM parcelasCasa WHERE conta=?',id))throw U.conflict('Parcela vinculada a Casas.');
     const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
     if (c.notaEntrada && !viaFiscal) throw U.conflict('Estorne as parcelas juntas em Fiscal → Recebidas.');

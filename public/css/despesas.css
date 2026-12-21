@@ -117,3 +117,24 @@ td.dp-text,
     grid-template-columns: 1fr;
   }
 }
+#dp .dp-resumo {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#dp .dp-liquido {
+  display: block;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  background: color-mix(in srgb, var(--gold, #c9a14a) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold, #c9a14a) 45%, transparent);
+}
+#dp .dp-liquido.down {
+  border-color: var(--red, #d64545);
+}
+@media (max-width: 820px) {
+  #dp .dp-resumo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
