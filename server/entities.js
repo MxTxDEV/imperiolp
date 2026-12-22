@@ -150,17 +150,19 @@ const ENTIDADES = {
   funcionarios: {
     prefixo: 'fun', tabela: 'funcionarios', modulo: 'funcionarios', rotulo: 'Funcionário', plural: 'Funcionários', titulo: 'nome', arquivavel: true,
     campos: {
-      nome: T('Nome completo', { obrig: 1, max: 140, full: 1 }), cpf: { t: 'cpf', label: 'CPF' }, cargo: T('Cargo', { max: 80 }),
-      vinculo: { t: 'enum', label: 'Vínculo', opcoes: ['CLT', 'Terceiro', 'Autônomo', 'Estagiário'], padrao: 'CLT' },
+      nome: T('Nome completo', { obrig: 1, max: 140, full: 1 }), cpf: { t: 'cpf', label: 'CPF' }, cnpj: { t: 'cpfcnpj', label: 'CNPJ (prestador ou corretor)' }, fantasia: T('Nome fantasia', { max: 140 }),
+      cargo: T('Cargo / função', { max: 80 }), unidade: T('Empresa / unidade / registro', { max: 140 }), creci: T('CRECI', { max: 40 }),
+      vinculo: { t: 'enum', label: 'Vínculo', opcoes: ['CLT', 'Terceiro', 'Autônomo', 'Estagiário', 'Corretor'], padrao: 'CLT' },
       status: { t: 'enum', label: 'Situação', opcoes: ['Ativo', 'Férias', 'Afastado', 'Desligado'], padrao: 'Ativo' },
       obraId: { t: 'ref', ref: 'obras', label: 'Alocado na obra' }, salario: { t: 'money', label: 'Salário (R$)', padrao: 0, perm: 'funcionarios:salario' },
       encargosPct: { t: 'num', label: 'Encargos (% sobre o salário)', min: 0, max: 300, padrao: 0 },
       admissao: { t: 'date', label: 'Admissão' }, desligamento: { t: 'date', label: 'Desligamento' }, telefone: { t: 'phone', label: 'Telefone' }, email: { t: 'email', label: 'E-mail' }, ctps: T('CTPS', { max: 30 }),
     },
-    lista: { cols: ['nome', 'cpf', 'cargo', 'vinculo', 'status', 'obraId', 'salario', 'admissao', 'telefone'], busca: ['nome', 'cpf', 'cargo'], ordem: 'nome' },
+    lista: { cols: ['nome', 'cpf', 'cargo', 'vinculo', 'status', 'obraId', 'salario', 'admissao', 'telefone'], busca: ['nome', 'cpf', 'cnpj', 'fantasia', 'cargo', 'unidade', 'creci'], ordem: 'nome' },
     vinculos: [vf('folhaItens', 'funcId', 'Itens de folha'), vf('veiculos', 'motoristaId', 'Veículos (motorista)')],
     validar(d, atual) {
       const e = {}; const st = d.status || (atual && atual.status);
+      if (d.cnpj && d.cnpj.length !== 14) e.cnpj = 'Informe um CNPJ. O CPF tem campo próprio.';
       if (d.desligamento && d.admissao && d.desligamento < d.admissao) e.desligamento = 'Desligamento antes da admissão.';
       if (st === 'Desligado' && d.obraId) e.obraId = 'Funcionário desligado não fica alocado em obra.';
       return e;

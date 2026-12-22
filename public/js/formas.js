@@ -25,22 +25,23 @@
     if (!bancoId.value) { bancoId.focus(); throw Error(bancoId.disabled ? 'A conta vinculada está arquivada.' : 'Escolha a conta utilizada nesta baixa.'); }
   };
 
-  // Extrair apenas as duas colunas necessárias, sem enviar o arquivo ao servidor.
-  APP.lerAba = async function(file) {
+  /** Lê as abas da planilha no navegador (o arquivo não vai para o servidor): [{ nome, linhas: [{ valor(coluna), numero }] }]. */
+  async function abrir(file, todas) {
     if (file.size > 2000000) throw Error('Use uma planilha de até 2 MB.');
     const { unzipSync, strFromU8 } = await import('/vendor/browser.js');
     const partes = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-      filter: f => ['xl/sharedStrings.xml','xl/worksheets/sheet1.xml'].includes(f.name) && f.originalSize <= 4000000
+      filter: f => (todas ? /^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/ : /^xl\/(sharedStrings|worksheets\/sheet1)\.xml$/).test(f.name) && f.originalSize <= 4000000
     });
     const xml = key => {
+      if (!partes[key]) throw Error('Planilha inválida.');
       const doc = new DOMParser().parseFromString(strFromU8(partes[key]),'application/xml');
       if (doc.querySelector('parsererror')) throw Error('Planilha inválida.');
       return doc;
     };
     const textos = partes['xl/sharedStrings.xml'] ? [...xml('xl/sharedStrings.xml').querySelectorAll('si')].map(s=>s.textContent) : [];
-    const linhas = [];
-
-    for (const row of xml('xl/worksheets/sheet1.xml').querySelectorAll('row')) {
+    const aba = caminho => {
+     const linhas = [];
+     for (const row of xml(caminho).querySelectorAll('row')) {
       const valor = col => {
         const c = row.querySelector('c[r="'+col+row.getAttribute('r')+'"]');
         if (!c) return '';
@@ -49,9 +50,18 @@
         return (c.getAttribute('t')==='s' ? textos[Number(v)] : v).trim();
       };
       linhas.push({ valor, numero: row.getAttribute('r') });
-    }
-    return linhas;
-  };
+     }
+     return linhas;
+    };
+    if (!todas) return [{ nome:'', linhas:aba('xl/worksheets/sheet1.xml') }];
+    const alvo = new Map([...xml('xl/_rels/workbook.xml.rels').querySelectorAll('Relationship')].map(r => [r.getAttribute('Id'), r.getAttribute('Target')]));
+    return [...xml('xl/workbook.xml').querySelectorAll('sheet')].map(s => {
+      const t = alvo.get(s.getAttribute('r:id')) || '';
+      return { nome:s.getAttribute('name').trim(), linhas:aba(t.startsWith('/') ? t.slice(1) : 'xl/'+t) };
+    });
+  }
+  APP.lerAba = async file => (await abrir(file))[0].linhas;
+  APP.lerAbas = file => abrir(file, true);
   async function ler(file) {
     const linhas = [];
     let cabecalho = false;

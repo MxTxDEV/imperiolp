@@ -215,6 +215,7 @@ route('GET', '/api/:ent/:id/vinculos', { perm: permEnt('ver') }, async ctx => aw
 route('DELETE', '/api/:ent/:id', { perm: permEnt('excluir') }, async ctx => { await crud.excluir(ent(ctx) || ERRO_ENT(), ctx.params.id, ctx); return { ok: true }; });
 log.info('rotas carregadas');
 
+route('POST', '/api/funcionarios/importar', { perm:'funcionarios:criar' }, ctx => require('./services/funcionarios').importar(ctx));
 route('POST', '/api/frota/importar', { perm:'frota:criar' }, ctx => db.tx(async () => {
   const { lista } = ctx.body;
   if (!Array.isArray(lista) || !lista.length) throw U.bad('Selecione a relação de veículos.');

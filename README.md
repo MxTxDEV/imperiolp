@@ -138,7 +138,7 @@ Toda lista de cadastro (Imóveis próprios, Clientes, Fornecedores, Funcionário
 ## Testes
 
 ```bash
-npm test            # 199 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 200 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```
@@ -220,6 +220,10 @@ Em **Casas 70%**, use **Excluir** na lista ou no projeto, inclusive antes de sal
 Revise os vínculos e digite **EXCLUIR**. O sistema confere a prévia novamente antes de gravar. Excluir uma casa remove o projeto, a obra, contratos, etapas, revisões, anexos, compras, movimentos e lançamentos vinculados, inclusive a entrada anterior à obra e as baixas já realizadas. A exclusão recalcula o estoque e altera os saldos internos. Se faltar estoque para desfazer uma entrada, a transação é cancelada. Arquivos são removidos após a confirmação do banco.
 
 Funcionários e outros cadastros compartilhados ficam preservados ao excluir uma obra. A auditoria e os backups existentes permanecem. A operação não cancela pagamentos bancários nem notas fiscais externas. Para corrigir uma operação real preservando o histórico, use o estorno.
+
+### Importar funcionários
+
+Em **Cadastros → Funcionários → Importar planilha**, escolha o XLSX. Todas as abas são lidas; a coluna A de cada aba precisa ter o título **Nome completo** e as demais são reconhecidas pelo título (CPF, CNPJ, Nome Fantasia, Cargo ou Função, Empresa / Unidade, Vínculo, Situação, Alocado na obra, Salário, Admissão, Telefone, E-mail, CRECI). Sem vínculo na linha, vale o nome da aba (CLT, Terceiros, Corretores). A prévia mostra quem é novo e os dados que não conferem: CPF ou CNPJ inválido fica de fora e a pessoa entra mesmo assim. Quem já existe não é duplicado, só recebe os campos vazios.
 
 ### Formas de pagamento
 
