@@ -1,0 +1,38 @@
+/* Destinação dos gastos e seleção de várias contas. */
+.dst-per { align-items: center; }
+.dst-h { margin: 22px 0 10px; font-size: 1.05rem; }
+.dst-n { text-align: right; white-space: nowrap; }
+.dst-tr { cursor: pointer; }
+.dst-tr:hover, .dst-tr:focus-visible { background: rgba(212, 168, 75, .08); }
+.dst-tr:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.dst-tr.sem td, .dst-tr.obras td { background: var(--panel2); }
+.dst-cb { width: 18%; min-width: 90px; }
+.dst-bar { height: 8px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+.dst-bar i { display: block; height: 100%; border-radius: 99px; background: var(--gold); }
+
+.lt-th { width: 44px; text-align: center; }
+.lt-tab th, .lt-tab td { padding-left: 10px; padding-right: 10px; }
+.lt-tab th { white-space: normal; }
+.lt-cx { width: 20px; height: 20px; accent-color: var(--gold); cursor: pointer; }
+#ltBarra { position: sticky; top: calc(var(--toph, 68px) + 8px); z-index: 12; }
+.lt-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--gold); border-radius: calc(12px * var(--rk, 1)); }
+.lt-barra > span { margin-right: auto; }
+.lt-prev { grid-template-columns: 1fr 1fr; gap: 14px; }
+.form[hidden] { display: none; }
+.lt-todas { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: calc(12px * var(--rk, 1)); }
+.lt-todas legend { padding: 0 6px; color: var(--mut); font-size: .8rem; }
+.lt-lista { display: grid; gap: 6px; max-height: 34vh; overflow: auto; }
+.lt-linha { display: grid; grid-template-columns: minmax(0, 1.6fr) auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; background: var(--panel2); border-radius: calc(10px * var(--rk, 1)); }
+.lt-linha .bs-in, .lt-linha select { background-color: var(--panel); }
+.lt-desc { min-width: 0; overflow-wrap: anywhere; }
+.lt-desc b { font-size: .88rem; }
+.lt-desc small { display: block; color: var(--mut); }
+.lt-v { white-space: nowrap; }
+.lt-total { margin: 0; font-size: 1rem; }
+@media (max-width: 760px) {
+  .lt-linha { grid-template-columns: 1fr auto; }
+  .lt-linha label { grid-column: 1 / -1; }
+  .lt-linha [data-tirar] { grid-row: 1; grid-column: 3; }
+  .lt-todas, .lt-prev { grid-template-columns: 1fr; }
+  .lt-barra .btn { flex: 1 1 auto; }
+}

@@ -59,7 +59,7 @@ function gerar(d, ctx = {}) {
   y += h1 + 10;
 
   // dados do lançamento, em duas colunas
-  const dados = [['Data da despesa', dataBr(d.data)], ['Tipo de despesa', d.tipo], ['Categoria', d.categoria], ['Centro de custo', d.centro], ['Obra relacionada', d.obra], ['Lançado por', [d.criadoPor, d.criadoEm ? 'em ' + dataBr(d.criadoEm.slice(0, 10)) : ''].filter(Boolean).join(' ')]].filter(x => x[1]);
+  const dados = [['Data da despesa', dataBr(d.data)], ['Tipo de despesa', d.tipo], ['Categoria', d.categoria], ['Centro de custo', d.centro], ['Obra relacionada', d.obra], ['Destinação do gasto', d.destino], ['Lançado por', [d.criadoPor, d.criadoEm ? 'em ' + dataBr(d.criadoEm.slice(0, 10)) : ''].filter(Boolean).join(' ')]].filter(x => x[1]);
   const meia = CW / 2, linhasD = [];
   for (let i = 0; i < dados.length; i += 2) linhasD.push(dados.slice(i, i + 2).map(([r, t]) => [r, quebrar(t, meia - 16, 9.2, false)]));
   for (const par of linhasD) {

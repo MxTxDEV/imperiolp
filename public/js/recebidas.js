@@ -320,6 +320,7 @@
       ];
       corpo += `<div class="full rx-resumo">${parcelas(d)}</div>
         <label>Categoria de despesa${APP.sel('catId', APP.opsNome(cats), d.categoriaPadraoId || (d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp'))}</label>
+        ${APP.campoDestino()}
         ${!d.parcelas.length ? '<label>Vencimento da parcela única<input type="date" name="vencimento" required></label>' : ''}`;
     }
     if (k === 'entrada') {
@@ -364,6 +365,7 @@
         try {
           await post({
             catId: f.get('catId'),
+            destinoId: f.get('destinoId') || null,
             vencimento: f.get('vencimento'),
             motivo: f.get('motivo'),
             lote: f.get('lote'),

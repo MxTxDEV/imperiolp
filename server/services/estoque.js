@@ -38,7 +38,7 @@ async function entrada(ctx, d, interno) {
     const id = await gravar(ctx, m, { data, tipo: 'Entrada', sinal: 1, qtd, custoUnitC: precoC, fornId: d.fornId, pedidoId: d.pedidoId, doc: String(d.doc || '').slice(0, 60), motivo: String(d.motivo || '').slice(0, 200), recId });
     await audit(ctx, 'entrada', 'movimentacoes', id, `Entrada de ${qtd} ${m.unidade} de ${m.nome} a ${BRL(precoC)}/un`, null, { matId: m.id, qtd, precoUnit: U.fromC(precoC) });
     let contas = [];
-    if (d.geraConta && !interno) contas = await fin.criarContas(ctx, { tipo: 'Pagar', descricao: `Compra: ${m.nome}`, valor: U.fromC(Math.round(qtd * precoC)), vencimento: d.vencimento, competencia: data, catId: d?.catId || await require('./fornecedores').categoriaPadrao(d.fornId) || 'cat_estoque', fornId: d.fornId, doc: d.doc, parcelas: d.parcelas || 1, origemChave: 'rec:' + recId });
+    if (d.geraConta && !interno) contas = await fin.criarContas(ctx, { tipo: 'Pagar', descricao: `Compra: ${m.nome}`, valor: U.fromC(Math.round(qtd * precoC)), vencimento: d.vencimento, competencia: data, catId: d?.catId || await require('./fornecedores').categoriaPadrao(d.fornId) || 'cat_estoque', fornId: d.fornId, destinoId: d.destinoId, doc: d.doc, parcelas: d.parcelas || 1, origemChave: 'rec:' + recId });
     return { id, contas };
   });
 }

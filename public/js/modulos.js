@@ -46,6 +46,7 @@ const DESC = {
   orcamentos: 'Compare fornecedores: escolha os materiais, lance preços e frete e veja quem compensa mais, com PDF.',
   contratos: 'Contratos de terceirizados (empreitadas e prestadores), medições e retenções; e contratos de vendas ou compras da imobiliária.',
   despesas: 'Cadastre gastos, confira as parcelas e envie para Contas a Pagar.',
+  destinos: 'Quanto foi gasto em cada unidade, setor, evento ou finalidade, fora das obras.',
   contas: 'Títulos a pagar e a receber, baixas, estornos e vencimentos.',
   financeiro: 'Fluxo de caixa, saldos por conta bancária e previsão dos próximos meses.',
   fiscal: 'NF-e e NFS-e recebidas, certificado digital e emissões pelo ID Fiscal.',
@@ -61,7 +62,7 @@ const DESC = {
 const GRUPOS = [
   ['Obras e operação', ['casas', 'obras', 'estoque', 'orcamentos', 'compras', 'contratos', 'diario', 'tarefas']],
   ['Comercial', ['empreendimentos', 'imoveis', 'vendas', 'vendas-material']],
-  ['Financeiro e fiscal', ['financeiro', 'despesas', 'contas', 'fiscal', 'folha']],
+  ['Financeiro e fiscal', ['financeiro', 'despesas', 'contas', 'destinos', 'fiscal', 'folha']],
   ['Cadastros', ['socios', 'tipos-imoveis', 'situacoes-imoveis', 'clientes', 'unidades', 'materiais', 'fornecedores', 'funcionarios', 'frota',
     'categoriasFin', 'bancos', 'formas', 'operacoes-fiscais', 'documentos', 'usuarios', 'perfis']],
   ['Gestão', ['dashboard', 'admin']],

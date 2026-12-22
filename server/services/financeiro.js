@@ -19,6 +19,17 @@ async function checarRef(tabela, id, campo, erros, ativoObrig = true) {
 function dividir(totalC, n) { const base = Math.floor(totalC / n); const out = Array(n).fill(base); out[n - 1] = totalC - base * (n - 1); return out; }
 function vencimentos(primeiro, n, periodicidade, intervalo) { return Array.from({ length: n }, (_, i) => (periodicidade === 'dias' ? U.addDays(primeiro, i * (intervalo || 30)) : U.addMonths(primeiro, i))); }
 
+/** Forma e conta previstas de um título. Forma com conta vinculada manda na conta: nesse caso a conta não é gravada (sai do cadastro da forma). */
+async function validarPrevisao(d, erros, atual) {
+  const forma = String(d.formaPrevista || '').trim(), bancoId = d.bancoPrevistoId || null;
+  if (forma.length > 120) erros.formaPrevista = 'Use até 120 caracteres.';
+  const cad = forma ? await q.one('SELECT nome, bancoId, ativo FROM formasPagamento WHERE lower(nome) = lower(?)', forma) : null;
+  if (cad && !cad.ativo && forma !== atual?.formaPrevista) erros.formaPrevista = 'Esta forma de pagamento está inativa. Escolha outra.';
+  if (cad?.bancoId) { if (bancoId && bancoId !== cad.bancoId) erros.bancoPrevistoId = 'A conta não corresponde à forma de pagamento.'; return { formaPrevista: cad.nome, bancoPrevistoId: null }; }
+  if (bancoId && bancoId !== atual?.bancoPrevistoId && !await q.val('SELECT 1 FROM bancos WHERE id = ? AND ativo = 1', bancoId)) erros.bancoPrevistoId = 'Escolha uma conta ativa.';
+  return { formaPrevista: cad?.nome || forma, bancoPrevistoId: bancoId };
+}
+
 /** Cria 1..n títulos. Retorna os ids. `origemChave` torna a operação idempotente. */
 async function criarContas(ctx, d, interno) {
   return tx(async () => {
@@ -37,6 +48,8 @@ async function criarContas(ctx, d, interno) {
     const obra = await checarRef('obras', d.obraId, 'obraId', erros); await checarRef('empreendimentos', d.empId, 'empId', erros);
     const passo = d.passoId ? await q.one('SELECT * FROM passos WHERE id = ?', d.passoId) : null; if (d.passoId && !passo) erros.passoId = 'Passo não encontrado.'; if (passo && d.obraId && passo.obraId !== d.obraId) erros.passoId = 'O passo é de outra obra.';
     await checarRef('fornecedores', d.fornId, 'fornId', erros); await checarRef('clientes', d.clienteId, 'clienteId', erros);
+    await checarRef('destinos', d.destinoId, 'destinoId', erros); if (d.destinoId && d.tipo === 'Receber') erros.destinoId = 'A destinação é só para contas a pagar.';
+    const prev = await validarPrevisao(d, erros);
     if (d.contratoId && !ctr) erros.contratoId = 'Contrato não encontrado.';
     if(ctr&&!interno?.automatico&&await q.val('SELECT id FROM casas WHERE contrato=?',ctr.id))throw U.conflict('Cobranças automáticas de Casas.');
     if (ctr) {
@@ -51,9 +64,9 @@ async function criarContas(ctx, d, interno) {
     for (let i = 0; i < n; i++) {
       const id = U.newId('cta'), chave = d.origemChave ? d.origemChave + (n > 1 ? '#' + (i + 1) : '') : null;
       if (chave && await q.one('SELECT 1 FROM contas WHERE origemChave = ?', chave)) throw U.conflict('Este lançamento já foi feito antes (proteção contra duplicidade).');
-      await q.run(`INSERT INTO contas (id, tipo, descricao, valorC, vencimento, competencia, catId, obraId, empId, passoId, contratoId, medicaoId, fornId, clienteId, vendaId, pedidoId, folhaId, parcela, parcelas, doc, obs, origemChave, versao, criadoEm, atualizadoEm, criadoPor, atualizadoPor)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?)`, id, d.tipo, n > 1 ? `${descricao} (${i + 1}/${n})` : descricao, partes[i], vencs[i], competencia, d.catId, obraId, d.empId || null, d.passoId || null, d.contratoId || null,
-        d.medicaoId || null, d.fornId || null, d.clienteId || null, d.vendaId || null, d.pedidoId || null, d.folhaId || null, i + 1, n, String(d.doc || '').slice(0, 60), String(d.obs || '').slice(0, 500), chave, agora, agora, ctx.user.id, ctx.user.id);
+      await q.run(`INSERT INTO contas (id, tipo, descricao, valorC, vencimento, competencia, catId, obraId, empId, passoId, contratoId, medicaoId, fornId, clienteId, vendaId, pedidoId, folhaId, parcela, parcelas, doc, obs, origemChave, destinoId, formaPrevista, bancoPrevistoId, versao, criadoEm, atualizadoEm, criadoPor, atualizadoPor)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?)`, id, d.tipo, n > 1 ? `${descricao} (${i + 1}/${n})` : descricao, partes[i], vencs[i], competencia, d.catId, obraId, d.empId || null, d.passoId || null, d.contratoId || null,
+        d.medicaoId || null, d.fornId || null, d.clienteId || null, d.vendaId || null, d.pedidoId || null, d.folhaId || null, i + 1, n, String(d.doc || '').slice(0, 60), String(d.obs || '').slice(0, 500), chave, d.destinoId || null, prev.formaPrevista, prev.bancoPrevistoId, agora, agora, ctx.user.id, ctx.user.id);
       ids.push(id);
     }
     await audit(ctx, 'criar', 'contas', ids[0], `${d.tipo === 'Pagar' ? 'Conta a pagar' : 'Conta a receber'} criada: ${descricao} — ${money(totalC).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} em ${n}x`, null, { ids, total: money(totalC) });
@@ -92,6 +105,61 @@ async function liquidar(ctx, contaId, d) {
     return id;
   });
 }
+/** Baixa em conjunto: quita o saldo inteiro de cada título, com a mesma data. Ou todas entram, ou nenhuma. */
+async function liquidarLote(ctx, d) {
+  const itens = d.itens;
+  if (!Array.isArray(itens) || !itens.length || itens.length > 200 || itens.some(i => !i || typeof i.id !== 'string')) throw U.bad('Selecione de 1 a 200 contas.');
+  if (new Set(itens.map(i => i.id)).size !== itens.length) throw U.bad('Há contas repetidas na seleção.');
+  return tx(async () => {
+    const ids = []; let totalC = 0;
+    for (const i of itens) {
+      const c = await q.one('SELECT descricao FROM contas WHERE id = ?', i.id); if (!c) throw U.notFound('Uma das contas não foi encontrada. Nenhuma baixa foi feita.');
+      const falhou = m => `"${c.descricao}": ${m} Nenhuma baixa foi feita.`, saldo = await saldoC(i.id);
+      // o saldo conferido na tela tem de ser o de agora: outra pessoa pode ter baixado ou alterado o título
+      if (saldo <= 0) throw U.conflict(falhou('já está quitada.'));
+      if (!U.isMoney(i.saldo) || U.toC(i.saldo) !== saldo) throw U.conflict(falhou('o saldo mudou desde a seleção. Confira de novo.'));
+      if (!String(i.forma || '').trim()) throw U.bad(falhou('escolha a forma de pagamento.'));
+      try { ids.push(await liquidar(ctx, i.id, { data: d.data, forma: i.forma, bancoId: i.bancoId, doc: d.doc, obs: 'Baixa em conjunto' })); }
+      catch (e) { if (!e.status || e.status >= 500) throw e; e.message = falhou(e.erros && Object.keys(e.erros).length ? Object.values(e.erros).join(' ') : e.message); throw e; }
+      totalC += saldo;
+    }
+    return { ids, total: money(totalC) };
+  });
+}
+/** Identifica o gasto (destinação) em vários títulos a pagar, inclusive já pagos: não mexe em valor nem em baixa. Parcelas de um mesmo lançamento de despesas andam juntas. */
+async function definirDestino(ctx, d) {
+  const sel = d.ids, destinoId = d.destinoId || null;
+  if (!Array.isArray(sel) || !sel.length || sel.length > 200 || sel.some(i => typeof i !== 'string')) throw U.bad('Selecione de 1 a 200 contas.');
+  return tx(async () => {
+    const erros = {}, dest = await checarRef('destinos', destinoId, 'destinoId', erros); if (Object.keys(erros).length) throw U.invalid(erros);
+    const contas = await q.all('SELECT id, tipo, status, despesaId FROM contas WHERE id = ANY(?::text[])', sel);
+    if (contas.length !== new Set(sel).size) throw U.notFound('Uma das contas não foi encontrada.');
+    if (contas.some(c => c.tipo !== 'Pagar')) throw U.bad('A destinação é só para contas a pagar.');
+    if (contas.some(c => c.status === 'Cancelada')) throw U.conflict('Conta cancelada não pode ser alterada.');
+    const desp = [...new Set(contas.map(c => c.despesaId).filter(Boolean))], agora = U.nowIso();
+    const r = await q.run(`UPDATE contas SET destinoId = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE status <> 'Cancelada' AND (id = ANY(?::text[]) OR despesaId = ANY(?::text[]))`, destinoId, agora, ctx.user.id, contas.map(c => c.id), desp);
+    for (const id of desp) await q.run("UPDATE despesas SET dados = (dados::jsonb || jsonb_build_object('destinoId', ?::text))::text, versao = versao + 1 WHERE id = ?", destinoId || '', id);
+    await audit(ctx, 'editar', 'contas', contas[0].id, `Destinação ${dest ? 'definida: ' + dest.nome : 'retirada'} (${r.changes} conta(s))`, null, { ids: contas.map(c => c.id), destinoId });
+    return { alteradas: r.changes };
+  });
+}
+/** Forma e conta previstas: valem para qualquer título em aberto, inclusive parcela de despesa ou de casa, porque não mudam valor nem vencimento. */
+async function salvarPrevisao(ctx, id, d) {
+  return tx(async () => {
+    const c = await q.one('SELECT * FROM contas WHERE id = ?', id); if (!c) throw U.notFound('Conta não encontrada.');
+    if (+d.versao !== c.versao) throw U.conflict('Esta conta foi alterada por outra pessoa. Recarregue.', { versaoAtual: c.versao });
+    if (c.status === 'Cancelada') throw U.conflict('Conta cancelada não pode ser alterada.');
+    if (await saldoC(id) <= 0) throw U.conflict('Esta conta já está quitada: a forma e a conta são as da baixa.');
+    const erros = {}, p = await validarPrevisao(d, erros, c); if (Object.keys(erros).length) throw U.invalid(erros);
+    if (c.despesaId && !p.formaPrevista) throw U.invalid({ formaPrevista: 'A parcela de despesa precisa de uma forma de pagamento.' });
+    await q.run('UPDATE contas SET formaPrevista = ?, bancoPrevistoId = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ?', p.formaPrevista, p.bancoPrevistoId, U.nowIso(), ctx.user.id, id);
+    if (c.despesaId) { // o lançamento acompanha, para a escolha não se perder se ele voltar para edição
+      const desp = JSON.parse(await q.val('SELECT dados FROM despesas WHERE id = ? FOR UPDATE', c.despesaId)), parc = desp.parcelas[c.parcela - 1];
+      if (parc) { parc.forma = p.formaPrevista; parc.bancoId = p.bancoPrevistoId || ''; await q.run('UPDATE despesas SET dados = ?, versao = versao + 1 WHERE id = ?', JSON.stringify(desp), c.despesaId); }
+    }
+    await audit(ctx, 'editar', 'contas', id, `Pagamento previsto alterado: ${c.descricao}`, { formaPrevista: c.formaPrevista, bancoPrevistoId: c.bancoPrevistoId }, p);
+  });
+}
 async function estornarLiquidacao(ctx, id, motivo) {
   return tx(async () => {
     const l = await q.one('SELECT l.*, c.descricao FROM liquidacoes l JOIN contas c ON c.id = l.contaId WHERE l.id = ?', id); if (!l) throw U.notFound('Baixa não encontrada.');
@@ -125,11 +193,13 @@ async function atualizarConta(ctx, id, d) {
     if (c.status === 'Cancelada') throw U.conflict('Conta cancelada não pode ser alterada.');
     if (c.notaEntrada && d.valor != null && U.toC(d.valor) !== c.valorC) throw U.conflict('O valor desta parcela vem da nota recebida.');
     const temBaixa = await q.val('SELECT COUNT(*) FROM liquidacoes WHERE contaId = ? AND estornadaEm IS NULL', id) > 0, erros = {}, set = {};
-    for (const k of EDITAVEIS_SEMPRE) if (k in d) set[k] = d[k] === '' ? null : d[k];
+    for (const k of EDITAVEIS_SEMPRE) if (k in d) set[k] = ['doc', 'obs'].includes(k) ? String(d[k] ?? '') : d[k] === '' ? null : d[k]; // doc e obs não aceitam nulo
     if ('descricao' in set && String(set.descricao || '').trim().length < 2) erros.descricao = 'Descreva o lançamento.';
     if ('vencimento' in set && !U.isDate(set.vencimento)) erros.vencimento = 'Data inválida.'; if ('competencia' in set && !U.isDate(set.competencia)) erros.competencia = 'Data inválida.';
     if ('catId' in set) { const cat = await q.one('SELECT * FROM categoriasFin WHERE id = ?', set.catId); if (!cat || (!cat.ativo && set.catId !== c.catId)) erros.catId = 'Categoria inválida.'; else if (cat.tipo !== 'Receita e Despesa' && (cat.tipo === 'Despesa') !== (c.tipo === 'Pagar')) erros.catId = 'Categoria de tipo diferente.'; }
     if ('obraId' in set && set.obraId && !await q.one('SELECT 1 FROM obras WHERE id = ?', set.obraId)) erros.obraId = 'Obra inválida.'; if ('empId' in set && set.empId && !await q.one('SELECT 1 FROM empreendimentos WHERE id = ?', set.empId)) erros.empId = 'Empreendimento inválido.';
+    if ('destinoId' in d) { set.destinoId = d.destinoId || null; if (set.destinoId !== c.destinoId) await checarRef('destinos', set.destinoId, 'destinoId', erros); if (set.destinoId && c.tipo === 'Receber') erros.destinoId = 'A destinação é só para contas a pagar.'; }
+    if ('formaPrevista' in d || 'bancoPrevistoId' in d) Object.assign(set, await validarPrevisao({ formaPrevista: d.formaPrevista ?? c.formaPrevista, bancoPrevistoId: d.bancoPrevistoId === undefined ? c.bancoPrevistoId : d.bancoPrevistoId }, erros, c));
     if ('valor' in d) {
       if (temBaixa) erros.valor = 'Há baixas vigentes: estorne antes de mudar o valor.'; else if (c.parcelas > 1 && (c.vendaId || c.pedidoId || c.medicaoId || c.folhaId)) erros.valor = 'O valor deste título vem de outra operação.';
       else if (c.vendaId || c.medicaoId || c.folhaId || c.pedidoId) erros.valor = 'O valor deste título vem de outra operação (venda, medição, folha ou compra). Altere lá.';
@@ -145,17 +215,19 @@ function paraApi(r) {
   const pago = r.pagoC || 0;
   return { id: r.id, tipo: r.tipo, descricao: r.descricao, valor: money(r.valorC), pago: money(pago), saldo: r.status === 'Cancelada' ? 0 : money(r.valorC - pago), vencimento: r.vencimento, competencia: r.competencia,
     catId: r.catId, catNome: r.catNome, obraId: r.obraId, obraNome: r.obraNome, empId: r.empId, passoId: r.passoId, contratoId: r.contratoId, medicaoId: r.medicaoId, fornId: r.fornId, fornNome: r.fornNome,
-    despesaId:r.despesaId, historico:r.historico, formaPrevista:r.formaPrevista, clienteId: r.clienteId, clienteNome: r.clienteNome, vendaId: r.vendaId, pedidoId: r.pedidoId, folhaId: r.folhaId, parcela: r.parcela, parcelas: r.parcelas, doc: r.doc, obs: r.obs, status: r.status, situacao: r.situacao, versao: r.versao, motivoCancelamento: r.motivoCancelamento };
+    despesaId:r.despesaId, historico:r.historico, formaPrevista:r.formaPrevista, bancoPrevistoId:r.bancoPrevisto, bancoPrevistoNome:r.bancoPrevistoNome, destinoId:r.destinoId, destinoNome:r.destinoNome, clienteId: r.clienteId, clienteNome: r.clienteNome, vendaId: r.vendaId, pedidoId: r.pedidoId, folhaId: r.folhaId, parcela: r.parcela, parcelas: r.parcelas, doc: r.doc, obs: r.obs, status: r.status, situacao: r.situacao, versao: r.versao, motivoCancelamento: r.motivoCancelamento };
 }
-const BASE_SELECT = `SELECT c.*, ${PAGO_SQL} AS pagoC, ${SITUACAO_SQL} AS situacao, concat_ws(' › ',pai.nome,cat.nome) AS catNome, o.nome AS obraNome, f.nome AS fornNome, cl.nome AS clienteNome
-  FROM contas c JOIN categoriasFin cat ON cat.id = c.catId LEFT JOIN categoriasFin pai ON pai.id=cat.principalId LEFT JOIN obras o ON o.id = c.obraId LEFT JOIN fornecedores f ON f.id = c.fornId LEFT JOIN clientes cl ON cl.id = c.clienteId`;
+const BASE_SELECT = `SELECT c.*, ${PAGO_SQL} AS pagoC, ${SITUACAO_SQL} AS situacao, concat_ws(' › ',pai.nome,cat.nome) AS catNome, o.nome AS obraNome, f.nome AS fornNome, cl.nome AS clienteNome, de.nome AS destinoNome, bp.id AS bancoPrevisto, bp.nome AS bancoPrevistoNome
+  FROM contas c JOIN categoriasFin cat ON cat.id = c.catId LEFT JOIN categoriasFin pai ON pai.id=cat.principalId LEFT JOIN obras o ON o.id = c.obraId LEFT JOIN fornecedores f ON f.id = c.fornId LEFT JOIN clientes cl ON cl.id = c.clienteId
+  LEFT JOIN destinos de ON de.id = c.destinoId LEFT JOIN formasPagamento fp ON lower(fp.nome) = lower(c.formaPrevista) LEFT JOIN bancos bp ON bp.id = COALESCE(fp.bancoId, c.bancoPrevistoId)`;
 async function listarContas(query, todas = false) {
   const where = [], p = { hoje: U.hoje() }; let i = 0; const add = (sql, v) => { const k = 'p' + i++; where.push(sql.replace('?', '@' + k)); p[k] = v; };
   if (['Pagar', 'Receber'].includes(query.tipo)) add('c.tipo = ?', query.tipo);
   for (const k of ['obraId', 'empId', 'catId', 'fornId', 'clienteId', 'contratoId', 'vendaId', 'pedidoId', 'folhaId']) if (query[k]) add(`c.${k} = ?`, query[k]);
+  if (query.destinoId === '__vazio') where.push('c.destinoId IS NULL AND c.obraId IS NULL'); else if (query.destinoId) add('c.destinoId = ?', query.destinoId);
   if (U.isDate(query.venc_de)) add('c.vencimento >= ?', query.venc_de); if (U.isDate(query.venc_ate)) add('c.vencimento <= ?', query.venc_ate);
   if (/^\d{4}-\d{2}$/.test(query.competencia || '')) add('substr(c.competencia,1,7) = ?', query.competencia);
-  if (query.busca) { const like = '%' + String(query.busca).replace(/[%_\\]/g, m => '\\' + m) + '%'; const k1 = 'p' + i++; p[k1] = like; where.push(`(sem_acento(concat_ws(' ',c.descricao,c.historico,c.obs,c.formaPrevista)) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(c.doc) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(f.nome) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(cl.nome) LIKE sem_acento(@${k1}) ESCAPE '\\')`); }
+  if (query.busca) { const like = '%' + String(query.busca).replace(/[%_\\]/g, m => '\\' + m) + '%'; const k1 = 'p' + i++; p[k1] = like; where.push(`(sem_acento(concat_ws(' ',c.descricao,c.historico,c.obs,c.formaPrevista,de.nome)) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(c.doc) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(f.nome) LIKE sem_acento(@${k1}) ESCAPE '\\' OR sem_acento(cl.nome) LIKE sem_acento(@${k1}) ESCAPE '\\')`); }
   const w = where.length ? ' WHERE ' + where.join(' AND ') : '';
   const sit = query.situacao; const outer = sit && ['Aberta', 'Parcial', 'Vencida', 'Paga', 'Cancelada'].includes(sit) ? ' WHERE x.situacao = @sit' : (sit === 'EmAberto' ? " WHERE x.situacao IN ('Aberta','Parcial','Vencida')" : ''); if (outer.includes('@sit')) p.sit = sit;
   const tam = Math.min(200, Math.max(1, parseInt(query.tamanho) || 50)), pag = Math.max(1, parseInt(query.pagina) || 1);
@@ -169,7 +241,8 @@ async function obterConta(id) {
   const r = await q.one(`${BASE_SELECT} WHERE c.id = @id`, { hoje: U.hoje(), id }); if (!r) throw U.notFound('Conta não encontrada.');
   const liqs = (await q.all('SELECT l.*, b.nome AS bancoNome, u.nome AS porNome, ue.nome AS estornoPorNome FROM liquidacoes l LEFT JOIN bancos b ON b.id = l.bancoId LEFT JOIN users u ON u.id = l.criadoPor LEFT JOIN users ue ON ue.id = l.estornadaPor WHERE l.contaId = ? ORDER BY l.data, l.criadoEm', id))
     .map(l => ({ id: l.id, data: l.data, valor: money(l.valorC), desconto: money(l.descontoC), juros: money(l.jurosC), multa: money(l.multaC), caixa: money(l.caixaC), forma: l.forma, bancoId: l.bancoId, bancoNome: l.bancoNome, doc: l.doc, obs: l.obs, por: l.porNome, estornada: !!l.estornadaEm, estornadaEm: l.estornadaEm, motivoEstorno: l.motivoEstorno, estornoPor: l.estornoPorNome }));
-  return Object.assign(paraApi(r), { liquidacoes: liqs });
+  // parcela de despesa ou de casa: os dados vêm do lançamento de origem, só a previsão de pagamento muda aqui
+  return Object.assign(paraApi(r), { liquidacoes: liqs, travada: !!(r.despesaId || await q.val('SELECT casa FROM parcelasCasa WHERE conta = ?', id)) });
 }
 async function resumo() { return require('../db').memo('fin:resumo:' + U.hoje(), resumoCalc); }
 async function resumoCalc() {
@@ -195,4 +268,4 @@ async function fluxo(de, ate) {
   const g = (arr, m, t) => money((arr.find(x => x.m === m && x.tipo === t) || {}).v || 0);
   return meses.map(m => ({ mes: m, entradas: g(real, m, 'Receber'), saidas: g(real, m, 'Pagar'), aReceber: g(prev, m, 'Receber'), aPagar: g(prev, m, 'Pagar') }));
 }
-module.exports = { criarContas, liquidar, estornarLiquidacao, cancelarConta, atualizarConta, listarContas, obterConta, resumo, saldosBancos, fluxo, saldoC, PAGO_SQL };
+module.exports = { criarContas, liquidar, estornarLiquidacao, cancelarConta, atualizarConta, listarContas, obterConta, resumo, saldosBancos, fluxo, saldoC, PAGO_SQL, liquidarLote, definirDestino, salvarPrevisao, validarPrevisao };

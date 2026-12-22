@@ -104,6 +104,7 @@ async function criar(ctx, d, b) {
       fornId,
       doc: d.chave,
       catId: b.catId || d.categoriaPadraoId || (d.tipo === 'NFE' ? 'cat_estoque' : 'cat_outrasdsp'),
+      destinoId: b.destinoId,
       origemChave: lote + '#' + (i + 1),
     });
     await q.run('UPDATE contas SET notaEntrada=?,parcela=?,parcelas=? WHERE id=?', d.id, i + 1, parcelas.length, id);

@@ -36,7 +36,7 @@ const assert = require('node:assert/strict');
     await p.goto(api.base + '/#/contas');
     await p.click('[data-act=novaConta][data-v=Pagar]');
     await p.selectOption('#frm [name=fornId]', { label: 'Loja B' });
-    assert.equal(await p.inputValue('#frm [name=subcatId]'), sub.id);
+    assert.equal(await p.inputValue('#frm [name=catId]'), sub.id);
     await p.selectOption('#frm [name=fornId]', { label: 'Loja A' });
     assert.equal(await p.textContent('#frm [name=catId] option:checked'), 'Equipamentos');
     await p.selectOption('#frm [name=catId]', id);

@@ -55,6 +55,7 @@ async function calcular(user) {
     S.formasPagamento = await require('./formas').listar();
     S.bancos = await q.all('SELECT id, nome, tipo FROM bancos WHERE ativo = 1 ORDER BY nome');
   }
+  if (['financeiro', 'estoque', 'compras', 'fiscal'].some(ver)) S.destinos = await q.all('SELECT id, nome, tipo FROM destinos WHERE ativo = 1 ORDER BY lower(nome)');
   if (ver('clientes') || ver('vendas')) S.clientes = await q.all('SELECT id, nome, documento FROM clientes WHERE ativo = 1 ORDER BY nome LIMIT 5000');
   return S;
 }

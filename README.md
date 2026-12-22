@@ -138,7 +138,7 @@ Toda lista de cadastro (Imóveis próprios, Clientes, Fornecedores, Funcionário
 ## Testes
 
 ```bash
-npm test            # 200 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 204 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```
@@ -224,6 +224,24 @@ Funcionários e outros cadastros compartilhados ficam preservados ao excluir uma
 ### Importar funcionários
 
 Em **Cadastros → Funcionários → Importar planilha**, escolha o XLSX. Todas as abas são lidas; a coluna A de cada aba precisa ter o título **Nome completo** e as demais são reconhecidas pelo título (CPF, CNPJ, Nome Fantasia, Cargo ou Função, Empresa / Unidade, Vínculo, Situação, Alocado na obra, Salário, Admissão, Telefone, E-mail, CRECI). Sem vínculo na linha, vale o nome da aba (CLT, Terceiros, Corretores). A prévia mostra quem é novo e os dados que não conferem: CPF ou CNPJ inválido fica de fora e a pessoa entra mesmo assim. Quem já existe não é duplicado, só recebe os campos vazios.
+
+### Destinação dos gastos
+
+Em **Financeiro → Destinação dos gastos**, cadastre livremente unidades, setores, eventos, treinamentos e projetos. No lançamento de despesas, em Contas a pagar, na entrada de estoque, no recebimento de compra e nas notas recebidas, escolha a destinação do gasto (opcional). A tela mostra pago, a pagar e total de cada uma por período, com o detalhe por categoria e por conta.
+
+- **Pago** é o que saiu do caixa no período (pela data da baixa); **a pagar** é o saldo das contas que vencem no período.
+- Cada conta é somada uma vez: na destinação, se houver; senão em *Obras*; senão em *Sem identificação*.
+- Contas já lançadas, inclusive pagas, podem ser identificadas depois: marque-as em Contas a pagar e use **Definir destinação**.
+- Destinação usada não se exclui: arquive.
+
+### Contas a pagar: previsão e baixa em conjunto
+
+- **Forma e conta previstas** são salvas antes da baixa (na conta nova, em Editar ou em *Forma e conta*, nas parcelas vindas de despesas e casas) e já vêm preenchidas na hora de pagar. Forma com conta vinculada define a conta.
+- **Baixa em conjunto**: marque até 200 contas (a seleção continua ao trocar de página ou filtro) e pague de uma vez, com forma e conta por linha ou iguais para todas. Cada conta é baixada pelo saldo inteiro e é tudo ou nada: se uma falhar, nenhuma é baixada. Valor parcial, juros, multa e desconto ficam na baixa individual.
+
+### Pesquisa nos campos de escolha
+
+Campos ligados a cadastros (fornecedor, categoria, obra, cliente, material, conta…) aceitam digitação: qualquer parte do nome, sem acento e em qualquer ordem. Setas, Enter e Esc funcionam. A categoria é um campo só, com o caminho completo (*Principal › Subcategoria*).
 
 ### Formas de pagamento
 

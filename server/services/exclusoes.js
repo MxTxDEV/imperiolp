@@ -9,7 +9,7 @@ const docs = require('./documentos');
 // Somente identificadores deste catálogo entram no SQL. A ordem é dos pais para os filhos.
 const tipos = {
   empreendimentos: [], clientes: [], fornecedores: [], materiais: [], funcionarios: [],
-  imoveis: [], socios: [], categoriasFin: [], bancos: [], veiculos: [], contratosImob: [],
+  imoveis: [], socios: [], categoriasFin: [], bancos: [], destinos: [], veiculos: [], contratosImob: [],
   users: ['Usuários', 'email'],
   modelos: ['Modelos de planta', 'nome'],
   unidades: [null, null, { empId: 'empreendimentos' }],
@@ -126,6 +126,9 @@ async function planejar(t, id, operador) {
     operacoes.push(() => q.run(acao+where,ids[pai]));
   }
   await vinculo('formasPagamento','bancoId','bancos','Formas de pagamento');
+  await vinculo('contas','bancoPrevistoId','bancos','Títulos que perdem a conta prevista','UPDATE contas SET bancoPrevistoId=NULL,versao=versao+1');
+  await vinculo('contas','destinoId','destinos','Contas que ficam sem destinação','UPDATE contas SET destinoId=NULL,versao=versao+1');
+  await vinculo('despesas',"(dados::jsonb->>'destinoId')",'destinos','Lançamentos de despesas que ficam sem destinação',"UPDATE despesas SET dados=(dados::jsonb || '{\"destinoId\":\"\"}')::text,versao=versao+1");
   await vinculo('tarefas','respId','users','Tarefas a desvincular','UPDATE tarefas SET respId=NULL,versao=versao+1');
   await vinculo('parcelasCasa','casa','casas','Parcelas da casa');
   await vinculo('execucoes','obra','obras','Registros de execução');

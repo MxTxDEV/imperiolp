@@ -287,10 +287,19 @@ const ENTIDADES = {
     },
     aoExcluir(r) { if (r.interna || ['cat_venda','cat_vendamat'].includes(r.id)) throw U.conflict('Categoria usada pelo próprio sistema.'); },
   },
+  destinos: {
+    prefixo: 'dst', tabela: 'destinos', modulo: 'financeiro', rotulo: 'Destinação', plural: 'Destinação dos gastos', titulo: 'nome', arquivavel: true,
+    campos: {
+      nome: T('Nome', { obrig: 1, max: 120, full: 1 }), tipo: { t: 'enum', label: 'Tipo', opcoes: ['Unidade', 'Setor', 'Evento', 'Treinamento', 'Projeto', 'Outro'], padrao: 'Unidade' },
+      resp: T('Responsável', { max: 80 }), obs: T('Observações', { max: 500, full: 1 }),
+    },
+    lista: { cols: ['nome', 'tipo', 'resp', 'obs'], busca: ['nome', 'resp', 'obs'], ordem: 'nome' },
+    vinculos: [vf('contas', 'destinoId', 'Contas a pagar'), vf('despesas', "(dados::jsonb->>'destinoId')", 'Lançamentos de despesas')],
+  },
   bancos: {
     prefixo: 'bco', tabela: 'bancos', modulo: 'financeiro', rotulo: 'Conta (caixa/banco)', plural: 'Caixas e bancos', titulo: 'nome', arquivavel: true,
     campos: { nome: T('Nome', { obrig: 1, max: 80 }), tipo: { t: 'enum', label: 'Tipo', opcoes: ['Caixa', 'Banco'], padrao: 'Banco' }, saldoInicial: { t: 'money', label: 'Saldo inicial (R$)', padrao: 0, criarSo: 1 } },
-    lista: { cols: ['nome', 'tipo', 'saldoInicial'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('liquidacoes', 'bancoId', 'Baixas'), vf('formasPagamento', 'bancoId', 'Formas de pagamento')],
+    lista: { cols: ['nome', 'tipo', 'saldoInicial'], busca: ['nome'], ordem: 'nome' }, vinculos: [vf('liquidacoes', 'bancoId', 'Baixas'), vf('formasPagamento', 'bancoId', 'Formas de pagamento'), vf('contas', 'bancoPrevistoId', 'Títulos com esta conta prevista')],
     podeArquivar: r => (r.id === 'banco_caixa' ? 'O Caixa é usado pelo sistema.' : null),
   },
 };

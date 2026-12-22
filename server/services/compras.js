@@ -66,7 +66,7 @@ async function receber(ctx, id, d) {
       await q.run('UPDATE pedidoItens SET qtdRecebida = ? WHERE id = ?', U.round3(it.qtdRecebida + qtd), it.id); totalC += Math.round(qtd * it.precoUnitC);
     }
     await q.run('UPDATE pedidos SET status = ?, versao = versao + 1, atualizadoEm = ?, atualizadoPor = ? WHERE id = ?', await statusPorItens(id), U.nowIso(), ctx.user.id, id);
-    if (geraConta) await fin.criarContas(ctx, { tipo: 'Pagar', descricao: `Compra nº ${p.numero}${d.doc ? ' — NF ' + d.doc : ''}`, valor: U.fromC(totalC), vencimento: d.primeiroVenc || p.primeiroVenc, competencia: data, catId: d?.catId || await require('./fornecedores').categoriaPadrao(p.fornId) || 'cat_estoque', fornId: p.fornId, pedidoId: id, doc: d.doc, parcelas: p.parcelas, intervaloDias: p.intervaloDias, periodicidade: p.intervaloDias === 30 ? 'mensal' : 'dias', origemChave: 'rec:' + recId });
+    if (geraConta) await fin.criarContas(ctx, { tipo: 'Pagar', descricao: `Compra nº ${p.numero}${d.doc ? ' — NF ' + d.doc : ''}`, valor: U.fromC(totalC), vencimento: d.primeiroVenc || p.primeiroVenc, competencia: data, catId: d?.catId || await require('./fornecedores').categoriaPadrao(p.fornId) || 'cat_estoque', fornId: p.fornId, pedidoId: id, destinoId: d.destinoId, doc: d.doc, parcelas: p.parcelas, intervaloDias: p.intervaloDias, periodicidade: p.intervaloDias === 30 ? 'mensal' : 'dias', origemChave: 'rec:' + recId });
     await audit(ctx, 'receber', 'pedidos', id, `Recebimento do pedido nº ${p.numero}: ${BRL(totalC)}`); return { recId };
   });
 }

@@ -54,7 +54,7 @@ async function salvar(ctx) {
     if (ctx.params.id) await atual(ctx);
     const estado = b.rascunho === true ? 'Rascunho' : pendente;
     const d = {};
-    for (const k of ['fornId', 'tipo', 'descricao', 'data', 'obraId', 'centro', 'catId', 'historico'])
+    for (const k of ['fornId', 'tipo', 'descricao', 'data', 'obraId', 'destinoId', 'centro', 'catId', 'historico'])
       d[k] = String(b[k] ?? '').trim();
     d.valor = b.valor;
     d.desconto = b.desconto == null || b.desconto === '' ? 0 : b.desconto;
@@ -73,9 +73,10 @@ async function salvar(ctx) {
           "SELECT 1 FROM categoriasFin WHERE id=? AND ativo=1 AND NOT interna AND tipo<>'Receita'",
           d.catId,
         )) ||
-        (d.obraId && !(await q.val('SELECT 1 FROM obras WHERE id=? AND ativo=1', d.obraId)))
+        (d.obraId && !(await q.val('SELECT 1 FROM obras WHERE id=? AND ativo=1', d.obraId))) ||
+        (d.destinoId && !(await q.val('SELECT 1 FROM destinos WHERE id=? AND ativo=1', d.destinoId)))
       )
-        throw U.bad('Revise o favorecido, a categoria e a obra selecionados.');
+        throw U.bad('Revise o favorecido, a categoria, a obra e a destinação selecionados.');
     }
     if (ctx.params.id)
       await q.run(
@@ -97,6 +98,11 @@ async function salvar(ctx) {
     return { id };
   });
 }
+/** Conta prevista guardada na parcela. Só vale se ainda estiver ativa e a forma não tiver conta própria: aí quem manda é o cadastro da forma. */
+async function contaDaParcela(p) {
+  if (!p.bancoId || (await q.val('SELECT bancoId FROM formasPagamento WHERE lower(nome)=lower(?)', p.forma.trim()))) return null;
+  return (await q.val('SELECT id FROM bancos WHERE id=? AND ativo=1', p.bancoId)) || null;
+}
 async function enviar(ctx) {
   return tx(async () => {
     const r = await atual(ctx);
@@ -110,18 +116,20 @@ async function enviar(ctx) {
         competencia: d.data,
         catId: d.catId,
         obraId: d.obraId,
+        destinoId: d.destinoId,
         fornId: d.fornId,
+        formaPrevista: p.forma,
+        bancoPrevistoId: await contaDaParcela(p),
         vencimento: p.vencimento,
         valor: p.valor,
         obs: p.obs,
         origemChave: 'despesa:' + r.id + ':' + i,
       });
       await q.run(
-        'UPDATE contas SET despesaId=?,parcela=?,parcelas=?,formaPrevista=?,historico=? WHERE id=?',
+        'UPDATE contas SET despesaId=?,parcela=?,parcelas=?,historico=? WHERE id=?',
         r.id,
         i + 1,
         d.parcelas.length,
-        p.forma.trim(),
         resumoHistorico(d),
         id,
       );
@@ -156,9 +164,9 @@ async function reabrir(ctx) {
 }
 async function listar(ctx) {
   const rows =
-    await q.all(`SELECT d.*, f.nome AS fornNome, (SELECT count(*) FROM contas c WHERE c.despesaId=d.id AND c.status<>'Cancelada'
+    await q.all(`SELECT d.*, f.nome AS fornNome, de.nome AS destinoNome, (SELECT count(*) FROM contas c WHERE c.despesaId=d.id AND c.status<>'Cancelada'
     AND c.valorC <= (SELECT COALESCE(sum(l.valorC),0) FROM liquidacoes l WHERE l.contaId=c.id AND l.estornadaEm IS NULL)) pagas
-    FROM despesas d LEFT JOIN fornecedores f ON f.id=(d.dados::jsonb->>'fornId') ORDER BY d.atualizadoEm DESC`);
+    FROM despesas d LEFT JOIN fornecedores f ON f.id=(d.dados::jsonb->>'fornId') LEFT JOIN destinos de ON de.id=(d.dados::jsonb->>'destinoId') ORDER BY d.atualizadoEm DESC`);
   for (const r of rows) {
     Object.assign(r, JSON.parse(r.dados));
     delete r.dados;
@@ -200,6 +208,7 @@ async function imprimir(ctx) {
       favorecido: (await q.one('SELECT nome, documento, telefone FROM fornecedores WHERE id=?', d.fornId || '')) || {},
       categoria: await q.val("SELECT concat_ws(' › ', p.nome, c.nome) FROM categoriasFin c LEFT JOIN categoriasFin p ON p.id=c.principalId WHERE c.id=?", d.catId || ''),
       obra: await q.val('SELECT nome FROM obras WHERE id=?', d.obraId || ''),
+      destino: await q.val('SELECT nome FROM destinos WHERE id=?', d.destinoId || ''),
       criadoPor: lanc?.userNome,
       criadoEm: lanc?.ts,
       valorC: cents(d.valor),

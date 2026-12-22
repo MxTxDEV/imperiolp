@@ -94,6 +94,10 @@ route('GET', '/api/contas', { perm: 'financeiro:ver' }, async ctx => await fin.l
 route('GET', '/api/contas/:id', { perm: 'financeiro:ver' }, async ctx => await fin.obterConta(ctx.params.id));
 route('POST', '/api/contas', { perm: 'financeiro:criar' }, async ctx => ({ ids: await fin.criarContas(ctx, ctx.body) }));
 route('PUT', '/api/contas/:id', { perm: 'financeiro:editar' }, async ctx => { await fin.atualizarConta(ctx, ctx.params.id, ctx.body); return { ok: true }; });
+route('POST', '/api/contas/baixar-lote', { perm: 'financeiro:liquidar' }, async ctx => await fin.liquidarLote(ctx, ctx.body));
+route('POST', '/api/contas/destinar', { perm: 'financeiro:editar' }, async ctx => await fin.definirDestino(ctx, ctx.body));
+route('PUT', '/api/contas/:id/previsao', { perm: 'financeiro:editar' }, async ctx => { await fin.salvarPrevisao(ctx, ctx.params.id, ctx.body); return { ok: true }; });
+require('./services/destinos').rotas(route);
 route('POST', '/api/contas/:id/liquidar', { perm: 'financeiro:liquidar' }, async ctx => ({ id: await fin.liquidar(ctx, ctx.params.id, ctx.body) }));
 route('POST', '/api/contas/:id/cancelar', { perm: 'financeiro:estornar' }, async ctx => { await fin.cancelarConta(ctx, ctx.params.id, ctx.body.motivo); return { ok: true }; });
 route('POST', '/api/liquidacoes/:id/estornar', { perm: 'financeiro:estornar' }, async ctx => { await fin.estornarLiquidacao(ctx, ctx.params.id, ctx.body.motivo); return { ok: true }; });

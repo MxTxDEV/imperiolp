@@ -14,6 +14,9 @@ const campos = [
   'Descrição',
   'Parcela',
   'Situação',
+  'Destinação do gasto',
+  'Obra',
+  'Conta prevista',
 ];
 const valores = (c) => [
   data(c.vencimento),
@@ -26,6 +29,9 @@ const valores = (c) => [
   c.descricao,
   c.parcela + '/' + c.parcelas,
   c.situacao,
+  c.destinoNome || '',
+  c.obraNome || '',
+  c.bancoPrevistoNome || '',
 ];
 async function excel(rows) {
   const escrever = require('write-excel-file/node').default;
@@ -48,7 +54,7 @@ async function excel(rows) {
       sheet: 'Contas a pagar',
       data: [cab, ...linhas],
       stickyRowsCount: 1,
-      columns: [17, 34, 18, 18, 24, 40, 48, 40, 12, 15].map((width) => ({ width })),
+      columns: [17, 34, 18, 18, 24, 40, 48, 40, 12, 15, 28, 28, 24].map((width) => ({ width })),
     },
   ]).toBuffer();
 }
@@ -107,9 +113,9 @@ function pdf(rows, f) {
     const a = valores(c);
     const cols = [
       a[0] + '\n' + a[8] + ' · ' + a[9],
-      a[1] + '\n' + c.descricao,
+      a[1] + '\n' + c.descricao + (c.destinoNome || c.obraNome ? '\n' + (c.destinoNome || c.obraNome) : ''),
       moeda(c.valor) + '\n' + moeda(c.saldo),
-      a[4],
+      (a[4] || '—') + (c.bancoPrevistoNome ? '\n' + c.bancoPrevistoNome : ''),
       a[5],
       a[6],
     ].map((s, j) => linhas(s || '—', xs[j + 1] - xs[j] - 10));

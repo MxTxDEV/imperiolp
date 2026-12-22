@@ -1,0 +1,17 @@
+/* Campo de escolha com pesquisa (js/busca-select.js): o texto digitável por cima do select original. */
+.bs { position: relative; display: block; min-width: 0; }
+.bs > select { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; min-width: 0 !important; margin: 0; opacity: 0; pointer-events: none; }
+.bs > input.bs-in { width: 100%; min-width: 0; text-overflow: ellipsis; cursor: text;
+  padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b93a7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center; }
+.bs > input.bs-in::placeholder { color: var(--mut); opacity: 1; }
+.bs > input.bs-in:disabled { cursor: not-allowed; }
+.filters .bs { width: 230px; max-width: 100%; }
+.bs-lista { position: fixed; z-index: 400; overflow: auto; overscroll-behavior: contain; padding: 6px; background: var(--panel); color: var(--txt); border: 1px solid var(--line); border-radius: calc(12px * var(--rk, 1)); box-shadow: 0 18px 50px rgba(0, 0, 0, .4); }
+.bs-lista[hidden] { display: none; }
+.bs-op { padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
+.bs-op:hover, .bs-op.on { background: rgba(212, 168, 75, .16); }
+.bs-op[aria-selected=true] { color: var(--gold2); font-weight: var(--fw-s, 600); }
+.bs-op.vazia { color: var(--mut); }
+.bs-nota { margin: 0; padding: 8px 10px; color: var(--mut); font-size: .8rem; }
+@media (pointer: coarse) { .bs-op { padding: 12px 10px; } }
