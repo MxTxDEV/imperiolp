@@ -31,7 +31,7 @@ const DESC = {
   'situacoes-imoveis': 'Cadastre, renomeie ou exclua situações dos imóveis próprios.',
   materiais: 'Insumos, unidades de medida, fornecedores e estoque mínimo.',
   categoriasFin: 'Categorias de receita e despesa e composição do custo da obra.',
-  formas: 'Importe formas de pagamento e confira a conta usada em cada baixa.',
+  formas: 'Cadastre, edite, inative ou importe formas de pagamento e a conta usada em cada baixa.',
   bancos: 'Caixas e contas bancárias usadas nos pagamentos e recebimentos.',
   'operacoes-fiscais': 'Tributação das operações de venda de materiais e serviços.',
   usuarios: 'Contas de usuário, acesso individual, bloqueios e sessões.',

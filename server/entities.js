@@ -212,10 +212,11 @@ const ENTIDADES = {
       comprador: T('Comprador', { obrig: 1, max: 160 }), vendedor: T('Vendedor', { max: 160 }),
       objeto: T('Objeto da compra', { obrig: 1, max: 300, full: 1 }), telefone: { t: 'phone', label: 'Telefone de contato do comprador' },
       valor: { t: 'money', label: 'Valor do contrato (R$)', padrao: 0 }, data: { t: 'date', label: 'Data do contrato' },
-      situacao: { t: 'enum', label: 'Situação do contrato', opcoes: ['Em negociação', 'Assinado', 'Concluído', 'Cancelado'], padrao: 'Em negociação' },
+      situacao: { t: 'enum', label: 'Situação do contrato', opcoes: ['Contrato Assinado', 'Contrato Pendente', 'Venda Não Concluída', 'Escritura Realizada', 'Pendente Testemunhas', 'Pendente Vendedor', 'Pendente Comprador', 'Pendente Interveniente'], padrao: 'Contrato Pendente' },
       obs: T('Observações', { max: 2000, full: 1 }),
     },
     lista: { cols: ['data', 'comprador', 'vendedor', 'objeto', 'valor', 'situacao', 'telefone'], busca: ['comprador', 'vendedor', 'objeto', 'telefone', 'obs'], ordem: 'data' }, vinculos: [],
+    decorar: (rows, user) => require('./services/documentos').contar(rows, user, 'contratosImob'),
   },
   tarefas: {
     prefixo: 'tar', tabela: 'tarefas', modulo: 'tarefas', rotulo: 'Tarefa', plural: 'Tarefas', titulo: 'titulo', arquivavel: true,

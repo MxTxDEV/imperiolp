@@ -8,11 +8,11 @@ const { audit } = require('../audit');
 const U = require('../util');
 
 const { can } = require('../perms');
-const ENTIDADES_OK = ['imoveis', 'obras', 'empreendimentos', 'contratos', 'fornecedores', 'funcionarios', 'clientes', 'diario', 'contas', 'despesas', 'veiculos'];
+const ENTIDADES_OK = ['imoveis', 'obras', 'empreendimentos', 'contratos', 'fornecedores', 'funcionarios', 'clientes', 'diario', 'contas', 'despesas', 'veiculos', 'contratosImob'];
 const TIPOS = ['Alvará', 'ART/RRT', 'Projeto', 'Contrato', 'Nota fiscal', 'Foto', 'Laudo', 'Certidão', 'Matrícula', 'Escritura', 'IPTU',
   'CRLV', 'Apólice de seguro', 'IPVA', 'Manutenção', 'Multa', 'Outro'];
 // Anexos que só quem vê o cadastro dono pode ver, e que aceitam qualquer formato (bytes guardados como vieram).
-const PRIVADAS = { despesas: 'financeiro:ver', imoveis: 'imoveis:ver', veiculos: 'frota:ver' };
+const PRIVADAS = { despesas: 'financeiro:ver', imoveis: 'imoveis:ver', veiculos: 'frota:ver', contratosImob: 'contratosimob:ver' };
 const livre = e => Object.hasOwn(PRIVADAS, e);
 // tipo -> assinatura (primeiros bytes). SVG e HTML ficam de fora de propósito (poderiam executar script).
 const ASSINATURAS = { 'application/pdf': [[0x25, 0x50, 0x44, 0x46]], 'image/png': [[0x89, 0x50, 0x4e, 0x47]], 'image/jpeg': [[0xff, 0xd8, 0xff]], 'image/webp': [[0x52, 0x49, 0x46, 0x46]], 'image/gif': [[0x47, 0x49, 0x46, 0x38]] };

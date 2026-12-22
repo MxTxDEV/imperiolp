@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
     await page.click('#fl button.btn');
     await page.goto(api.base+'/#/bancos');
     for (const n of [1,2]) {
-      if (n===2) await page.goto(api.base+'/#/formas');
+      await page.goto(api.base+'/#/formas');
       await page.click('#formasBanco');
       await page.setInputFiles('#arquivoFormas',process.argv[2]);
       await page.waitForSelector('#importarFormas',{state:'visible'}).catch(async e=>{console.log(await page.innerText('#previaFormas'));throw e;});

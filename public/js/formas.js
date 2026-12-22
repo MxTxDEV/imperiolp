@@ -72,15 +72,48 @@
   const cadastradas = () => (APP.S.formasPagamento || []).map(f => ({
     nome:f.nome, banco:f.bancoId ? APP.S.bancos.find(b=>b.id===f.bancoId)?.nome || 'Conta arquivada' : ''
   }));
-  APP.pages.formas = () => {
-    const q = chave(APP.state.q);
-    const lista = cadastradas().filter(f => chave(f.nome+' '+f.banco).includes(q));
-    const importar = can('financeiro:criar') && can('financeiro:editar') ? '<button class="btn" id="formasBanco">Importar planilha</button>' : '';
-    return APP.header('Formas de pagamento','Consulte a conta vinculada a cada forma de pagamento e recebimento.',
-      '<a class="btn ghost" href="#/bancos">Caixas e bancos</a>'+importar) +
-      '<div class="card">'+(lista.length ? tabela(lista) : '<p class="empty">Nenhuma forma de pagamento encontrada.</p>')+'</div>';
+  const base = '/api/financeiro/formas', { ACT } = APP;
+  let itens = [], filtro = 'Ativas';
+  const buscar = id => itens.find(f => f.id === id);
+  const contaDe = f => !f.bancoId ? '<span class="mut">Escolher na baixa</span>' : esc(f.bancoNome)+(f.bancoAtivo ? '' : ' <span class="pill c-red">conta arquivada</span>');
+  const acao = (act, rotulo, f, cls = 'ghost') => `<button class="btn ${cls} sm" data-act="${act}" data-id="${esc(f.id)}" aria-label="${rotulo} ${esc(f.nome)}">${rotulo}</button>`;
+  APP.pages.formas = async () => {
+    itens = await API.get(base);
+    const q = chave(APP.state.q), achadas = itens.filter(f => chave(f.nome+' '+(f.bancoNome || '')).includes(q));
+    const grupos = { Ativas: achadas.filter(f => f.ativo), Inativas: achadas.filter(f => !f.ativo) }, lista = grupos[filtro];
+    return APP.header('Formas de pagamento','Cadastre as formas de pagamento e recebimento e, se quiser, a conta usada em cada uma.',
+      '<a class="btn ghost" href="#/bancos">Caixas e bancos</a>'
+      + (can('financeiro:criar') && can('financeiro:editar') ? '<button class="btn ghost" id="formasBanco">Importar planilha</button>' : '')
+      + (can('financeiro:criar') ? '<button class="btn" data-act="fpNova">+ Nova forma de pagamento</button>' : '')) +
+      `<div class="chips">${Object.keys(grupos).map(g => `<button class="chip ${g===filtro ? 'on' : ''}" data-act="fpFiltro" data-id="${g}">${g} · ${grupos[g].length}</button>`).join('')}</div>` +
+      (lista.length ? `<div class="tw"><table><thead><tr><th>Forma de pagamento</th><th>Conta vinculada</th><th>Usos</th><th></th></tr></thead><tbody>${lista.map(f => `<tr><td><b>${esc(f.nome)}</b></td><td>${contaDe(f)}</td><td>${f.usos}</td><td><div class="acts">
+        ${can('financeiro:editar') ? acao('fpEditar','Editar',f)+(f.ativo ? acao('fpInativar','Inativar',f) : acao('fpReativar','Reativar',f)) : ''}
+        ${can('financeiro:excluir') && !f.usos ? acao('fpExcluir','Excluir',f,'red') : ''}</div></td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="card empty">Nenhuma forma ${filtro==='Ativas' ? 'ativa' : 'inativa'} encontrada.</div>`);
   };
-  APP.botaoFormas = '<button class="btn ghost" id="formasBanco">Formas de pagamento</button>';
+  function editar(f) {
+    const contas = APP.S.bancos.map(b => ({ v:b.id, l:b.nome }));
+    if (f?.bancoId && !contas.some(c => c.v === f.bancoId)) contas.push({ v:f.bancoId, l:f.bancoNome+' (arquivada)' });
+    const fm = APP.dialogo(f ? 'Editar forma de pagamento' : 'Nova forma de pagamento',
+      `<label class="full"><span>Nome <b class="rq" title="obrigatório">*</b></span><input name="nome" maxlength="120" required autocomplete="off" value="${esc(f?.nome || '')}" placeholder="Ex.: PIX Banco do Brasil"><span class="err" data-err="nome"></span></label>
+       <label class="full"><span>Conta bancária vinculada (opcional)</span><select name="bancoId"><option value="">Sem conta fixa: escolher na baixa</option>${contas.map(c => `<option value="${esc(c.v)}" ${c.v===f?.bancoId ? 'selected' : ''}>${esc(c.l)}</option>`).join('')}</select><span class="err" data-err="bancoId"></span></label>
+       ${f?.usos ? '<p class="full sm mut">As baixas já registradas mantêm o nome e a conta da época. Os títulos em aberto passam a usar o nome novo.</p>' : ''}`,
+      'Salvar', async x => {
+        const d = { nome:x.nome.value, bancoId:x.bancoId.value || null };
+        if (f) await API.put(base+'/'+f.id,{ ...d, versao:f.versao }); else { await API.post(base+'/nova',d); filtro = 'Ativas'; }
+        await APP.feito(f ? 'Forma de pagamento alterada.' : 'Forma de pagamento cadastrada.');
+      });
+    fm.nome.focus();
+  }
+  const enviar = (id, rota, msg) => APP.agir(() => API.post(base+'/'+id+'/'+rota,{ versao:buscar(id).versao }), msg);
+  Object.assign(ACT, {
+    fpFiltro: id => { filtro = id; APP.render(); },
+    fpNova: () => editar(), fpEditar: id => editar(buscar(id)),
+    fpInativar: id => APP.confirmBox(`Inativar <b>${esc(buscar(id).nome)}</b>? Ela deixa de aparecer nas novas baixas. O histórico financeiro não muda e dá para reativar depois.`, () => enviar(id,'inativar','Forma de pagamento inativada.'), 'Inativar', false),
+    fpReativar: id => enviar(id,'reativar','Forma de pagamento reativada.'),
+    fpExcluir: id => APP.confirmBox(`Excluir <b>${esc(buscar(id).nome)}</b>? Ela nunca foi usada em baixas ou títulos.`, () => APP.agir(() => API.del(base+'/'+id), 'Forma de pagamento excluída.'), 'Excluir'),
+  });
+  APP.botaoFormas = '<a class="btn ghost" href="#/formas">Formas de pagamento</a>';
   document.addEventListener('click', e => {
     if (!e.target.closest('#formasBanco')) return;
     const pode = can('financeiro:criar') && can('financeiro:editar');

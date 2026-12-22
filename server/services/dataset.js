@@ -17,6 +17,7 @@ async function calcular(user) {
   if (ver('imoveis') && ver('documentos')) S.imoveis = await q.all('SELECT id,nome,referencia,ativo FROM imoveis ORDER BY nome');
   if (ver('frota')) S.veiculos = (await q.all('SELECT id, placa, codigo, tipo, marca, modelo, situacao, licenciamentoVence, ipvaVence, seguroVence FROM veiculos WHERE ativo = 1 ORDER BY placa, codigo'))
     .map(v => ({ ...v, nome: (v.placa || v.codigo) + ' · ' + [v.marca, v.modelo].filter(Boolean).join(' ') }));
+  if (ver('contratosimob') && ver('documentos')) S.contratosImob = await q.all("SELECT id, concat_ws(' · ', comprador, objeto) AS nome FROM contratosImob WHERE ativo=1 ORDER BY comprador");
   if (ver('imoveis')) S.tiposImoveis = await ENTIDADES.imoveis.campos.tipo.catalogo();
   if (ver('imoveis')) S.situacoesImoveis = await ENTIDADES.imoveis.campos.status.catalogo();
   S.modalidadesCasa = require('./casas').modalidades;

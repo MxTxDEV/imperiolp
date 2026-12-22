@@ -9,6 +9,7 @@
     despesas: { rotulo:'lançamento', antes:'historico', nome:r=>r.descricao },
     imoveis: { rotulo: 'imóvel', act: 'docsImovel', antes: 'cartorio', nome: (r) => r.nome },
     veiculos: { rotulo: 'veículo', act: 'docsVeiculo', antes: 'obs', nome: (r) => r.placa || r.codigo || 'veículo' },
+    contratosImob: { rotulo: 'contrato', act: 'docsContratoImob', antes: 'obs', nome: (r) => r.comprador + ' · ' + r.objeto },
   };
   const coluna = (ent) => ({
     h: 'Documentos',
@@ -17,6 +18,7 @@
   });
   APP.colunaDocumentos = coluna('imoveis');
   APP.colunaDocumentosVeiculo = coluna('veiculos');
+  APP.colunaDocumentosContrato = coluna('contratosImob');
   const bloco = (ent) => `<section class="full idoc">
  ${
    can('documentos:criar')
@@ -203,6 +205,14 @@
     try {
       const r = await API.get('/api/veiculos/' + id);
       APP.documentosRegistro('veiculos', id, CAD.veiculos.nome(r) + ' · ' + [r.marca, r.modelo].filter(Boolean).join(' '));
+    } catch (e) {
+      APP.falha(e);
+    }
+  };
+  APP.ACT.docsContratoImob = async (id) => {
+    try {
+      const r = await API.get('/api/contratosImob/' + id);
+      APP.documentosRegistro('contratosImob', id, CAD.contratosImob.nome(r));
     } catch (e) {
       APP.falha(e);
     }

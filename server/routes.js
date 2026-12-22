@@ -97,7 +97,7 @@ route('PUT', '/api/contas/:id', { perm: 'financeiro:editar' }, async ctx => { aw
 route('POST', '/api/contas/:id/liquidar', { perm: 'financeiro:liquidar' }, async ctx => ({ id: await fin.liquidar(ctx, ctx.params.id, ctx.body) }));
 route('POST', '/api/contas/:id/cancelar', { perm: 'financeiro:estornar' }, async ctx => { await fin.cancelarConta(ctx, ctx.params.id, ctx.body.motivo); return { ok: true }; });
 route('POST', '/api/liquidacoes/:id/estornar', { perm: 'financeiro:estornar' }, async ctx => { await fin.estornarLiquidacao(ctx, ctx.params.id, ctx.body.motivo); return { ok: true }; });
-route('POST', '/api/financeiro/formas', { perm: ['financeiro:criar','financeiro:editar'] }, require('./services/formas').importar);
+require('./services/formas').rotas(route);
 route('GET', '/api/financeiro/dre', { perm: 'financeiro:ver' }, ctx => require('./services/dre').demonstrativo(ctx.query));
 route('GET', '/api/financeiro/resumo', { perm: 'financeiro:ver' }, async () => await fin.resumo());
 route('GET', '/api/financeiro/fluxo', { perm: 'financeiro:ver' }, async ctx => await fin.fluxo(ctx.query.de, ctx.query.ate));

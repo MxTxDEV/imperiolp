@@ -164,3 +164,42 @@ test('Retornar lançamento enviado para edição, corrigir e enviar de novo', as
   await ok(a.post(excluir, { chave: pre.chave, confirmacao: 'EXCLUIR' }));
   assert.equal((await ok(a.get('/api/despesas'))).some((x) => x.id === id), false);
 });
+
+test('Imprimir lançamento em qualquer situação e duplicar sem mexer no original', async (t) => {
+  const api = await subir(),
+    { ok, admin: a } = api;
+  t.after(() => api.fechar());
+  const m = await massa(api);
+  const { id: catId } = await ok(a.post('/api/categoriasFin', { nome: 'Despesa imprime', tipo: 'Despesa' }));
+  const imprimir = async (id, quem = a) => quem.get('/api/despesas/' + id + '/pdf');
+  const conferir = async (id) => {
+    const r = await imprimir(id);
+    assert.equal(r.status, 200);
+    assert.equal(r.dados.subarray(0, 5).toString(), '%PDF-');
+    return r.dados;
+  };
+  // rascunho quase vazio também imprime
+  await conferir((await ok(a.post('/api/despesas', { rascunho: true }))).id);
+  const d = {
+    fornId: m.forn, catId, obraId: m.obra, descricao: 'Compra de cimento', tipo: 'Materiais', data: m.hoje, valor: 1000, desconto: 50, credito: 0, historico: 'Linha 1\nLinha 2',
+    itens: [{ nome: 'Cimento', un: 'sc', qtd: 20, unitario: 50 }],
+    parcelas: [0, 1].map((i) => ({ valor: 475, vencimento: U.addMonths(m.hoje, i), forma: 'Boleto', obs: '' })),
+  };
+  const { id } = await ok(a.post('/api/despesas', d));
+  await conferir(id);
+  await ok(a.post('/api/despesas/' + id + '/enviar', { versao: 1 }));
+  await conferir(id);
+  const reg = async (x) => (await ok(a.get('/api/despesas'))).find((r) => r.id === x);
+  const antes = await reg(id);
+  // a cópia é uma despesa nova: outro valor, outra data, e o original (já enviado) continua igual
+  const copia = await ok(a.post('/api/despesas', { ...d, valor: 500, desconto: 0, itens: [], parcelas: [{ valor: 500, vencimento: U.addMonths(m.hoje, 2), forma: 'PIX', obs: '' }] }));
+  assert.notEqual(copia.id, id);
+  assert.deepEqual(await reg(id), antes);
+  assert.equal((await reg(copia.id)).status, 'Pendente de envio');
+  // lançamento comprido quebra em várias páginas
+  const longo = await ok(a.post('/api/despesas', { ...d, desconto: 0, valor: 6000, historico: 'Texto longo do histórico. '.repeat(150), itens: Array.from({ length: 60 }, (_, i) => ({ nome: 'Item ' + i, un: 'un', qtd: 1, unitario: 100 })), parcelas: [{ valor: 6000, vencimento: m.hoje, forma: 'PIX', obs: 'x '.repeat(200) }] }));
+  assert.ok((await conferir(longo.id)).toString('latin1').match(/\/Type \/Page\b/g).length >= 3);
+  assert.equal((await imprimir('dsp_nao_existe')).status, 404);
+  const semFin = await api.usuario('SemFin', ['obras:ver']);
+  assert.equal((await imprimir(id, semFin)).status, 403);
+});

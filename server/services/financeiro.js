@@ -78,7 +78,8 @@ async function liquidar(ctx, contaId, d) {
     if (!erros.valor && descontoC > valorC) erros.desconto = 'O desconto não pode ser maior que o valor baixado.';
     const forma = String(d.forma || '').trim();
     if (forma.length > 120) throw U.invalid({ forma:'Use até 120 caracteres.' });
-    const cadastro = forma && await q.one('SELECT nome,bancoId FROM formasPagamento WHERE lower(nome)=lower(?)',forma);
+    const cadastro = forma && await q.one('SELECT nome,bancoId,ativo FROM formasPagamento WHERE lower(nome)=lower(?)',forma);
+    if (cadastro && !cadastro.ativo) throw U.invalid({ forma:'Esta forma de pagamento está inativa. Escolha outra.' });
     if (cadastro && !cadastro.bancoId && !d.bancoId) throw U.invalid({ bancoId:'Selecione a conta utilizada nesta baixa.' });
     if (cadastro?.bancoId && d.bancoId && cadastro.bancoId !== d.bancoId)
       throw U.invalid({ bancoId:'A conta não corresponde à forma de pagamento.' });

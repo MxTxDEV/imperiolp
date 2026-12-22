@@ -96,12 +96,14 @@ Menu **Vendas de material** (grupo Comercial): a empresa vende material do próp
 
 - **Resumo financeiro** no lançamento: *valor total original*, *desconto*, *crédito / abatimento* e *valor líquido a pagar*. O líquido é calculado na hora (original − desconto − crédito), nunca gravado; as parcelas e os títulos de Contas a Pagar somam o líquido, e os itens continuam somando o valor original.
 - **Retornar para edição**: depois de enviado, o lançamento pode voltar para conferência (botão na lista, ao lado de *Abrir* e *Anexos*, e no rodapé do lançamento aberto). Os títulos em Contas a Pagar são cancelados e ficam no histórico, os anexos são mantidos, e dá para corrigir datas, valores, favorecido e forma de pagamento e enviar de novo. Se alguma parcela já tiver baixa, estorne a baixa antes. Exige a permissão de editar o Financeiro.
+- **Duplicar**: abre uma cópia do lançamento (favorecido, itens, valores, parcelas, histórico) como despesa nova. Nada é gravado até salvar, o original não muda e os anexos não são copiados.
+- **Imprimir**: gera o PDF do lançamento em qualquer situação, com itens, resumo financeiro, parcelas (e o que já foi pago), histórico, nomes dos anexos e espaço para assinaturas.
 
 ## Contratos: terceirizados e da imobiliária
 
 A tela **Contratos** tem duas abas, cada uma com a própria permissão (a pessoa só vê a aba a que tem acesso):
 - **Terceirizados**: empreitadas e prestadores de serviço, com medições, retenção e contas (permissão *Contratos e medições*).
-- **Vendas ou compras da imobiliária**: comprador, vendedor, objeto da compra, telefone do comprador, valor, data, situação e observações (permissão *Contratos da imobiliária*). Arquivar e excluir valem para cada categoria separadamente.
+- **Vendas ou compras da imobiliária**: comprador, vendedor, objeto da compra, telefone do comprador, valor, data, situação e observações (permissão *Contratos da imobiliária*). Arquivar e excluir valem para cada categoria separadamente. Situações: Contrato Assinado, Contrato Pendente, Venda Não Concluída, Escritura Realizada, Pendente Testemunhas, Pendente Vendedor, Pendente Comprador e Pendente Interveniente. Aceita anexos no próprio cadastro e na lista, visíveis só a quem tem acesso a esta categoria.
 
 ## Frota
 
@@ -136,7 +138,7 @@ Toda lista de cadastro (Imóveis próprios, Clientes, Fornecedores, Funcionário
 ## Testes
 
 ```bash
-npm test            # 197 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
+npm test            # 199 testes de regra de negócio, segurança, concorrência e API (node --test; usa o Postgres embutido em memória)
 TEST_DATABASE_URL=postgres://... npm test   # os mesmos testes num PostgreSQL de verdade (cada arquivo num schema próprio, apagado no fim)
 npm run test:e2e    # ponta a ponta no navegador (precisa do Playwright instalado)
 ```
@@ -220,6 +222,10 @@ Revise os vínculos e digite **EXCLUIR**. O sistema confere a prévia novamente 
 Funcionários e outros cadastros compartilhados ficam preservados ao excluir uma obra. A auditoria e os backups existentes permanecem. A operação não cancela pagamentos bancários nem notas fiscais externas. Para corrigir uma operação real preservando o histórico, use o estorno.
 
 ### Formas de pagamento
+
+Em **Cadastros → Formas de pagamento**, use **+ Nova forma de pagamento** para cadastrar uma a uma, com ou sem conta bancária vinculada. Dá para editar o nome e a conta, inativar e reativar. As baixas já registradas mantêm o nome e a conta da época; os títulos em aberto acompanham o nome novo. Só se exclui forma que nunca foi usada. A forma inativa sai das escolhas e não aceita novas baixas.
+
+Para cadastrar em lote:
 
 Em **Cadastros → Formas de pagamento → Importar planilha**, selecione um arquivo XLSX com os cabeçalhos **Forma de pagamento** e **Banco** nas colunas A e B da primeira aba. O navegador lê a planilha e exibe a prévia. Revise as grafias semelhantes antes de confirmar. O sistema cria as contas que faltam com saldo inicial zero e preserva os saldos existentes. Uma diferença de vínculo cancela a importação inteira.
 

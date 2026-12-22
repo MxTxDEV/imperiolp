@@ -231,4 +231,4 @@ function gerar(v, ctx = {}) {
   });
   return pdf.buffer();
 }
-module.exports = { gerar, extenso };
+module.exports = { gerar, extenso, COR, brl, qtdFmt, dataBr, cnpjCpf, fone };

@@ -75,7 +75,7 @@ test('Contratos da imobiliária: cadastro próprio, permissão separada e busca'
   t.after(() => api.fechar());
   const c = {
     comprador: 'Maria Souza', vendedor: 'Imobiliária Império', objeto: 'Lote 12, quadra B', telefone: '(21) 99999-1234',
-    valor: 185000.5, data: '2026-12-10', situacao: 'Assinado', obs: 'Entrada paga',
+    valor: 185000.5, data: '2026-12-10', situacao: 'Contrato Assinado', obs: 'Entrada paga',
   };
   assert.equal((await a.post('/api/contratosImob', { ...c, comprador: '' })).status, 422);
   assert.equal((await a.post('/api/contratosImob', { ...c, situacao: 'Qualquer' })).status, 422);
@@ -83,7 +83,7 @@ test('Contratos da imobiliária: cadastro próprio, permissão separada e busca'
   const { id } = await ok(a.post('/api/contratosImob', c));
   const lista = await ok(a.get('/api/contratosImob?busca=lote'));
   assert.equal(lista.total, 1);
-  assert.deepEqual([lista.itens[0].valor, lista.itens[0].situacao, lista.itens[0].telefone], [185000.5, 'Assinado', '21999991234']);
+  assert.deepEqual([lista.itens[0].valor, lista.itens[0].situacao, lista.itens[0].telefone], [185000.5, 'Contrato Assinado', '21999991234']);
   assert.equal((await ok(a.get('/api/contratos'))).total, 0, 'não se mistura com contratos de terceirizados');
   // financeiro tem contratos de terceirizados, mas não os da imobiliária; a dona tem os dois
   const fin = await api.usuario('Financeiro', ['contratos:ver', 'contratos:criar', 'financeiro:ver']);
@@ -93,9 +93,21 @@ test('Contratos da imobiliária: cadastro próprio, permissão separada e busca'
   const dona = await api.usuario('Dona', ['contratosimob:ver', 'contratosimob:criar', 'contratosimob:editar']);
   assert.equal((await dona.get('/api/contratosImob')).status, 200);
   assert.equal((await dona.get('/api/contratos')).status, 403);
-  await ok(dona.put('/api/contratosImob/' + id, { ...c, situacao: 'Concluído', versao: 1 }));
-  assert.equal((await ok(a.get('/api/contratosImob/' + id))).situacao, 'Concluído');
+  await ok(dona.put('/api/contratosImob/' + id, { ...c, situacao: 'Escritura Realizada', versao: 1 }));
+  assert.equal((await ok(a.get('/api/contratosImob/' + id))).situacao, 'Escritura Realizada');
+  // as oito situações pedidas pela imobiliária
+  for (const situacao of ['Contrato Assinado', 'Contrato Pendente', 'Venda Não Concluída', 'Escritura Realizada', 'Pendente Testemunhas', 'Pendente Vendedor', 'Pendente Comprador', 'Pendente Interveniente'])
+    assert.equal((await ok(a.get('/api/contratosImob/' + (await ok(a.post('/api/contratosImob', { ...c, comprador: 'Situações', situacao }))).id))).situacao, situacao);
+  // anexos do contrato: só para quem vê esta categoria
+  const doc = await ok(a.f('POST', `/api/documentos?entidade=contratosImob&entidadeId=${id}&nome=contrato.docx&tipo=Contrato`, Buffer.from('teste'), { headers: { 'content-type': 'application/octet-stream' } }));
+  assert.equal((await ok(a.get('/api/contratosImob?busca=souza'))).itens[0].totalDocumentos, 1);
+  const semImob = await api.usuario('Arquivo', ['documentos:ver', 'documentos:criar', 'contratos:ver']);
+  assert.equal((await semImob.get(`/api/documentos/${doc.id}/arquivo`)).status >= 403, true);
+  assert.equal((await ok(semImob.get('/api/documentos'))).total, 0);
+  const comImob = await api.usuario('Arquivo2', ['documentos:ver', 'contratosimob:ver']);
+  assert.equal((await comImob.get(`/api/documentos/${doc.id}/arquivo`)).dados.toString(), 'teste');
+  assert.equal((await a.f('DELETE', '/api/contratosImob/' + id)).status, 409, 'com anexo, arquiva em vez de excluir');
   // arquivar (a opção de arquivamento fica nesta categoria também) e voltar
   await ok(dona.post('/api/contratosImob/' + id + '/arquivar', {}));
-  assert.equal((await ok(a.get('/api/contratosImob'))).total, 0);
+  assert.equal((await ok(a.get('/api/contratosImob?busca=souza'))).total, 0);
 });

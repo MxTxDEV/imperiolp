@@ -3,6 +3,7 @@ const { q, tx } = require('../db');
 const U = require('../util');
 const { audit } = require('../audit');
 const fin = require('./financeiro');
+const { can } = require('../perms');
 
 const pendente = 'Pendente de envio';
 /** Líquido = original - desconto - crédito. Sempre derivado, nunca gravado. Registros antigos não têm os dois campos. */
@@ -173,7 +174,51 @@ async function listar(ctx) {
   }
   return require('./documentos').contar(rows, ctx.user, 'despesas');
 }
+/** Documento do lançamento para imprimir, em qualquer situação (rascunho, conferência, enviado ou pago). */
+async function imprimir(ctx) {
+  const r = await q.one('SELECT * FROM despesas WHERE id=?', ctx.params.id);
+  if (!r) throw U.notFound('Despesa não encontrada.');
+  const d = JSON.parse(r.dados),
+    cents = (v) => (U.isMoney(v) ? U.toC(v) : 0);
+  const contas = r.estado !== 'Enviado' ? [] : await q.all(
+    `SELECT c.parcela, c.valorC, (SELECT COALESCE(sum(l.valorC),0) FROM liquidacoes l WHERE l.contaId=c.id AND l.estornadaEm IS NULL) AS baixadoC
+     FROM contas c WHERE c.despesaId=? AND c.status<>'Cancelada'`, r.id);
+  const situacao = (i) => {
+    const c = contas.find((x) => x.parcela === i + 1);
+    if (!c) return r.estado === 'Enviado' ? '—' : 'Não enviada';
+    return Number(c.baixadoC) >= c.valorC ? 'Paga' : Number(c.baixadoC) ? 'Paga em parte' : 'Em aberto';
+  };
+  const parcelas = (d.parcelas || []).map((p, i) => ({ ...p, valorC: cents(p.valor), situacao: situacao(i) }));
+  const lanc = await q.one("SELECT userNome, ts FROM auditLog WHERE entidade='despesas' AND entidadeId=? AND acao='criar' ORDER BY ts LIMIT 1", r.id);
+  const anexos = can(ctx.user, 'documentos:ver')
+    ? (await q.all("SELECT nome FROM documentos WHERE entidade='despesas' AND entidadeId=? ORDER BY criadoEm", r.id)).map((x) => x.nome) : [];
+  const buf = require('./despesa-pdf').gerar(
+    {
+      ...d,
+      id: r.id,
+      status: r.estado !== 'Enviado' ? r.estado : parcelas.every((p) => p.situacao === 'Paga') ? 'Pago / Concluído' : 'Enviado para Contas a Pagar',
+      favorecido: (await q.one('SELECT nome, documento, telefone FROM fornecedores WHERE id=?', d.fornId || '')) || {},
+      categoria: await q.val("SELECT concat_ws(' › ', p.nome, c.nome) FROM categoriasFin c LEFT JOIN categoriasFin p ON p.id=c.principalId WHERE c.id=?", d.catId || ''),
+      obra: await q.val('SELECT nome FROM obras WHERE id=?', d.obraId || ''),
+      criadoPor: lanc?.userNome,
+      criadoEm: lanc?.ts,
+      valorC: cents(d.valor),
+      descontoC: cents(d.desconto),
+      creditoC: cents(d.credito),
+      liquidoC: liquidoC(d),
+      itens: (d.itens || []).map((i) => ({ ...i, unitarioC: cents(i.unitario), totalC: Math.round((i.qtd || 0) * cents(i.unitario)) })),
+      parcelas,
+      anexos,
+    },
+    { geradoPor: ctx.user.nome, empresa: await q.one('SELECT emitDocumento, emitRazao, emitFantasia FROM fiscalConfig LIMIT 1') },
+  );
+  return {
+    __raw: true, status: 200, body: buf,
+    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="despesa-${r.id}.pdf"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+  };
+}
 function rotas(route) {
+  route('GET', '/api/despesas/:id/pdf', { perm: 'financeiro:ver' }, imprimir);
   route('GET', '/api/despesas', { perm: 'financeiro:ver' }, listar);
   route('POST', '/api/despesas', { perm: 'financeiro:criar' }, salvar);
   route('PUT', '/api/despesas/:id', { perm: 'financeiro:editar' }, salvar);

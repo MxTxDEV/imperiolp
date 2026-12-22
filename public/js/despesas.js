@@ -12,6 +12,7 @@
   const favorecido = (d) => nomes().find((f) => f.id === d.fornId)?.nome || d.fornNome || 'Sem favorecido';
   const botao = (a, t, id = '', style = 'ghost') =>
     `<button type="button" class="btn ${style}" data-act="${a}" data-id="${esc(id)}">${t}</button>`;
+  const pdf = (id, cls = '') => `<a class="btn ghost ${cls}" href="${base}/${esc(id)}/pdf" target="_blank" rel="noopener">Imprimir</a>`;
   let lista = [],
     filtro = '';
   const buscar = (id) => lista.find((r) => r.id === id);
@@ -51,6 +52,7 @@
         <td><b>${brl(d.liquido ?? d.valor ?? 0)}</b>${d.desconto || d.credito ? `<br><small class="muted">Original ${brl(d.valor || 0)}${d.desconto ? ' · desc. ' + brl(d.desconto) : ''}${d.credito ? ' · créd. ' + brl(d.credito) : ''}</small>` : ''}</td><td>${d.pagas} de ${d.parcelas.length}</td><td>${APP.pill(d.status)}</td>
         <td><div class="acts">${botao('dpVer', d.estado === pendente ? 'Conferir' : 'Abrir', d.id, 'ghost sm')}
         ${can('documentos:ver') ? botao('dpDocs', 'Anexos · ' + (d.totalDocumentos || 0), d.id, 'ghost sm') : ''}
+        ${pdf(d.id, 'sm')}${can('financeiro:criar') ? botao('dpDuplicar', 'Duplicar', d.id, 'ghost sm') : ''}
         ${d.estado === pendente && can('financeiro:criar') ? botao('dpEnviar', 'Enviar para Contas a Pagar', d.id, 'sm') : ''}
         ${d.estado === 'Enviado' && can('financeiro:editar') ? botao('dpReabrir', 'Retornar para edição', d.id, 'ghost sm') : ''}</div></td></tr>`,
             )
@@ -69,6 +71,14 @@
   ACT.dpDocs = (id) => APP.documentosRegistro('despesas', id, buscar(id).descricao || 'Despesa');
   ACT.dpNovo = () => editar({ data: APP.todayISO(), itens: [], parcelas: [{ vencimento: APP.todayISO() }] });
   ACT.dpVer = (id) => editar(buscar(id));
+  /** Cópia aberta como despesa nova: nada é gravado até salvar e o pedido original (com os anexos e títulos dele) não muda. */
+  const duplicar = (d) => {
+    const c = { copiaDe: d.descricao || favorecido(d), itens: d.itens.map((i) => ({ ...i })), parcelas: d.parcelas.map((p) => ({ ...p })) };
+    for (const k of ['fornId', 'fornNome', 'tipo', 'descricao', 'data', 'obraId', 'centro', 'catId', 'historico', 'valor', 'desconto', 'credito']) c[k] = d[k];
+    if (!c.parcelas.length) c.parcelas.push({ vencimento: APP.todayISO() });
+    editar(c);
+  };
+  ACT.dpDuplicar = (id) => duplicar(buscar(id));
   ACT.dpEnviar = (id) => {
     const d = buscar(id);
     APP.confirmBox(
@@ -117,22 +127,15 @@
     const fornecedores = nomes().map((f) => ({ ...f, nome: f.nome + (f.documento ? ' · ' + f.documento : '') }));
     if (d.fornId && !fornecedores.some((f) => f.id === d.fornId))
       fornecedores.push({ id: d.fornId, nome: favorecido(d) + ' (inativo)' });
-    const formas = [
-      ...new Set([
-        ...(APP.S.formasPagamento || []).map((f) => f.nome),
-        'PIX',
-        'Cheque',
-        'Dinheiro',
-        'Boleto',
-        'Transferência',
-        'Cartão',
-      ]),
-    ];
+    // com formas cadastradas, só as ativas são sugeridas; a lista fixa é para quem ainda não cadastrou nenhuma
+    const formas = APP.S.formasPagamento?.length
+      ? APP.S.formasPagamento.map((f) => f.nome)
+      : ['PIX', 'Cheque', 'Dinheiro', 'Boleto', 'Transferência', 'Cartão'];
     const sugestoes = (id, arr) =>
       `<datalist id="${id}">${arr.map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist>`;
     modal(
-      d.id ? 'Conferência da despesa' : 'Nova despesa',
-      `<form id="dp" class="form"><fieldset ${bloqueada ? 'disabled' : ''}>
+      d.id ? 'Conferência da despesa' : d.copiaDe ? 'Duplicar despesa' : 'Nova despesa',
+      `${d.copiaDe ? `<p class="sm mut">Cópia de <b>${esc(d.copiaDe)}</b>. Altere o que precisar e salve: o pedido original não muda. Confira os vencimentos. Os anexos não são copiados.</p>` : ''}<form id="dp" class="form"><fieldset ${bloqueada ? 'disabled' : ''}>
       <h3>01 &nbsp; Favorecido e despesa</h3>
       <div class="dp-pair">${combo('Favorecido', 'fornId', d.fornId, fornecedores)}
       ${can('fornecedores:criar') ? '<button type="button" class="btn ghost" id="dpForn">+ Cadastrar favorecido</button>' : ''}</div>
@@ -153,7 +156,7 @@
       ${sugestoes('dpTipos', ['Materiais', 'Insumos', 'Cartório', 'Veículos', 'Serviços', 'Confraternização', 'Impostos e taxas', 'Administrativa', 'Outros'])}
       ${sugestoes('dpFormas', formas)}
       </fieldset></form>`,
-      `<button class="btn ghost" data-close>Fechar</button>${d.estado === 'Enviado' && can('financeiro:editar') ? '<button class="btn" id="dpReabrirM">Retornar para edição</button>' : ''}${bloqueada ? '' : '<button class="btn ghost" id="dpDraft">Salvar rascunho</button><button class="btn" id="dpSalvar">Salvar para conferência</button>'}`,
+      `<button class="btn ghost" data-close>Fechar</button>${d.id ? pdf(d.id) + (can('financeiro:criar') ? '<button class="btn ghost" id="dpDuplicarM">Duplicar</button>' : '') : ''}${d.estado === 'Enviado' && can('financeiro:editar') ? '<button class="btn" id="dpReabrirM">Retornar para edição</button>' : ''}${bloqueada ? '' : '<button class="btn ghost" id="dpDraft">Salvar rascunho</button><button class="btn" id="dpSalvar">Salvar para conferência</button>'}`,
       true,
     );
     const f = $('#dp'),
@@ -205,6 +208,7 @@
     }
     atualizar();
     if ($('#dpReabrirM')) $('#dpReabrirM').onclick = () => reabrir(d);
+    if ($('#dpDuplicarM')) $('#dpDuplicarM').onclick = () => duplicar(d);
     if (bloqueada) return;
     APP.editarAnexos(f, d, 'despesas', fila);
     f.onsubmit = (e) => e.preventDefault();

@@ -9,7 +9,7 @@ const docs = require('./documentos');
 // Somente identificadores deste catálogo entram no SQL. A ordem é dos pais para os filhos.
 const tipos = {
   empreendimentos: [], clientes: [], fornecedores: [], materiais: [], funcionarios: [],
-  imoveis: [], socios: [], categoriasFin: [], bancos: [], veiculos: [],
+  imoveis: [], socios: [], categoriasFin: [], bancos: [], veiculos: [], contratosImob: [],
   users: ['Usuários', 'email'],
   modelos: ['Modelos de planta', 'nome'],
   unidades: [null, null, { empId: 'empreendimentos' }],
