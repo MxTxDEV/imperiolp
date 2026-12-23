@@ -30,7 +30,7 @@ function filtraveis(ent) {
 function opcoes(f) {
   if (f.t === 'bool') return [{ v: '1', l: 'Sim' }, { v: '0', l: 'Não' }];
   const base = f.t === 'ref' ? APP.refOpts(f.ref) : (f.opcoes || []).map(o => ({ v: o, l: o }));
-  return f.obrig || f.t === 'enum' ? base : [...base, { v: VAZIO, l: '(sem ' + f.label.toLowerCase() + ')' }];
+  return f.obrig || (f.t === 'enum' && !f.vazio) ? base : [...base, { v: VAZIO, l: '(sem ' + f.label.toLowerCase() + ')' }];
 }
 const ativo = (F, k) => SUF.some(s => F[k + s] !== undefined && F[k + s] !== '');
 const chaveDe = p => p.replace(/_(de|ate|min|max|txt)$/, '');

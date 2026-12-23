@@ -24,6 +24,18 @@ test('cadastros: validação, duplicidade, versão, arquivar e vínculos', async
     assert.equal((await admin.post('/api/empreendimentos', { nome: 'Vgv ruim', vgv: -1 })).status, 422);
     assert.equal((await admin.post('/api/empreendimentos', { nome: 'Centavos', vgv: 10.005 })).status, 422);
   });
+  await t.test('local de armazenagem é lista: Fábrica ou Almoxarifado; texto antigo fica até alguém escolher', async () => {
+    const { q } = require('../server/db'), url = '/api/materiais/' + M.areia, ler = async () => (await admin.get(url)).dados, por = async local => admin.put(url, { versao: (await ler()).versao, local });
+    const campo = (await ok(admin.get('/api/meta'))).entidades.materiais.campos.local; assert.deepEqual(campo.opcoes, ['Fábrica', 'Almoxarifado']); assert.ok(campo.vazio, 'sem isto a tela marcaria Fábrica sozinha');
+    for (const l of ['Fábrica', 'Almoxarifado', '']) { await ok(por(l)); assert.equal((await ler()).local, l); }
+    assert.ok((await por('Pátio')).dados.erros.local); assert.equal((await admin.post('/api/materiais', { nome: 'Fora da lista', local: 'Depósito A' })).status, 422);
+    assert.equal((await ok(admin.get('/api/materiais/' + (await ok(admin.post('/api/materiais', { nome: 'Sem local' }))).id))).local, '');
+    await q.run('UPDATE materiais SET local = ? WHERE id = ?', 'Depósito A', M.areia);
+    await ok(por('Depósito A')); assert.equal((await ler()).local, 'Depósito A', 'salvar outro campo não troca o texto antigo');
+    const sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '../server/migrations/037_local_armazenagem.sql'), 'utf8');
+    for (const [antes, depois] of [['FABRICA ', 'Fábrica'], ['almoxarifado', 'Almoxarifado'], ['Pátio', 'Pátio']]) { await q.run('UPDATE materiais SET local = ? WHERE id = ?', antes, M.areia); await q.run(sql); assert.equal((await ler()).local, depois); }
+    await ok(por('Fábrica')); const f = await ok(admin.get('/api/materiais?local=' + encodeURIComponent('Fábrica'))); assert.deepEqual(f.itens.map(x => x.id), [M.areia]);
+  });
   await t.test('quantidade em estoque e custo médio NÃO são editáveis no cadastro', async () => {
     const m = (await admin.get('/api/materiais/' + M.cim)).dados; await ok(admin.put('/api/materiais/' + M.cim, { versao: m.versao, estoque: 9999, custoMedio: 99, nome: 'Cimento CP-II' }));
     const d = (await admin.get('/api/materiais/' + M.cim)).dados; assert.equal(d.estoque, 0); assert.equal(d.custoMedio, 0); assert.equal(d.nome, 'Cimento CP-II');

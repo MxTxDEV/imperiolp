@@ -49,7 +49,7 @@ async function carregarExemplo(ctx) {
     const MATS = [['Cimento CP-II 50kg', 'Aglomerantes', 'saco', 800, 36.9, 1850, 1], ['Aço CA-50 10mm', 'Aço', 'barra', 600, 58, 420, 2], ['Areia média', 'Agregados', 'm³', 60, 118, 140, 3], ['Brita 1', 'Agregados', 'm³', 60, 132, 95, 3], ['Tijolo cerâmico 9x19x19', 'Alvenaria', 'milheiro', 40, 1190, 38, 4],
       ['Bloco de concreto 14cm', 'Alvenaria', 'un', 5000, 4.9, 12500, 4], ['Tubo PVC 100mm', 'Hidráulica', 'barra', 120, 72, 210, 5], ['Fio flexível 2,5mm (100m)', 'Elétrica', 'rolo', 40, 289, 26, 5], ['Tinta acrílica 18L', 'Acabamento', 'lata', 30, 342, 85, 6], ['Porcelanato 80x80', 'Acabamento', 'm²', 400, 94, 920, 6], ['Capacete de segurança', 'EPI', 'un', 50, 24, 34, 7], ['Luva de proteção', 'EPI', 'par', 150, 9.5, 260, 7]];
     const consumo = { 0: 900 + 80, 1: 350, 2: 80 + 50, 3: 60 }; // sacos/barras/m³ que os passos baixados abaixo vão consumir (índice do material)
-    const MT = []; for (const [i, [nome, categoria, unidade, minimo, custo, alvo, forn]] of MATS.entries()) MT.push(await mk('materiais', { nome, categoria, unidade, minimo, fornId: F[forn], local: 'Depósito ' + 'ABCD'[i % 4], estoqueInicial: alvo + (consumo[i] || 0), custoInicial: custo, precoVenda: Math.round(custo * 135) / 100 }));
+    const MT = []; for (const [i, [nome, categoria, unidade, minimo, custo, alvo, forn]] of MATS.entries()) MT.push(await mk('materiais', { nome, categoria, unidade, minimo, fornId: F[forn], local: 'Almoxarifado', estoqueInicial: alvo + (consumo[i] || 0), custoInicial: custo, precoVenda: Math.round(custo * 135) / 100 }));
 
     /* obras e passos */
     const OB = [['Império Park - Torre A', 'e1', 18500000, -310, 160, 'Eng. Carlos Mendes', 5, 1, 'Padrão'], ['Império Park - Torre B', 'e1', 17200000, -150, 300, 'Eng. Carlos Mendes', 3, 1, 'Padrão'], ['Villa Imperial - Fase 1', 'e2', 12800000, -280, -12, 'Eng. Juliana Prado', 6, 1, 'Padrão'],
@@ -112,8 +112,8 @@ async function carregarExemplo(ctx) {
     for (let i = 1; i <= 5; i++) await mk('diario', { obraId: OBRAS[0].id, data: d(-i), clima: i === 2 ? 'Chuva leve' : 'Bom', equipe: 18 + i, servicos: 'Concretagem e armação do pavimento ' + (14 - i), ocorrencias: i === 2 ? 'Paralisação de 2h por chuva' : '' });
 
     /* materiais das casas de placas */
-    MT.push(await mk('materiais', { nome: 'Placa de concreto pré-moldada', categoria: 'Placas', unidade: 'un', minimo: 60, fornId: F[1], local: 'Pátio', estoqueInicial: 140, custoInicial: 310 }));
-    MT.push(await mk('materiais', { nome: 'Telha de fibrocimento 2,44m', categoria: 'Outros', unidade: 'un', minimo: 200, fornId: F[4], local: 'Pátio', estoqueInicial: 380, custoInicial: 46 }));
+    MT.push(await mk('materiais', { nome: 'Placa de concreto pré-moldada', categoria: 'Placas', unidade: 'un', minimo: 60, fornId: F[1], local: 'Fábrica', estoqueInicial: 140, custoInicial: 310 }));
+    MT.push(await mk('materiais', { nome: 'Telha de fibrocimento 2,44m', categoria: 'Outros', unidade: 'un', minimo: 200, fornId: F[4], local: 'Almoxarifado', estoqueInicial: 380, custoInicial: 46 }));
 
     /* materiais previstos nos passos que ainda não foram concluídos (aparecem em Andamento > Materiais e custos) */
     const NEC = [['preliminares', [[10, 20], [11, 60]]], ['Fundação', [[0, 600], [1, 200], [2, 50], [3, 40]]], ['Estrutura', [[0, 1800], [1, 700], [2, 120], [3, 110]]], ['Alvenaria', [[4, 40], [5, 7000], [0, 350], [2, 70]]],

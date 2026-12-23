@@ -99,7 +99,7 @@ const MASCARAS = {
 const mostra = (t, v) => (MASCARAS[t] && v ? MASCARAS[t](String(v)) : v);
 function campoHTML(k, d, v, opts) {
   const cls = d.full ? 'full' : '', req = d.obrig ? ' required' : '', lab = `<span>${esc(d.label || k)}${d.obrig ? ' <b class="rq" title="obrigatório">*</b>' : ''}</span>`, err = `<span class="err" data-err="${k}"></span>`;
-  if (d.t === 'enum') return `<label class="${cls}">${lab}<select name="${k}"${req}>${d.opcoes.map(o => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${err}</label>`;
+  if (d.t === 'enum') return `<label class="${cls}">${lab}<select name="${k}"${req}>${d.vazio ? `<option value="">— ${esc(d.vazio.toLowerCase())} —</option>${v && !d.opcoes.includes(v) ? `<option value="${esc(v)}" selected>${esc(v)} (cadastro antigo)</option>` : ''}` : ''}${d.opcoes.map(o => `<option ${String(o) === String(v) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>${err}</label>`;
   if (d.t === 'ref') { const ops = opts && opts[k] ? opts[k] : APP.refOpts(d.ref); return `<label class="${cls}">${lab}<select name="${k}"${req}>${d.obrig ? '' : '<option value="">— nenhum —</option>'}${ops.map(o => `<option value="${esc(o.v)}" ${o.v === v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}</select>${err}</label>`; }
   if (d.t === 'bool') return `<label class="${cls} chk"><input type="checkbox" name="${k}" ${v ? 'checked' : ''}> <span>${esc(d.label)}</span>${err}</label>`;
   if (d.t === 'textarea') return `<label class="${cls}">${lab}<textarea name="${k}" rows="3" maxlength="${d.max || 2000}">${esc(v)}</textarea>${err}</label>`;

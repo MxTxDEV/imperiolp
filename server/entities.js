@@ -136,7 +136,7 @@ const ENTIDADES = {
       nome: T('Material / insumo', { obrig: 1, max: 140, full: 1 }),
       categoria: { t: 'enum', label: 'Categoria', opcoes: ['Aglomerantes', 'Agregados', 'Aço', 'Alvenaria', 'Hidráulica', 'Elétrica', 'Acabamento', 'EPI', 'Ferramentas', 'Placas', 'Outros'], padrao: 'Outros' },
       unidade: T('Unidade (un, m³, saco…)', { obrig: 1, max: 12, padrao: 'un' }), minimo: { t: 'num', label: 'Estoque mínimo', min: 0, max: 1e9, padrao: 0 },
-      fornId: { t: 'ref', ref: 'fornecedores', label: 'Fornecedor principal' }, local: T('Local de armazenagem', { max: 80 }),
+      fornId: { t: 'ref', ref: 'fornecedores', label: 'Fornecedor principal' }, local: { t: 'enum', label: 'Local de armazenagem', opcoes: ['Fábrica', 'Almoxarifado'], vazio: 'Não informado' },
       estoque: { t: 'num', label: 'Em estoque', readonly: 1 }, custoMedio: { t: 'money', label: 'Custo médio (R$)', readonly: 1 },
       precoVenda: { t: 'money', label: 'Preço de venda sugerido (R$)', padrao: 0 },
       fotoEm: T('Foto atualizada em', { readonly: 1 }),
