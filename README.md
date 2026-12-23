@@ -120,7 +120,7 @@ Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas 
 
 Na aba **Passos** de uma obra: **⚙ Modelo padrão** (ou **⚙ Configurar modelo** na obra ainda sem passos) abre a lista de passos que entra em obras novas, por **Usar modelo padrão de obra** ou pela opção *Criar os passos padrão* do cadastro.
 
-- Cada passo tem nome, **dias** (duração relativa), **peso** (importância na barra de avanço), mão de obra prevista, materiais com quantidade e observação. Dá para subir, descer, tirar e acrescentar passos, **copiar os passos da obra aberta** ou voltar ao modelo original (9 passos, do canteiro à entrega). Nada é gravado até clicar em Salvar.
+- Cada passo tem nome, **dias** (duração relativa), **peso** (importância na barra de avanço), mão de obra prevista, materiais com quantidade e observação. Dá para subir, descer, tirar e acrescentar passos, **copiar os passos da obra aberta** ou voltar ao modelo original (13 passos, da terraplanagem à obra finalizada, com *Obra sem acabamento* entre *70% finalizado* e *Início do acabamento*). Nada é gravado até clicar em Salvar.
 - Ao aplicar, os dias são proporcionais: o modelo é esticado ou encolhido para caber entre o início e a previsão da obra. Material arquivado depois de salvo o modelo fica de fora.
 - Vale para obras do tipo **Padrão**; as de **Placas** seguem as etapas do holograma (e as de Casas, as etapas de Casas). Obras que já têm passos não mudam.
 - Guardado em `meta.modeloPassosObra` (entra no backup). Ver e aplicar: `andamento:ver`/`andamento:criar`; alterar: `andamento:editar`. API: `GET/PUT /api/modelo-passos`.

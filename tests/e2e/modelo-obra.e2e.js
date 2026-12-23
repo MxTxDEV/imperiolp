@@ -24,22 +24,22 @@ const { subir } = require('../helpers'),
     await p.click('.card.empty [data-act=pModelo]');
     await p.getByRole('heading', { name: 'Modelo padrão de obra' }).waitFor();
     const linhas = p.locator('#moLista .mo-row');
-    assert.equal(await linhas.count(), 9, 'começa pelo modelo original');
+    assert.equal(await linhas.count(), 13, 'começa pelo modelo original');
     assert.match(await p.locator('#moResumo').innerText(), /modelo original/);
     // renomeia o primeiro, muda os dias, tira o último e acrescenta um com material
     await linhas.nth(0).locator('[data-k=nome]').fill('Canteiro e ligações');
     await linhas.nth(0).locator('[data-k=dias]').fill('10');
-    await linhas.nth(8).locator('[data-mo=del]').click();
-    assert.equal(await linhas.count(), 8);
+    await linhas.nth(12).locator('[data-mo=del]').click();
+    assert.equal(await linhas.count(), 12);
     await p.click('[data-mo=add]');
-    const nova = linhas.nth(8);
+    const nova = linhas.nth(12);
     await nova.locator('[data-k=nome]').fill('Calçada');
     await nova.locator('summary').click();
     await nova.locator('[data-k=extra]').fill('1.500,00');
     await nova.locator('[data-mo=addMat]').click();
-    await linhas.nth(8).locator('[data-m=qtd]').fill('12');
-    await linhas.nth(8).locator('[data-mo=up]').click();
-    assert.equal(await linhas.nth(7).locator('[data-k=nome]').inputValue(), 'Calçada', 'subiu uma posição');
+    await linhas.nth(12).locator('[data-m=qtd]').fill('12');
+    await linhas.nth(12).locator('[data-mo=up]').click();
+    assert.equal(await linhas.nth(11).locator('[data-k=nome]').inputValue(), 'Calçada', 'subiu uma posição');
     // erro aparece na linha certa
     await linhas.nth(1).locator('[data-k=nome]').fill('');
     await p.click('#moSalvar');
@@ -52,9 +52,9 @@ const { subir } = require('../helpers'),
     await p.click('[data-act=pTpl]');
     await p.locator('.st-name', { hasText: 'Canteiro e ligações' }).waitFor();
     const nomes = await p.locator('.st-name').allInnerTexts();
-    assert.equal(nomes.length, 9); assert.equal(nomes[1], 'Fundação'); assert.equal(nomes[7], 'Calçada');
+    assert.equal(nomes.length, 13); assert.equal(nomes[1], 'Fundação'); assert.equal(nomes[11], 'Calçada');
     const ps = (await ok(admin.get('/api/dataset'))).obras.find(o => o.id === obra).passos;
-    assert.equal(ps[7].extra, 1500); assert.equal(ps[7].mats[0].qtd, 12); assert.equal(ps[0].ini, '2027-02-01'); assert.equal(ps[8].fim, '2027-05-11');
+    assert.equal(ps[11].extra, 1500); assert.equal(ps[11].mats[0].qtd, 12); assert.equal(ps[0].ini, '2027-02-01'); assert.equal(ps[12].fim, '2027-05-11');
     // reabre pela barra da aba: mostra o modelo salvo e permite copiar os passos desta obra
     await p.click('.acts [data-act=pModelo]');
     await p.getByRole('heading', { name: 'Modelo padrão de obra' }).waitFor();

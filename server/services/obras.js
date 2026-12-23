@@ -9,7 +9,7 @@ const U = require('../util');
 const estoque = require('./estoque');
 
 const FASES = ['', 'terra', 'fundacao', 'placas', 'telhado'];
-const MODELO_PADRAO = ['Serviços preliminares e canteiro', 'Fundação', 'Estrutura (pilares, vigas e lajes)', 'Alvenaria e vedação', 'Instalações hidráulicas e elétricas', 'Cobertura e impermeabilização', 'Revestimentos e pisos', 'Pintura e acabamento final', 'Vistoria, limpeza e entrega'].map(n => [n, '']);
+const MODELO_PADRAO = ['Terraplanagem', 'Materiais', 'Montagem', 'Madeiras', 'Carpintaria', 'Telhas', 'Limpeza', '70% finalizado', 'Obra sem acabamento', 'Início do acabamento', 'Fase piscina', 'Fase paisagismo', 'Obra finalizada'].map(n => [n, '']);
 const MODELO_PLACAS = [['Terraplanagem', 'terra'], ['Fundação', 'fundacao'], ['Levantamento das placas', 'placas'], ['Telhado', 'telhado']];
 const inList = ids => ids.map(() => '?').join(',');
 

@@ -19,8 +19,10 @@ test('modelo de obra: configurar e aplicar', async t => {
 
   await t.test('sem configuração vale o modelo original', async () => {
     const m = await ok(admin.get('/api/modelo-passos'));
-    assert.equal(m.personalizado, false); assert.equal(m.passos.length, 9); assert.equal(m.original.length, 9);
-    assert.equal((await passosDa(M.obra)).length, 9, 'massa usa o modelo ao criar a obra');
+    assert.equal(m.personalizado, false); assert.equal(m.passos.length, 13); assert.equal(m.original.length, 13);
+    const i = m.passos.findIndex(p => p.nome === 'Obra sem acabamento');
+    assert.deepEqual([m.passos[i - 1].nome, m.passos[i + 1].nome], ['70% finalizado', 'Início do acabamento']);
+    assert.equal((await passosDa(M.obra)).length, 13, 'massa usa o modelo ao criar a obra');
   });
   await t.test('valida a lista', async () => {
     assert.equal((await admin.put('/api/modelo-passos', { passos: [] })).status, 422);
@@ -55,7 +57,7 @@ test('modelo de obra: configurar e aplicar', async t => {
     const o2 = await novaObra('Obra pelo cadastro', { usarModelo: true });
     assert.equal((await passosDa(o2)).length, 3);
     // a obra que já tinha passos não muda
-    assert.equal((await passosDa(M.obra)).length, 9);
+    assert.equal((await passosDa(M.obra)).length, 13);
   });
   await t.test('material arquivado depois fica de fora ao aplicar', async () => {
     const mat = await ok(admin.get('/api/materiais/' + M.areia));
