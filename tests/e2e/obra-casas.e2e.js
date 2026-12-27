@@ -10,7 +10,7 @@ const { subir } = require('../helpers'), { chromium } = require('playwright'), a
     await p.goto(api.base + '/#/obras'); await p.fill('[name=email]', 'admin@teste.com'); await p.fill('[name=senha]', 'SenhaForte123'); await p.click('#fl button.btn');
     await p.locator('.head [data-act=new][data-k=obras], [data-act=new][data-k=obras]').first().click();
     await p.getByRole('heading', { name: 'Nova obra' }).waitFor();
-    assert.deepEqual(await p.locator('#frm [name=tipoCasa] option').allInnerTexts(), ['— não informado —', 'Casa 70%', 'Casa 70% com adicionais', 'Casa com acabamentos']);
+    assert.deepEqual(await p.locator('#frm [name=tipoCasa] option').allInnerTexts(), ['— não informado —', 'Casa 70%', 'Casa 70% com adicionais', 'Casa 100%']);
     await p.fill('#frm [name=nome]', 'Residencial Alfa'); await p.fill('#frm [name=inicio]', '2027-01-01'); await p.fill('#frm [name=previsao]', '2027-06-01');
     await p.fill('#frm [name=qtdCasas]', '4'); await p.selectOption('#frm [name=tipoCasa]', 'Casa 70% com adicionais'); await foto('nova-obra');
     await p.click('#frmOk');
@@ -18,8 +18,8 @@ const { subir } = require('../helpers'), { chromium } = require('playwright'), a
     await linha.click(); await p.locator('.an-title', { hasText: '4 casas · Casa 70% com adicionais' }).waitFor(); await foto('obra');
     await p.click('[data-act=edit][data-k=obras]'); await p.getByRole('heading', { name: 'Editar obra' }).waitFor();
     assert.equal(await p.inputValue('#frm [name=qtdCasas]'), '4');
-    await p.fill('#frm [name=qtdCasas]', '1'); await p.selectOption('#frm [name=tipoCasa]', 'Casa com acabamentos'); await p.click('#frmOk');
-    await p.locator('.an-title', { hasText: '1 casa · Casa com acabamentos' }).waitFor();
+    await p.fill('#frm [name=qtdCasas]', '1'); await p.selectOption('#frm [name=tipoCasa]', 'Casa 100%'); await p.click('#frmOk');
+    await p.locator('.an-title', { hasText: '1 casa · Casa 100%' }).waitFor();
     await p.setViewportSize({ width: 390, height: 844 }); await p.click('[data-act=edit][data-k=obras]'); await p.locator('#frm [name=qtdCasas]').scrollIntoViewIfNeeded(); await foto('celular');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.mbox').scrollWidth <= document.querySelector('.mbox').clientWidth + 1), 'cabe no celular');
     assert.deepEqual(errors, []); console.log('Casas na obra OK');

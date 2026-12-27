@@ -4,9 +4,8 @@ const { q, tx } = require('../db'),
   { audit } = require('../audit');
 const fin = require('./financeiro'),
   crud = require('../crud'),
-  { ENTIDADES: E } = require('../entities');
+  { ENTIDADES: E, MODALIDADES_CASA: modalidades } = require('../entities');
 const { can } = require('../perms');
-const modalidades = ['Casa 70%', 'Casa 70% com adicionais', 'Casa 100%'];
 function modalidade(valor = modalidades[0]) {
   if (!modalidades.includes(valor)) throw U.bad('Escolha uma modalidade de casa válida.');
   return valor;

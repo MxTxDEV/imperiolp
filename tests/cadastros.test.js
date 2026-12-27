@@ -26,14 +26,18 @@ test('cadastros: validação, duplicidade, versão, arquivar e vínculos', async
   });
   await t.test('obra: quantidade e tipo de casa são opcionais, validados e chegam às telas', async () => {
     const nova = extra => admin.post('/api/obras', { inicio: '2027-01-01', previsao: '2027-06-01', ...extra }), url = id => '/api/obras/' + id;
-    const campo = (await ok(admin.get('/api/meta'))).entidades.obras.campos.tipoCasa; assert.deepEqual(campo.opcoes, ['Casa 70%', 'Casa 70% com adicionais', 'Casa com acabamentos']); assert.ok(campo.vazio);
+    const campo = (await ok(admin.get('/api/meta'))).entidades.obras.campos.tipoCasa; assert.deepEqual(campo.opcoes, ['Casa 70%', 'Casa 70% com adicionais', 'Casa 100%']); assert.ok(campo.vazio);
     const sem = await ok(admin.get(url((await ok(nova({ nome: 'Obra sem casas' }))).id))); assert.equal(sem.qtdCasas, 0); assert.equal(sem.tipoCasa, '');
-    const { id } = await ok(nova({ nome: 'Obra com casas', qtdCasas: 4, tipoCasa: 'Casa com acabamentos' }));
-    const o = (await ok(admin.get('/api/dataset'))).obras.find(x => x.id === id); assert.equal(o.qtdCasas, 4); assert.equal(o.tipoCasa, 'Casa com acabamentos');
+    const { id } = await ok(nova({ nome: 'Obra com casas', qtdCasas: 4, tipoCasa: 'Casa 100%' }));
+    const o = (await ok(admin.get('/api/dataset'))).obras.find(x => x.id === id); assert.equal(o.qtdCasas, 4); assert.equal(o.tipoCasa, 'Casa 100%');
     for (const [ruim, k] of [[{ qtdCasas: -1 }, 'qtdCasas'], [{ qtdCasas: 1.5 }, 'qtdCasas'], [{ tipoCasa: 'Mansão' }, 'tipoCasa']]) { const r = await nova({ nome: 'Obra ruim', ...ruim }); assert.equal(r.status, 422); assert.ok(r.dados.erros[k], k); }
-    await ok(admin.put(url(id), { versao: o.versao, resp: 'Ana' })); const d = await ok(admin.get(url(id))); assert.equal(d.qtdCasas, 4, 'editar outro campo não apaga'); assert.equal(d.tipoCasa, 'Casa com acabamentos');
-    assert.deepEqual((await ok(admin.get('/api/obras?tipoCasa=' + encodeURIComponent('Casa com acabamentos')))).itens.map(x => x.id), [id]);
+    await ok(admin.put(url(id), { versao: o.versao, resp: 'Ana' })); const d = await ok(admin.get(url(id))); assert.equal(d.qtdCasas, 4, 'editar outro campo não apaga'); assert.equal(d.tipoCasa, 'Casa 100%');
+    assert.deepEqual((await ok(admin.get('/api/obras?tipoCasa=' + encodeURIComponent('Casa 100%')))).itens.map(x => x.id), [id]);
     assert.equal((await ok(admin.get('/api/obras?qtdCasas_min=3'))).itens.length, 1);
+    assert.deepEqual(campo.opcoes, (await ok(admin.get('/api/dataset'))).modalidadesCasa, 'mesma lista do módulo Casas');
+    const { q } = require('../server/db'), sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '../server/migrations/039_casa_100.sql'), 'utf8');
+    await q.run('UPDATE obras SET tipoCasa = ? WHERE id = ?', 'Casa com acabamentos', id); await q.run(sql.replace(/^--.*$/gm, '').trim().replace(/;$/, ''));
+    assert.equal((await ok(admin.get(url(id)))).tipoCasa, 'Casa 100%', 'o nome antigo é acertado');
   });
   await t.test('local de armazenagem é lista: Fábrica ou Almoxarifado; texto antigo fica até alguém escolher', async () => {
     const { q } = require('../server/db'), url = '/api/materiais/' + M.areia, ler = async () => (await admin.get(url)).dados, por = async local => admin.put(url, { versao: (await ler()).versao, local });

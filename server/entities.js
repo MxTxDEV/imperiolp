@@ -3,6 +3,8 @@
 // formulários e listas, e é a fonte das validações no servidor.
 const { q } = require('./db');
 const U = require('./util');
+/** Lista única: módulo Casas (casas.js) e tipo de casa da obra padrão. */
+const MODALIDADES_CASA = ['Casa 70%', 'Casa 70% com adicionais', 'Casa 100%'];
 
 const T = (label, extra) => Object.assign({ t: 'text', label }, extra);
 const vf = (...l) => l; // vínculos: [tabela, coluna, rótulo, filtroExtra]
@@ -180,7 +182,7 @@ const ENTIDADES = {
       nome: T('Nome da obra', { obrig: 1, max: 140, full: 1 }), empId: { t: 'ref', ref: 'empreendimentos', label: 'Empreendimento' },
       tipoObra: { t: 'enum', label: 'Tipo de obra', opcoes: ['Padrão', 'Placas'], padrao: 'Padrão' },
       planta: { t: 'enum', label: 'Formato da planta (obras de placas)', opcoes: ['Retangular', 'Quadrada', 'Em L', 'Em U'], padrao: 'Retangular' },
-      qtdCasas: { t: 'int', label: 'Quantidade de casas', min: 0, max: 10000 }, tipoCasa: { t: 'enum', label: 'Tipo de casa', opcoes: ['Casa 70%', 'Casa 70% com adicionais', 'Casa com acabamentos'], vazio: 'Não informado' },
+      qtdCasas: { t: 'int', label: 'Quantidade de casas', min: 0, max: 10000 }, tipoCasa: { t: 'enum', label: 'Tipo de casa', opcoes: MODALIDADES_CASA, vazio: 'Não informado' },
       orcamento: { t: 'money', label: 'Orçamento (R$)', padrao: 0 }, inicio: { t: 'date', label: 'Início', obrig: 1 }, previsao: { t: 'date', label: 'Previsão de término', obrig: 1 },
       cno: T('CNO da obra', { max: 30 }), cib: T('CIB', { max: 30 }),
       matricula: T('Matrícula do imóvel', { max: 100 }), resp: T('Engenheiro responsável', { max: 100 }), endereco: T('Endereço', { max: 200, full: 1 }), pausada: { t: 'bool', label: 'Obra pausada' },
@@ -306,4 +308,4 @@ const ENTIDADES = {
 };
 for (const [k, e] of Object.entries(ENTIDADES)) e.nome = k;
 // quais entidades o CRUD genérico expõe (as demais têm rotas próprias)
-module.exports = { ENTIDADES };
+module.exports = { MODALIDADES_CASA, ENTIDADES };

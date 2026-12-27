@@ -118,7 +118,7 @@ Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas 
 
 ## Quantidade e tipo de casa na obra
 
-O cadastro da obra (**+ Obra padrão**) tem **Quantidade de casas** e **Tipo de casa** (*Casa 70%*, *Casa 70% com adicionais*, *Casa com acabamentos*). Os dois são opcionais e aparecem na lista, na busca, nos filtros, no CSV e no topo da obra. São só informação: não mudam passos, orçamento nem cobranças. Obras criadas pelo módulo **Casas** não mostram esses campos, porque a modalidade delas fica lá.
+O cadastro da obra (**+ Obra padrão**) tem **Quantidade de casas** e **Tipo de casa** (*Casa 70%*, *Casa 70% com adicionais*, *Casa 100%*, ou seja, com acabamentos: as mesmas modalidades do módulo Casas). Os dois são opcionais e aparecem na lista, na busca, nos filtros, no CSV e no topo da obra. São só informação: não mudam passos, orçamento nem cobranças. Obras criadas pelo módulo **Casas** não mostram esses campos, porque a modalidade delas fica lá.
 
 ## Modelo padrão de obra
 
