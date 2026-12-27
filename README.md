@@ -116,6 +116,10 @@ Menu **Módulos → Cadastros → Frota**: o cadastro dos veículos e máquinas 
 - Funcionário ou obra ligados a um veículo não podem ser excluídos (arquive). Veículo com documentos também não: arquive.
 - Permissões: `frota:ver/criar/editar/excluir`. A tabela `veiculos` entra no backup.
 
+## Quantidade e tipo de casa na obra
+
+O cadastro da obra (**+ Obra padrão**) tem **Quantidade de casas** e **Tipo de casa** (*Casa 70%*, *Casa 70% com adicionais*, *Casa com acabamentos*). Os dois são opcionais e aparecem na lista, na busca, nos filtros, no CSV e no topo da obra. São só informação: não mudam passos, orçamento nem cobranças. Obras criadas pelo módulo **Casas** não mostram esses campos, porque a modalidade delas fica lá.
+
 ## Modelo padrão de obra
 
 Na aba **Passos** de uma obra: **⚙ Modelo padrão** (ou **⚙ Configurar modelo** na obra ainda sem passos) abre a lista de passos que entra em obras novas, por **Usar modelo padrão de obra** ou pela opção *Criar os passos padrão* do cadastro.

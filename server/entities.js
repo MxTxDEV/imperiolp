@@ -180,12 +180,13 @@ const ENTIDADES = {
       nome: T('Nome da obra', { obrig: 1, max: 140, full: 1 }), empId: { t: 'ref', ref: 'empreendimentos', label: 'Empreendimento' },
       tipoObra: { t: 'enum', label: 'Tipo de obra', opcoes: ['Padrão', 'Placas'], padrao: 'Padrão' },
       planta: { t: 'enum', label: 'Formato da planta (obras de placas)', opcoes: ['Retangular', 'Quadrada', 'Em L', 'Em U'], padrao: 'Retangular' },
+      qtdCasas: { t: 'int', label: 'Quantidade de casas', min: 0, max: 10000 }, tipoCasa: { t: 'enum', label: 'Tipo de casa', opcoes: ['Casa 70%', 'Casa 70% com adicionais', 'Casa com acabamentos'], vazio: 'Não informado' },
       orcamento: { t: 'money', label: 'Orçamento (R$)', padrao: 0 }, inicio: { t: 'date', label: 'Início', obrig: 1 }, previsao: { t: 'date', label: 'Previsão de término', obrig: 1 },
       cno: T('CNO da obra', { max: 30 }), cib: T('CIB', { max: 30 }),
       matricula: T('Matrícula do imóvel', { max: 100 }), resp: T('Engenheiro responsável', { max: 100 }), endereco: T('Endereço', { max: 200, full: 1 }), pausada: { t: 'bool', label: 'Obra pausada' },
       usarModelo: { t: 'bool', label: 'Criar os passos padrão', virtual: 1, criarSo: 1 },
     },
-    lista: { cols: ['nome', 'matricula', 'empId', 'tipoObra', 'orcamento', 'inicio', 'previsao', 'resp'], busca: ['nome', 'matricula', 'cno', 'cib', 'resp', 'endereco'], ordem: 'nome' },
+    lista: { cols: ['nome', 'matricula', 'empId', 'tipoObra', 'qtdCasas', 'tipoCasa', 'orcamento', 'inicio', 'previsao', 'resp'], busca: ['nome', 'matricula', 'cno', 'cib', 'resp', 'endereco', 'tipoCasa'], ordem: 'nome' },
     vinculos: [vf('passos', 'obraId', 'Passos'), vf('contratos', 'obraId', 'Contratos'), vf('contas', 'obraId', 'Contas financeiras'), vf('movimentacoes', 'obraId', 'Movimentações de estoque'), vf('funcionarios', 'obraId', 'Funcionários alocados'), vf('tarefas', 'obraId', 'Tarefas'), vf('diario', 'obraId', 'Diário de obra'), vf('pedidos', 'obraId', 'Pedidos de compra'), vf('folhaItens', 'obraId', 'Itens de folha'), vf('alocacoes', 'obraId', 'Histórico de alocações'), vf('veiculos', 'obraId', 'Veículos alocados')],
     async validar(d,atual,ctx) { const e = {};
       if(d.tipoObra==='Placas' && atual?.tipoObra!=='Placas' && !ctx.casa && !ctx.exemplo) throw U.bad('Inicie a planta em Obras → Casas.');

@@ -24,6 +24,17 @@ test('cadastros: validação, duplicidade, versão, arquivar e vínculos', async
     assert.equal((await admin.post('/api/empreendimentos', { nome: 'Vgv ruim', vgv: -1 })).status, 422);
     assert.equal((await admin.post('/api/empreendimentos', { nome: 'Centavos', vgv: 10.005 })).status, 422);
   });
+  await t.test('obra: quantidade e tipo de casa são opcionais, validados e chegam às telas', async () => {
+    const nova = extra => admin.post('/api/obras', { inicio: '2027-01-01', previsao: '2027-06-01', ...extra }), url = id => '/api/obras/' + id;
+    const campo = (await ok(admin.get('/api/meta'))).entidades.obras.campos.tipoCasa; assert.deepEqual(campo.opcoes, ['Casa 70%', 'Casa 70% com adicionais', 'Casa com acabamentos']); assert.ok(campo.vazio);
+    const sem = await ok(admin.get(url((await ok(nova({ nome: 'Obra sem casas' }))).id))); assert.equal(sem.qtdCasas, 0); assert.equal(sem.tipoCasa, '');
+    const { id } = await ok(nova({ nome: 'Obra com casas', qtdCasas: 4, tipoCasa: 'Casa com acabamentos' }));
+    const o = (await ok(admin.get('/api/dataset'))).obras.find(x => x.id === id); assert.equal(o.qtdCasas, 4); assert.equal(o.tipoCasa, 'Casa com acabamentos');
+    for (const [ruim, k] of [[{ qtdCasas: -1 }, 'qtdCasas'], [{ qtdCasas: 1.5 }, 'qtdCasas'], [{ tipoCasa: 'Mansão' }, 'tipoCasa']]) { const r = await nova({ nome: 'Obra ruim', ...ruim }); assert.equal(r.status, 422); assert.ok(r.dados.erros[k], k); }
+    await ok(admin.put(url(id), { versao: o.versao, resp: 'Ana' })); const d = await ok(admin.get(url(id))); assert.equal(d.qtdCasas, 4, 'editar outro campo não apaga'); assert.equal(d.tipoCasa, 'Casa com acabamentos');
+    assert.deepEqual((await ok(admin.get('/api/obras?tipoCasa=' + encodeURIComponent('Casa com acabamentos')))).itens.map(x => x.id), [id]);
+    assert.equal((await ok(admin.get('/api/obras?qtdCasas_min=3'))).itens.length, 1);
+  });
   await t.test('local de armazenagem é lista: Fábrica ou Almoxarifado; texto antigo fica até alguém escolher', async () => {
     const { q } = require('../server/db'), url = '/api/materiais/' + M.areia, ler = async () => (await admin.get(url)).dados, por = async local => admin.put(url, { versao: (await ler()).versao, local });
     const campo = (await ok(admin.get('/api/meta'))).entidades.materiais.campos.local; assert.deepEqual(campo.opcoes, ['Fábrica', 'Almoxarifado']); assert.ok(campo.vazio, 'sem isto a tela marcaria Fábrica sozinha');

@@ -131,6 +131,7 @@ async function openForm(ent, id, opts) {
   let reg = {};
   if (id) { try { reg = await API.get(`/api/${ent}/${id}`); } catch (e) { return falha(e); } } else for (const [k, d] of Object.entries(E.campos)) if (d.padrao !== undefined && !d.readonly) reg[k] = d.padrao; Object.assign(reg, !id && opts.valores);
   if(ent==='obras'&&!id) opts.ocultar=[...(opts.ocultar||[]),'tipoObra','planta'];
+  if(ent==='obras'&&reg.tipoObra==='Placas') opts.ocultar=[...(opts.ocultar||[]),'qtdCasas','tipoCasa'];   // a modalidade dessas obras fica em Casas
   if(ent==='fornecedores') opts.opcoes={categoriaPadraoId:APP.opcoesCategorias('Despesa').map(c=>({v:c.id,l:c.nome}))};
   if(ent==='categoriasFin') opts.opcoes={principalId:APP.S.categorias.filter(c=>!c.principalId && c.id!==id).map(c=>({v:c.id,l:c.nome}))};
   const campos = Object.entries(E.campos).filter(([k, d]) => !d.readonly && (id ? !d.virtual && !d.criarSo : true) && !(opts.ocultar || []).includes(k));
